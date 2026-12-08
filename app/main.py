@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from app.db import database_engine
+from app.analytics import router as analytics_router
 from app.operations import router, start_preparation
 
 class OrderLine(BaseModel):
@@ -32,6 +33,7 @@ def create_app(engine=None):
     app = FastAPI(title="L’Atelier Arora — Phase 1", version="0.1.0", lifespan=lifespan)
 
     app.include_router(router)
+    app.include_router(analytics_router)
 
     def query(sql):
         with app.state.db.connect() as conn:

@@ -41,3 +41,19 @@ GET `/operations/tables`, `/operations/skills`, `/operations/shifts`, `/operatio
 Moving an order from pending to preparing reserves one slot at each required station and consumes ingredients in one transaction. A full station or insufficient stock returns HTTP 409 and leaves the order pending. A repeated transition also returns 409. Completing or cancelling a preparing order releases its slots. Ingredients already used stay consumed. Inventory at migration is opening stock. Existing preparing orders occupy slots and incur no retroactive deduction. Use `/inventory/alerts` for stock below its reorder threshold.
 
 Run `python -m pytest -q` to verify the API, import reconciliation, concurrency and rollback in isolated PostgreSQL schemas.
+
+## Phase 1C analytics
+
+All routes below use GET under `/analytics`. Example: `/analytics/historical/demand?period=week&start_date=2022-07-01&end_date=2022-07-31`. Historical reports accept either or both inclusive date bounds and read Balaji sales. Monetary amounts, quantities with fractional units and percentages use decimal strings.
+
+| Path | Result |
+| --- | --- |
+| `/historical/sales`, `/historical/sales/records` | Transaction count, units and gross recorded INR revenue, or individual transactions ordered by date and ID. Records support limit (1-500, default 100) and offset. |
+| `/historical/demand` | Units, transactions and revenue by period (day, week or month). Weeks start Monday. Only periods containing sales appear. |
+| `/historical/popular-dishes` | Items ranked by units sold with percentage of filtered revenue. |
+| `/historical/time-of-sale` | Demand grouped by the original time-of-sale label. |
+| `/operations/shortages` | Current inventory below threshold and quantity required to reach it, in the ingredient's unit. |
+| `/operations/kitchen` | Preparing-order slots occupied, capacity, remaining slots and utilization per station. |
+| `/operations/staff` | Scheduled headcount by role and shift with the current availability flag counted among those staff. Unscheduled staff have null shift bounds. |
+| `/operations/order-status`, `/operations/bottlenecks` | Synthetic order counts and specific pending orders blocked by current stock, station capacity or missing setup. Each order is evaluated independently. |
+| `/health` | Filtered historical sales and a separate synthetic operational snapshot, including distinct blocked orders and remaining station slots. Date filters apply only to historical sales. |
