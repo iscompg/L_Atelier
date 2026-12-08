@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from app.db import database_engine
+from app.operations import router, start_preparation
 
 class OrderLine(BaseModel):
     menu_id: int = Field(gt=0)
@@ -29,6 +30,8 @@ def create_app(engine=None):
                 app.state.db.dispose()
 
     app = FastAPI(title="L’Atelier Arora — Phase 1", version="0.1.0", lifespan=lifespan)
+
+    app.include_router(router)
 
     def query(sql):
         with app.state.db.connect() as conn:
@@ -95,6 +98,8 @@ def create_app(engine=None):
                 raise HTTPException(404,'Order not found')
             if body.status not in TRANSITIONS[row[0]]:
                 raise HTTPException(409,f'Cannot transition from {row[0]} to {body.status}')
+            if body.status == 'preparing':
+                start_preparation(conn, order_id)
             conn.exec_driver_sql('UPDATE orders SET status=%s WHERE id=%s',(body.status,order_id))
             return {'order_id':order_id,'status':body.status}
 

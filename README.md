@@ -1,4 +1,4 @@
-# L'Atelier Arora | Phase 1A
+# L'Atelier Arora | Phase 1B
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -30,4 +30,14 @@ Balaji sales reference their own item catalog. Recipes have a separate dish tabl
 
 Open http://127.0.0.1:8000/docs. Read endpoints include `/health`, `/menu`, `/staff`, `/inventory`, `/inventory/alerts`, `/orders` and `/analytics/summary`. The seeded summary has four orders, two completed, 104,000 paise of completed-order revenue, two low-stock items and four available staff.
 
-Post `{"items":[{"menu_id":1,"quantity":2}]}` to `/orders` for a pending order worth 48,000 paise. Patch `/orders/{order_id}/status` with `{"status":"preparing"}` and then `{"status":"completed"}` to include it in completed revenue. Inventory is an independent snapshot. Keep the unauthenticated write API local.
+Post `{"items":[{"menu_id":1,"quantity":2}]}` to `/orders` for a pending order worth 48,000 paise. Patch `/orders/{order_id}/status` with `{"status":"preparing"}` and then `{"status":"completed"}` to include it in completed revenue. Keep the unauthenticated write API local.
+
+## Synthetic restaurant operations
+
+Run `python -m alembic upgrade head` on the configured Phase 1A PostgreSQL database. Revision 0002 seeds the deterministic operations fixture once. Repeated upgrades preserve stock, shifts and orders. The operations source is recorded in metadata. Existing server roles become waiters.
+
+GET `/operations/tables`, `/operations/skills`, `/operations/shifts`, `/operations/stations`, `/operations/recipes` and `/operations/suppliers` for labelled synthetic records. Supplier rows give the lead time in days per ingredient. Recipe quantities are per portion in the ingredient's inventory unit. Shifts are dated sample records. Staff availability remains the demo snapshot.
+
+Moving an order from pending to preparing reserves one slot at each required station and consumes ingredients in one transaction. A full station or insufficient stock returns HTTP 409 and leaves the order pending. A repeated transition also returns 409. Completing or cancelling a preparing order releases its slots. Ingredients already used stay consumed. Inventory at migration is opening stock. Existing preparing orders occupy slots and incur no retroactive deduction. Use `/inventory/alerts` for stock below its reorder threshold.
+
+Run `python -m pytest -q` to verify the API, import reconciliation, concurrency and rollback in isolated PostgreSQL schemas.
