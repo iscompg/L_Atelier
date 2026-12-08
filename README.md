@@ -57,3 +57,25 @@ All routes below use GET under `/analytics`. Example: `/analytics/historical/dem
 | `/operations/staff` | Scheduled headcount by role and shift with the current availability flag counted among those staff. Unscheduled staff have null shift bounds. |
 | `/operations/order-status`, `/operations/bottlenecks` | Synthetic order counts and specific pending orders blocked by current stock, station capacity or missing setup. Each order is evaluated independently. |
 | `/health` | Filtered historical sales and a separate synthetic operational snapshot, including distinct blocked orders and remaining station slots. Date filters apply only to historical sales. |
+
+## Phase 1D dashboard
+
+From the repository root with the virtual environment active, run the backend:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m app.ingest sales
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In a second activated terminal, start Streamlit and open http://127.0.0.1:8501:
+
+```powershell
+$env:RESTAURANT_API_URL = "http://127.0.0.1:8000"
+python -m streamlit run dashboard/main.py --server.address 127.0.0.1
+```
+
+The API URL defaults to the loopback address above. Sales displays historical Balaji transactions. Inventory, Kitchen, Staff and Orders use the synthetic restaurant. Overview labels both sources. Orders submits changes to the configured backend. AI Manager is reserved for Phase 2.
+
+Run `python -m pytest -q` for the complete suite, including dashboard navigation and order submission against FastAPI in an isolated PostgreSQL schema.
