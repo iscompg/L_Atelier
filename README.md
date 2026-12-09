@@ -1,4 +1,4 @@
-﻿# L'Atelier Arora | Phase 2B
+# L'Atelier Arora | Phase 2E
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -9,6 +9,7 @@ Activate the project's virtual environment. The project-root, git-ignored `.env`
 ```sh
 python -m pip install -r requirements.txt
 python -m alembic upgrade head
+python -m app.auth
 python -m app.ingest both
 python -m uvicorn app.main:app --reload
 ```
@@ -30,7 +31,7 @@ Balaji sales reference their own item catalog. Recipes have a separate dish tabl
 
 Open http://127.0.0.1:8000/docs. Read endpoints include `/health`, `/menu`, `/staff`, `/inventory`, `/inventory/alerts`, `/orders` and `/analytics/summary`. The seeded summary has four orders, two completed, 104,000 paise of completed-order revenue, two low-stock items and four available staff.
 
-Post `{"items":[{"menu_id":1,"quantity":2}]}` to `/orders` for a pending order worth 48,000 paise. Patch `/orders/{order_id}/status` with `{"status":"preparing"}` and then `{"status":"completed"}` to include it in completed revenue. Keep the unauthenticated write API local.
+Post `{"items":[{"menu_id":1,"quantity":2}]}` to `/orders` for a pending order worth 48,000 paise. Patch `/orders/{order_id}/status` with `{"status":"preparing"}` and then `{"status":"completed"}` to include it in completed revenue. Send your session bearer token with each request.
 
 ## Synthetic restaurant operations
 
@@ -144,6 +145,38 @@ business uniqueness constraints and composite foreign keys. The three Indian foo
 remain shared. Existing SQL names are updatable, security-barrier views restricted to restaurant 1.
 Their check options and original column lists preserve default reads, ingestion, locking and writes.
 
-The API, dashboard and AI Manager use these views. No HTTP input selects a restaurant.
-Additional restaurants are database-admin-only until authentication and authorization arrive.
-The Phase 2C benchmark continues to use its isolated revision 0002 fixture.
+Revision 0004 changes these views to use the authorized transaction-local restaurant. The Phase 2C runner seeds its original 0002 fixture, applies the auth migrations and signs in an isolated evaluation owner.
+
+
+## Phase 2E access
+
+After migration, run `python -m app.auth` once from a trusted terminal. Enter a new username
+and a password of at least 12 characters at the hidden password prompt. Setup creates the
+initial restaurant 1 owner atomically and refuses to claim an existing username or replace an owner.
+Use HTTPS for the dashboard and API outside loopback.
+
+| Endpoint | Action |
+|---|---|
+| POST /auth/register | Submit username and password to create an account without memberships. |
+| POST /auth/login | Submit credentials to receive an eight-hour opaque bearer token. |
+| GET /auth/me | Inspect the signed-in account, memberships and selected restaurant. |
+| POST /auth/restaurant | Submit restaurant_id to select a current membership for this session. |
+| POST /auth/memberships | An owner grants or updates a registered user_id with a non-owner role in the selected restaurant. |
+| POST /auth/logout | Revoke the current token immediately. |
+
+Send `Authorization: Bearer <token>` on authenticated requests. Passwords use Argon2id.
+PostgreSQL stores only SHA-256 token digests. Each protected request resolves the live membership
+and applies its restaurant to the same transaction that reads or writes data. Missing or expired
+sessions return 401. Missing memberships or insufficient permissions return 403.
+The public health endpoint is available for readiness checks.
+
+| Role | Access within selected restaurant |
+|---|---|
+| owner | All reports, AI and operations, plus membership administration. |
+| manager | All reports, AI and operations. |
+| kitchen_staff | Menu, orders, kitchen and inventory reports, preparation and completion. |
+| service_staff | Tables, menu and orders, including creation and cancellation. |
+
+Streamlit keeps the bearer token in server-side session state. Sign in and select a membership
+in the sidebar. Switching restaurants clears conversation and operational form state. Logout
+revokes the token and clears the dashboard session.

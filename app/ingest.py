@@ -87,5 +87,6 @@ if __name__ == "__main__":
     for label, loader in [("sales", load_sales), ("recipes", load_recipes)]:
         if dataset in (label, "both"):
             with engine.begin() as connection:
+                connection.exec_driver_sql("SET LOCAL arora.restaurant_id = '1'")
                 result = loader(connection)
             print(label, *result)

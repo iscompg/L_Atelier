@@ -1,13 +1,11 @@
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy.exc import IntegrityError
 
 from app.ingest import load_sales
 from app.llm.ollama import Ollama
-from app.main import create_app
 
 
-def test_two_restaurants(db_engine, monkeypatch):
+def test_two_restaurants(db_engine, monkeypatch, owner_client):
     with db_engine.begin() as conn:
         conn.exec_driver_sql("INSERT INTO restaurants(name) VALUES ('Isolation test')")
         # Both business keys and restaurant-local identifiers intentionally collide.
@@ -20,7 +18,7 @@ def test_two_restaurants(db_engine, monkeypatch):
         conn.exec_driver_sql("INSERT INTO tenant_balaji_sales VALUES (1,'2000-01-01','Frankie',999,1,999,NULL,'X','Morning',2)")
         assert load_sales(conn) == (1000, 275230)
     monkeypatch.setattr(Ollama, "chat", lambda *args: '{"facts":["shortages","revenue_inr","orders"]}')
-    with TestClient(create_app(db_engine), headers={"X-Restaurant-ID": "2"}) as client:
+    with owner_client(headers={"X-Restaurant-ID": "2"}) as client:
         for path in ("/menu", "/orders", "/inventory", "/analytics/operations/shortages"):
             result = client.get(path, params={"restaurant_id": 2})
             assert result.is_success and "private" not in result.text.lower()

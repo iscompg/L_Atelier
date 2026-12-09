@@ -1,7 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
-from fastapi.testclient import TestClient
 
-from app.main import create_app
 
 
 def order(client, menu_id, quantity=1):
@@ -14,8 +12,8 @@ def prepare(client, order_id):
     return client.patch(f"/orders/{order_id}/status", json={"status": "preparing"}).status_code
 
 
-def test_operations(db_engine):
-    with TestClient(create_app(db_engine)) as client:
+def test_operations(db_engine, owner_client):
+    with owner_client() as client:
         for path, count in {"tables": 15, "skills": 10, "shifts": 10, "stations": 4,
                             "recipes": 9, "suppliers": 6}.items():
             data = client.get("/operations/" + path).json()
@@ -24,8 +22,8 @@ def test_operations(db_engine):
         assert [roles.count(r) for r in ("chef", "waiter", "manager")] == [4, 5, 1]
 
 
-def test_capacity_and_once_only(db_engine):
-    with TestClient(create_app(db_engine)) as client, ThreadPoolExecutor(2) as pool:
+def test_capacity_and_once_only(db_engine, owner_client):
+    with owner_client() as client, ThreadPoolExecutor(2) as pool:
         first, second = [order(client, 3) for _ in range(2)]
         results = list(pool.map(lambda oid: prepare(client, oid), [first, second]))
         assert sorted(results) == [200, 409]
@@ -38,8 +36,8 @@ def test_capacity_and_once_only(db_engine):
             assert conn.exec_driver_sql("SELECT count(*) FROM inventory_usage").scalar_one() == 4
 
 
-def test_shortage_rolls_back(db_engine):
-    with TestClient(create_app(db_engine)) as client:
+def test_shortage_rolls_back(db_engine, owner_client):
+    with owner_client() as client:
         with db_engine.begin() as conn:
             conn.exec_driver_sql("UPDATE inventory SET quantity=0 WHERE id=5")
         oid = order(client, 1)

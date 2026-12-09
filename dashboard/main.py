@@ -2,9 +2,62 @@ from pathlib import Path
 
 import streamlit as st
 
+from dashboard import api
+
 st.set_page_config(page_title="L'Atelier Arora", layout="wide")
 st.sidebar.title("L'Atelier Arora")
 names = ["Overview", "Sales", "Inventory", "Kitchen", "Staff", "Orders", "AI Manager"]
+if not st.session_state.get("access_token"):
+    with st.form("login", clear_on_submit=True):
+        username = st.text_input("Username")
+        password = st.text_input("Password", type="password")
+        if st.form_submit_button("Sign in"):
+            try:
+                result = api.login(username, password)
+                st.session_state.access_token = result["access_token"]
+                st.rerun()
+            except api.APIError as exc:
+                st.error(str(exc))
+    st.stop()
+
+try:
+    if st.sidebar.button("Log out"):
+        api.request("/auth/logout", method="POST")
+        st.session_state.clear()
+        st.rerun()
+    user = api.request("/auth/me")
+    memberships = {m["id"]:m for m in user["memberships"]}
+    if not memberships:
+        st.info("Ask a restaurant owner to grant access to your account.")
+        st.stop()
+    current = user["restaurant_id"]
+    scope = (user["id"],current,memberships[current]["role"] if current in memberships else None)
+    if st.session_state.get("active_scope") != scope:
+        token = st.session_state.access_token
+        st.session_state.clear()
+        st.session_state.update(access_token=token, active_scope=scope)
+    with st.sidebar.form("restaurant-choice"):
+        selected = st.selectbox("Restaurant", list(memberships),
+            index=list(memberships).index(current) if current in memberships else 0,
+            format_func=lambda i: memberships[i]["name"])
+        switch = st.form_submit_button("Switch restaurant")
+    if switch and selected != current:
+        api.request("/auth/restaurant", method="POST", payload={"restaurant_id":selected})
+        st.rerun()
+    if current not in memberships:
+        st.info("Select a restaurant to continue.")
+        st.stop()
+except api.APIError as exc:
+    if exc.status == 401:
+        st.session_state.clear()
+        st.rerun()
+    st.error(str(exc))
+    st.stop()
+role = memberships[current]["role"]
+if role == "kitchen_staff":
+    names = ["Kitchen","Inventory","Orders"]
+if role == "service_staff":
+    names = ["Orders"]
 pages = [st.Page(Path("pages") / (name.lower().replace(" ", "_") + ".py"), title=name,
-                 default=name == "Overview") for name in names]
+                 default=name == names[0]) for name in names]
 st.navigation(pages).run()

@@ -4,6 +4,7 @@ import hashlib
 import json
 import math
 import statistics
+import secrets
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +17,7 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from app.auth import Credentials, bootstrap
 from app.db import ROOT, database_engine
 from app.ingest import load_sales
 from app.llm.answers import Answer
@@ -46,9 +48,16 @@ def snapshot():
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "0002")
             load_sales(conn)
+            command.upgrade(cfg, "0004")
+            credentials = {"username":"benchmark_owner","password":secrets.token_urlsafe(32)}
+            bootstrap(conn, Credentials(**credentials))
+        with TestClient(create_app(engine)) as setup_client:
+            response = setup_client.post("/auth/login", json=credentials)
+            response.raise_for_status()
+            token = response.json()["access_token"]
         readonly = database_engine(connect_args={"options": options["options"] + " -cdefault_transaction_read_only=on"})
         try:
-            yield readonly
+            yield readonly, token
         finally:
             readonly.dispose()
     finally:
@@ -101,8 +110,9 @@ def run():
     cases = json.loads((DIR / "benchmark.json").read_text())
     started = datetime.now(timezone.utc).isoformat()
     rows = []
-    with snapshot() as engine, TestClient(create_app(engine)) as client:
+    with snapshot() as (engine, token), TestClient(create_app(engine), headers={"Authorization":"Bearer " + token}) as client:
         with engine.connect() as conn:
+            conn.exec_driver_sql("SET LOCAL arora.restaurant_id = '1'")
             facts, links = build(conn)
         digest = hashlib.sha256(json.dumps({k: sorted(v) for k,v in facts.items()}, sort_keys=True).encode()).hexdigest()
         if digest != SNAPSHOT_HASH:

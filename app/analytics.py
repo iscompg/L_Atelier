@@ -12,8 +12,7 @@ router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
 
 def connection(request: Request):
-    with request.app.state.db.connect().execution_options(isolation_level="REPEATABLE READ") as conn:
-        yield conn
+    return request.state.conn
 
 
 def date_range(start_date: date | None = None, end_date: date | None = None):

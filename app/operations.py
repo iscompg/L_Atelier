@@ -5,8 +5,8 @@ router = APIRouter(prefix="/operations")
 
 
 def read(request, statement):
-    with request.app.state.db.connect() as conn:
-        return {"source": "synthetic", "records": conn.exec_driver_sql(statement).mappings().all()}
+    conn = request.state.conn
+    return {"source": "synthetic", "records": conn.exec_driver_sql(statement).mappings().all()}
 
 
 @router.get("/tables")

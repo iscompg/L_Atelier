@@ -1,8 +1,6 @@
-from fastapi.testclient import TestClient
-from app.main import create_app
 
-def test_seed_and_analytics(db_engine):
-    with TestClient(create_app(db_engine)) as client:
+def test_seed_and_analytics(db_engine, owner_client):
+    with owner_client() as client:
         assert client.get('/health').json()['status']=='ok'
         assert len(client.get('/menu').json())==4
         result=client.get('/analytics/summary').json()
@@ -10,11 +8,11 @@ def test_seed_and_analytics(db_engine):
         assert result['completed_order_revenue_paise']==104000
         assert result['available_staff']==4
         assert {a['ingredient'] for a in client.get('/inventory/alerts').json()}=={'Paneer','Chicken'}
-    with TestClient(create_app(db_engine)) as client:
+    with owner_client() as client:
         assert client.get('/analytics/summary').json()['total_orders']==4
 
-def test_order_lifecycle(db_engine):
-    with TestClient(create_app(db_engine)) as client:
+def test_order_lifecycle(db_engine, owner_client):
+    with owner_client() as client:
         r=client.post('/orders',json={'items':[{'menu_id':1,'quantity':2}]})
         assert r.status_code==201 and r.json()['total_paise']==48000
         oid=r.json()['order_id']
@@ -25,8 +23,8 @@ def test_order_lifecycle(db_engine):
         assert client.get('/analytics/summary').json()['completed_order_revenue_paise']==152000
         assert client.patch(url,json={'status':'cancelled'}).status_code==409
 
-def test_invalid_order(db_engine):
-    with TestClient(create_app(db_engine)) as client:
+def test_invalid_order(db_engine, owner_client):
+    with owner_client() as client:
         assert client.post('/orders',json={'items':[{'menu_id':999,'quantity':1}]}).status_code==404
         assert client.post('/orders',json={'items':[{'menu_id':1,'quantity':0}]}).status_code==422
         assert client.post('/orders',json={'items':[]}).status_code==422

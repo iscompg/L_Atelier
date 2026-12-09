@@ -1,0 +1,175 @@
+"""Opaque bearer sessions. Membership and restaurant scope are resolved inside each transaction."""
+import hashlib
+import re
+import secrets
+import sys
+from getpass import getpass
+from typing import Literal
+
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
+
+from app.db import database_engine
+
+router = APIRouter(prefix="/auth")
+hasher = PasswordHasher()
+dummy_hash = hasher.hash(secrets.token_urlsafe(32))
+
+
+class Credentials(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(pattern=r"^[a-zA-Z0-9_.@-]{1,100}$")
+    password: SecretStr = Field(min_length=1, max_length=256)
+
+
+class Selection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    restaurant_id: int = Field(gt=0)
+
+
+def new_user(conn, credentials):
+    password = credentials.password.get_secret_value()
+    if len(password) < 12:
+        raise HTTPException(422, "Use at least 12 characters.")
+    uid = conn.exec_driver_sql("INSERT INTO users(username,password_hash) VALUES (%s,%s) "
+        "ON CONFLICT DO NOTHING RETURNING id", (credentials.username.lower(), hasher.hash(password))).scalar()
+    if uid is None:
+        raise HTTPException(409, "Username unavailable.")
+    return uid
+
+
+def bootstrap(conn, credentials):
+    conn.exec_driver_sql("SELECT id FROM restaurants WHERE id=1 FOR UPDATE").scalar_one()
+    if conn.exec_driver_sql("SELECT 1 FROM restaurant_memberships WHERE restaurant_id=1 AND role='owner'").first():
+        raise ValueError("Demo owner already configured.")
+    uid = new_user(conn, credentials)
+    conn.exec_driver_sql("INSERT INTO restaurant_memberships VALUES (%s,1,'owner')", (uid,))
+
+
+@router.post("/register", status_code=201)
+def register(body: Credentials, request: Request):
+    with request.app.state.db.begin() as conn:
+        return {"user_id": new_user(conn, body)}
+
+
+@router.post("/login")
+def login(body: Credentials, request: Request):
+    with request.app.state.db.begin() as conn:
+        user = conn.exec_driver_sql("SELECT id,password_hash FROM users WHERE username=%s",
+                                    (body.username.lower(),)).first()
+        try:
+            hasher.verify(user.password_hash if user else dummy_hash, body.password.get_secret_value())
+        except VerifyMismatchError:
+            raise HTTPException(401, "Invalid credentials.") from None
+        if not user:
+            raise HTTPException(401, "Invalid credentials.")
+        token = secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        conn.exec_driver_sql("""INSERT INTO auth_sessions VALUES (%s,%s,
+            (SELECT min(restaurant_id) FROM restaurant_memberships WHERE user_id=%s),now()+interval '8 hours')""",
+            (digest,user.id,user.id))
+        return {"access_token": token, "token_type": "bearer"}
+
+
+def session(conn, request):
+    match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", request.headers.get("Authorization", ""), re.I)
+    if match:
+        digest = hashlib.sha256(match[1].encode()).hexdigest()
+        row = conn.exec_driver_sql("""SELECT s.token_hash,s.user_id,s.restaurant_id,m.role,u.username
+            FROM auth_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN restaurant_memberships m
+            ON m.user_id=s.user_id AND m.restaurant_id=s.restaurant_id
+            WHERE token_hash=%s AND expires_at>clock_timestamp()""", (digest,)).first()
+        if row:
+            return row
+    raise HTTPException(401, "Sign in required.", headers={"WWW-Authenticate":"Bearer"})
+
+
+@router.get("/me")
+def current_user(request: Request):
+    with request.app.state.db.connect() as conn:
+        s = session(conn, request)
+        memberships = conn.exec_driver_sql("""SELECT r.id,r.name,m.role FROM restaurant_memberships m
+            JOIN restaurants r ON r.id=m.restaurant_id WHERE user_id=%s ORDER BY r.id""",(s.user_id,)).mappings().all()
+        return {"id":s.user_id,"username":s.username,"restaurant_id":s.restaurant_id if s.role else None,
+                "memberships":memberships}
+
+
+@router.post("/restaurant")
+def select_restaurant(body: Selection, request: Request):
+    with request.app.state.db.begin() as conn:
+        s = session(conn, request)
+        updated = conn.exec_driver_sql("""UPDATE auth_sessions SET restaurant_id=%s WHERE token_hash=%s
+            AND EXISTS(SELECT FROM restaurant_memberships WHERE user_id=%s AND restaurant_id=%s) RETURNING restaurant_id""",
+            (body.restaurant_id,s.token_hash,s.user_id,body.restaurant_id)).scalar()
+        if updated is None:
+            raise HTTPException(403, "Membership required.")
+        return {"restaurant_id":updated}
+
+
+@router.post("/logout")
+def logout(request: Request):
+    with request.app.state.db.begin() as conn:
+        s = session(conn, request)
+        conn.exec_driver_sql("DELETE FROM auth_sessions WHERE token_hash=%s",(s.token_hash,))
+    return {"ok":True}
+
+
+KITCHEN = {"/menu","/orders","/orders/{order_id}/status","/inventory","/inventory/alerts",
+           "/operations/stations","/operations/recipes","/operations/suppliers",
+           "/analytics/operations/shortages","/analytics/operations/kitchen","/analytics/operations/bottlenecks"}
+SERVICE = {"/menu","/orders","/orders/{order_id}/status","/operations/tables"}
+
+
+def authorize(request: Request):
+    path = request.scope["route"].path
+    with request.app.state.db.begin() as conn:
+        if request.method == "GET" or path == "/ai/chat":
+            conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        s = session(conn, request)
+        allowed = s.role in ("owner","manager")
+        if s.role == "kitchen_staff":
+            allowed = path in KITCHEN and request.method != "POST"
+        if s.role == "service_staff":
+            allowed = path in SERVICE
+        if not allowed:
+            raise HTTPException(403, "Insufficient restaurant permissions.")
+        conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(s.restaurant_id),))
+        request.state.conn = conn
+        request.state.role = s.role
+        yield
+
+
+class Grant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user_id: int = Field(gt=0)
+    role: Literal["manager","kitchen_staff","service_staff"]
+
+
+@router.post("/memberships")
+def grant(body: Grant, request: Request):
+    with request.app.state.db.begin() as conn:
+        s = session(conn, request)
+        if s.role != "owner":
+            raise HTTPException(403, "Owner permission required.")
+        if not conn.exec_driver_sql("SELECT 1 FROM users WHERE id=%s",(body.user_id,)).first():
+            raise HTTPException(404, "User not found.")
+        result = conn.exec_driver_sql("""INSERT INTO restaurant_memberships VALUES (%s,%s,%s)
+            ON CONFLICT(user_id,restaurant_id) DO UPDATE SET role=excluded.role
+            WHERE restaurant_memberships.role<>'owner' RETURNING role""",(body.user_id,s.restaurant_id,body.role)).scalar()
+        if result is None:
+            raise HTTPException(403, "Owner membership is protected.")
+        return {"role":result}
+
+
+if __name__ == "__main__":
+    if not sys.stdin.isatty():
+        raise SystemExit("Run owner setup from an interactive terminal.")
+    try:
+        credentials = Credentials(username=input("New demo owner username: ").strip(), password=getpass("Password: "))
+        with database_engine().begin() as connection:
+            bootstrap(connection, credentials)
+        print("Demo owner created.")
+    except (ValueError, HTTPException) as exc:
+        raise SystemExit(exc.detail if isinstance(exc, HTTPException) else "Invalid input or owner already configured.") from None

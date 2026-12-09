@@ -71,9 +71,7 @@ def chat(body: Chat, request: Request):
         selection = Selection.model_validate_json(Ollama().chat(messages, Selection.model_json_schema()))
         if selection.facts[0] in ("unauthorized", "missing_data"):
             return unavailable(selection.facts[0])
-        with request.app.state.db.begin() as conn:
-            conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            return render(conn, selection.facts)
+        return render(request.state.conn, selection.facts)
     except SQLAlchemyError:
         raise HTTPException(503, "Restaurant analytics unavailable.") from None
     except (ValidationError, KeyError):

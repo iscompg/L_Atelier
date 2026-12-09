@@ -112,21 +112,26 @@ def orders():
         st.success(message)
     records = api.request("/orders")
     grid(records, "No orders yet.", paise=("total_paise",))
-    create, update = st.tabs(["Create order", "Update status"])
-    with create:
-        menu = {r["id"]: r for r in api.request("/menu")}
-        selected = st.multiselect("Menu items", list(menu), format_func=lambda i: menu[i]["name"])
-        with st.form("create-order"):
-            items = []
-            for i in selected:
-                row = menu[i]
-                qty = st.number_input(f"{row['name']} ({inr(Decimal(row['price_paise'])/100)} each)",
-                                      min_value=1, max_value=100, key=f"quantity-{i}")
-                items.append({"menu_id":i, "quantity":qty})
-            if st.form_submit_button("Create pending order", disabled=not items):
-                result = api.request("/orders", method="POST", payload={"items":items})
-                st.session_state.order_notice = f"Created order #{result['order_id']}."
-                st.rerun()
+    role = st.session_state.active_scope[2]
+    if role != "kitchen_staff":
+        create, update = st.tabs(["Create order", "Update status"])
+    else:
+        update = st.container()
+    if role != "kitchen_staff":
+        with create:
+            menu = {r["id"]: r for r in api.request("/menu")}
+            selected = st.multiselect("Menu items", list(menu), format_func=lambda i: menu[i]["name"])
+            with st.form("create-order"):
+                items = []
+                for i in selected:
+                    row = menu[i]
+                    qty = st.number_input(f"{row['name']} ({inr(Decimal(row['price_paise'])/100)} each)",
+                                          min_value=1, max_value=100, key=f"quantity-{i}")
+                    items.append({"menu_id":i, "quantity":qty})
+                if st.form_submit_button("Create pending order", disabled=not items):
+                    result = api.request("/orders", method="POST", payload={"items":items})
+                    st.session_state.order_notice = f"Created order #{result['order_id']}."
+                    st.rerun()
     with update:
         active = {r["id"]:r["status"] for r in records if r["status"] in ("pending","preparing")}
         if not active:
@@ -134,7 +139,12 @@ def orders():
             return
         oid = st.selectbox("Order", list(active), format_func=lambda i: f"#{i} | {active[i]}")
         with st.form("update-status"):
-            status = st.selectbox("New status", ["preparing" if active[oid]=="pending" else "completed", "cancelled"])
+            choices = []
+            if role != "service_staff":
+                choices.append("preparing" if active[oid]=="pending" else "completed")
+            if role != "kitchen_staff":
+                choices.append("cancelled")
+            status = st.selectbox("New status", choices)
             if st.form_submit_button("Update order"):
                 result = api.request(f"/orders/{oid}/status", method="PATCH", payload={"status":status})
                 st.session_state.order_notice = f"Order #{oid} is {result['status']}."

@@ -1,15 +1,13 @@
-from fastapi.testclient import TestClient
-from app.main import create_app
 
 
-def test_historical_reports(db_engine):
+def test_historical_reports(db_engine, owner_client):
     with db_engine.begin() as conn:
         conn.exec_driver_sql("INSERT INTO balaji_items VALUES ('A','Snack'),('B','Snack')")
         conn.exec_driver_sql("""INSERT INTO balaji_sales VALUES
             (1,'2023-12-31','A',10,2,20,NULL,'Mr.','Night'),
             (2,'2024-01-01','B',30,1,30,'Cash','Mr.','Morning'),
             (3,'2024-01-02','A',10,1,10,'Cash','Mr.','Night')""")
-    with TestClient(create_app(db_engine)) as client:
+    with owner_client() as client:
         base = "/analytics/historical/"
         dates = {"start_date": "2024-01-01", "end_date": "2024-01-02"}
         assert client.get(base+"sales", params=dates).json() == {"transactions":2,"units":2,"revenue_inr":"40"}
@@ -31,8 +29,8 @@ def test_historical_reports(db_engine):
         assert [(r["time_of_sale"],r["revenue_inr"]) for r in times] == [("Morning","30"),("Night","10")]
 
 
-def test_operational_reports(db_engine):
-    with TestClient(create_app(db_engine)) as client:
+def test_operational_reports(db_engine, owner_client):
+    with owner_client() as client:
         base = "/analytics/operations/"
         order = client.post("/orders",json={"items":[{"menu_id":4,"quantity":100}]}).json()["order_id"]
         assert client.get(base+"bottlenecks").json() == [
