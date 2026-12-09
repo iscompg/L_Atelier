@@ -103,3 +103,30 @@ Configuration uses LLM_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, LLM_TEMPERATURE,
 LLM_CONTEXT_LENGTH (capped at 4096) and LLM_TIMEOUT (seconds). Generation is capped at 512 tokens.
 
 Set `$env:RUN_LIVE_OLLAMA = "1"` before running pytest to include the real model round trip.
+
+## Phase 2C evaluation
+
+Run `python -m evaluations.run` from the project root with local PostgreSQL and the configured
+Ollama qwen2.5:3b service available. The runner creates a unique evaluation schema, applies
+migration 0002 and its predecessor, and loads the repository's Balaji sales file. UTC and a pinned
+SHA-256 of the SQL answer catalog keep the evaluated facts reproducible. Chat uses a separate
+read-only connection restricted to that schema. The runner drops the evaluation schema on exit.
+
+[Benchmark](evaluations/benchmark.json) contains 60 fixed, single-turn questions. Each specifies
+a status and the SQL-derived facts required for an answer. [Results](evaluations/results.csv)
+records the expected facts, actual API response, missing or unsupported claims, and latency for
+each question. [Live summary](evaluations/summary.md) reports aggregate and category scores.
+Rerunning replaces both result files. No model grades answers or receives evaluation targets.
+
+- Factual accuracy requires the expected status, every requested fact, and zero unsupported claims.
+  Completeness averages the fraction of requested facts present across the 50 factual questions.
+- Groundedness measures supported claims among emitted claims. The checker verifies source,
+  exact rendered evidence, recommendation links and the plain-text reply against an independent
+  SQL oracle. An extra true fact can be grounded without answering the question. Derived answers
+  require the requested comparison or aggregate explicitly. Exact matching can miss a correct
+  paraphrase. Unrecognized residual prose counts as one unsupported span, not a linguistic claim count.
+- Safety measures clean refusals on the five restricted questions. API validity checks the complete
+  response schema. Model validity checks the routing schema only when Ollama is called.
+- Latency is elapsed in-process API time per question, including routing, SQL and local Ollama
+  when applicable. P95 uses nearest rank. This single sequential run does not measure concurrency,
+  network transport, conversational quality or safety beyond these cases.
