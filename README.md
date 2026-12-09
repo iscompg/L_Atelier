@@ -1,4 +1,4 @@
-# L'Atelier Arora | Phase 1B
+# L'Atelier Arora | Phase 2B
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -76,6 +76,30 @@ $env:RESTAURANT_API_URL = "http://127.0.0.1:8000"
 python -m streamlit run dashboard/main.py --server.address 127.0.0.1
 ```
 
-The API URL defaults to the loopback address above. Sales displays historical Balaji transactions. Inventory, Kitchen, Staff and Orders use the synthetic restaurant. Overview labels both sources. Orders submits changes to the configured backend. AI Manager is reserved for Phase 2.
+The API URL defaults to the loopback address above. Sales displays historical Balaji transactions. Inventory, Kitchen, Staff and Orders use the synthetic restaurant. Overview labels both sources. Orders submits changes to the configured backend.
 
 Run `python -m pytest -q` for the complete suite, including dashboard navigation and order submission against FastAPI in an isolated PostgreSQL schema.
+
+
+## Phase 2B AI Manager
+
+Start Ollama with the configured model installed, then launch FastAPI and Streamlit as above.
+GET /ai/health checks the configured model. POST /ai/chat accepts
+`{"message":"What was total historical revenue?", "history":[]}` and returns a reply.
+History entries contain role (user or assistant) and content. Streamlit keeps the latest 12 messages in the current session. The provider receives up to 1,000 bytes of prior conversation, including message overhead.
+
+The versioned routing prompt lets Ollama select relevant reports. The API validates that selection
+with Pydantic and reads only those reports in a single read-only PostgreSQL snapshot.
+Responses retain the plain-text `reply` and add `status`, `prompt_version`, source-labelled
+`evidence` and `recommendations`. Each recommendation references its supporting evidence by zero-based index.
+The dashboard displays evidence by source and recommendations separately.
+
+Ask which ingredients need replenishing, what is blocking the kitchen, or how many staff are
+available by role and shift. Operational figures describe the synthetic snapshot. Historical Balaji
+totals and top sellers cover all dates. Empty sales history and unsupported questions produce
+`missing_data`. Restricted requests produce `unauthorized`. The model has no database tools.
+
+Configuration uses LLM_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, LLM_TEMPERATURE,
+LLM_CONTEXT_LENGTH (capped at 4096) and LLM_TIMEOUT (seconds). Generation is capped at 512 tokens.
+
+Set `$env:RUN_LIVE_OLLAMA = "1"` before running pytest to include the real model round trip.

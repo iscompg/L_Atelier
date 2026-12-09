@@ -1,4 +1,43 @@
 import streamlit as st
 
+from dashboard.api import APIError, request
+
+
+def display(turn):
+    with st.chat_message(turn["role"]):
+        answer = turn.get("answer", {})
+        if not answer.get("evidence"):
+            st.write(turn["content"])
+            return
+        for source in dict.fromkeys(item["source"] for item in answer["evidence"]):
+            st.caption(source)
+            for item in answer["evidence"]:
+                if item["source"] == source:
+                    st.text(item["detail"])
+        if answer["recommendations"]:
+            st.markdown("**Recommendations**")
+            for item in answer["recommendations"]:
+                st.text(item["action"])
+
+
 st.title("AI Manager")
-st.info("Planned for Phase 2.")
+st.caption("Ask about historical Balaji sales or demo inventory, orders, kitchen capacity and staffing.")
+history = st.session_state.setdefault("ai_conversation", [])
+for turn in history:
+    display(turn)
+
+if question := st.chat_input("Ask about restaurant analytics", max_chars=1500):
+    user = {"role": "user", "content": question}
+    display(user)
+    try:
+        with st.spinner("Checking restaurant analytics..."):
+            context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:]]
+            answer = request("/ai/chat", method="POST", timeout=180,
+                             payload={"message": question, "history": context})
+    except APIError as exc:
+        st.error(str(exc))
+    else:
+        assistant = {"role": "assistant", "content": answer["reply"], "answer": answer}
+        history.extend([user, assistant])
+        del history[:-12]
+        display(assistant)

@@ -4,6 +4,7 @@ from sqlalchemy import text
 from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from app.llm.api import router as ai_router
 from app.db import database_engine
 from app.analytics import router as analytics_router
 from app.operations import router, start_preparation
@@ -30,8 +31,9 @@ def create_app(engine=None):
             if engine is None:
                 app.state.db.dispose()
 
-    app = FastAPI(title="L’Atelier Arora — Phase 1", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="L’Atelier Arora — Phase 2A", version="0.2.0", lifespan=lifespan)
 
+    app.include_router(ai_router)
     app.include_router(router)
     app.include_router(analytics_router)
 

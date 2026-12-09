@@ -8,10 +8,10 @@ class APIError(Exception):
     pass
 
 
-def request(path, *, method="GET", params=None, payload=None):
+def request(path, *, method="GET", params=None, payload=None, timeout=10):
     base = os.getenv("RESTAURANT_API_URL", "http://127.0.0.1:8000").rstrip("/")
     try:
-        response = httpx.request(method, base + path, params=params, json=payload, timeout=10)
+        response = httpx.request(method, base + path, params=params, json=payload, timeout=timeout)
         response.raise_for_status()
         return response.json()
     except httpx.HTTPStatusError as exc:
