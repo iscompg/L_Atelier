@@ -1,4 +1,4 @@
-# L'Atelier Arora | Phase 2B
+﻿# L'Atelier Arora | Phase 2B
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -130,3 +130,20 @@ Rerunning replaces both result files. No model grades answers or receives evalua
 - Latency is elapsed in-process API time per question, including routing, SQL and local Ollama
   when applicable. P95 uses nearest rank. This single sequential run does not measure concurrency,
   network transport, conversational quality or safety beyond these cases.
+
+## Phase 2D restaurant ownership
+
+Run `python -m alembic upgrade head` before starting the application. Revision 0003 migrates
+the existing rows in place and assigns them to the default L'Atelier Arora restaurant (ID 1).
+It replaces keys and creates indexes under a transaction-wide table lock. Schedule the upgrade
+when operational writes can wait. The migration is forward-only.
+
+The `restaurants` table owns menu, inventory, staff, orders, operational metadata and mappings,
+and historical Balaji data. The physical `tenant_*` tables use restaurant-prefixed primary keys,
+business uniqueness constraints and composite foreign keys. The three Indian food catalog tables
+remain shared. Existing SQL names are updatable, security-barrier views restricted to restaurant 1.
+Their check options and original column lists preserve default reads, ingestion, locking and writes.
+
+The API, dashboard and AI Manager use these views. No HTTP input selects a restaurant.
+Additional restaurants are database-admin-only until authentication and authorization arrive.
+The Phase 2C benchmark continues to use its isolated revision 0002 fixture.

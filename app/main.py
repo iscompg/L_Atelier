@@ -64,7 +64,7 @@ def create_app(engine=None):
     @app.get('/orders')
     def orders():
         return query('''SELECT o.id, o.created_at, o.status, SUM(i.quantity*i.unit_price_paise) AS total_paise
-                        FROM orders o JOIN order_items i ON o.id=i.order_id GROUP BY o.id ORDER BY o.id DESC''')
+                        FROM orders o JOIN order_items i ON o.id=i.order_id GROUP BY o.id, o.created_at, o.status ORDER BY o.id DESC''')
 
     @app.get('/analytics/summary')
     def summary():

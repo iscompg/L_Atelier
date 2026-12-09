@@ -30,7 +30,7 @@ SELECT k.id, k.name, k.capacity, count(DISTINCT o.id) AS occupied
 FROM kitchen_stations k LEFT JOIN menu_stations m ON m.station_id=k.id
 LEFT JOIN order_items i ON i.menu_id=m.menu_id
 LEFT JOIN orders o ON o.id=i.order_id AND o.status='preparing'
-GROUP BY k.id
+GROUP BY k.id, k.name, k.capacity
 """
 
 
