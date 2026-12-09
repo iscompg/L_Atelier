@@ -1,4 +1,4 @@
-# L'Atelier Arora | Phase 2E
+# L'Atelier Arora | Phase 2F
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -180,3 +180,41 @@ The public health endpoint is available for readiness checks.
 Streamlit keeps the bearer token in server-side session state. Sign in and select a membership
 in the sidebar. Switching restaurants clears conversation and operational form state. Logout
 revokes the token and clears the dashboard session.
+
+
+## Phase 2F restaurant onboarding
+
+Install the updated dependencies and run `python -m alembic upgrade head`. Restart FastAPI and
+Streamlit using the startup commands above. New users can register from the sign-in screen.
+Choose **Add Restaurant**, enter its name, location, cuisine and local operating hours, then
+create it. The signed-in user becomes its owner and the session switches to the empty restaurant.
+The default demo owner bootstrap remains a separate administrator command.
+
+Owners and managers can open **Restaurant Setup** for their active restaurant. Use manual entry
+for a single record or download a CSV or Excel template and upload multiple rows. IDs are
+restaurant-local positive integers. Configure stations before menu items, inventory before recipes,
+and menu items before their recipe lines. Ingredient quantities use the inventory item's unit.
+Staff rows describe operational availability and do not grant login access.
+
+| Dataset | Required fields |
+|---|---|
+| stations | id, name, capacity |
+| menu | id, name, price_paise, prep_minutes, station_id |
+| inventory | id, ingredient, unit, quantity, reorder_level |
+| recipes | menu_id, ingredient_id, quantity |
+| staff | id, name, role, available (0 or 1) |
+| tables | id, seats |
+
+Map each required field to a source column, validate, review up to 20 sample rows and save.
+Use UTF-8 CSV or a single plain-value XLSX worksheet, up to 512 KiB, 500 data rows,
+24 columns and 200 characters per cell. Errors use sheet row numbers (header is row 1).
+Conflicting existing keys and invalid references reject the entire batch. Matching records are
+accepted, and replaying an applied batch returns its receipt without resetting operational data.
+Import history shows the most recent 100 commit outcomes for the selected restaurant.
+
+The API creates restaurants with authenticated `POST /restaurants`. Owner and manager setup routes
+include `GET /setup/configuration`, `POST /setup/file` (format and base64 content),
+`POST /setup/imports/{dataset}/preview`, `POST /setup/imports/{dataset}/commit`, and
+`GET /setup/imports`. Preview and commit accept restaurant_id, headers, target-to-source mapping,
+and rows of string cells. The submitted restaurant ID guards stale previews. Authorization and
+database scope always come from the session membership.

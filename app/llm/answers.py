@@ -13,7 +13,7 @@ SALES = "Historical Balaji sales (all dates)"
 
 
 class Evidence(BaseModel):
-    source: Literal["Synthetic demo", "Historical Balaji sales (all dates)"]
+    source: Literal["Synthetic demo", "Historical Balaji sales (all dates)", "Restaurant operations", "Restaurant sales (all dates)"]
     detail: str
 
 
@@ -30,7 +30,7 @@ class Answer(BaseModel):
     prompt_version: str = VERSION
 
 
-def render(conn, keys):
+def render(conn, keys, restaurant_id=1):
     evidence = []
     advice = []
     available = False
@@ -38,6 +38,8 @@ def render(conn, keys):
     def add(detail, source=DEMO, action=None):
         if action:
             advice.append(Recommendation(action=action, evidence_index=len(evidence)))
+        if restaurant_id != 1:
+            source = 'Restaurant operations' if source == DEMO else 'Restaurant sales (all dates)'
         evidence.append(Evidence(source=source, detail=detail))
 
     dates = {"start_date": None, "end_date": None}

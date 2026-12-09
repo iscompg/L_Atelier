@@ -58,7 +58,9 @@ def chat(body: Chat, request: Request):
     try:
         if DENIED.search(body.message):
             return unavailable("unauthorized")
-        messages = [{"role": "system", "content": SYSTEM}]
+        prompt = SYSTEM if request.state.restaurant_id == 1 else SYSTEM.replace(
+            "for L'Atelier Arora", "for the selected restaurant").replace("Historical Balaji totals", "Historical restaurant totals")
+        messages = [{"role": "system", "content": prompt}]
         history = []
         size = 0
         for turn in reversed(body.history):
@@ -71,7 +73,7 @@ def chat(body: Chat, request: Request):
         selection = Selection.model_validate_json(Ollama().chat(messages, Selection.model_json_schema()))
         if selection.facts[0] in ("unauthorized", "missing_data"):
             return unavailable(selection.facts[0])
-        return render(request.state.conn, selection.facts)
+        return render(request.state.conn, selection.facts, request.state.restaurant_id)
     except SQLAlchemyError:
         raise HTTPException(503, "Restaurant analytics unavailable.") from None
     except (ValidationError, KeyError):

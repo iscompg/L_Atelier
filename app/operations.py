@@ -6,7 +6,7 @@ router = APIRouter(prefix="/operations")
 
 def read(request, statement):
     conn = request.state.conn
-    return {"source": "synthetic", "records": conn.exec_driver_sql(statement).mappings().all()}
+    return {"source": "synthetic" if request.state.restaurant_id==1 else "restaurant", "records": conn.exec_driver_sql(statement).mappings().all()}
 
 
 @router.get("/tables")

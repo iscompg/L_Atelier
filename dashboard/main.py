@@ -18,6 +18,16 @@ if not st.session_state.get("access_token"):
                 st.rerun()
             except api.APIError as exc:
                 st.error(str(exc))
+    with st.expander("Register a new account"):
+        with st.form("register",clear_on_submit=True):
+            new_name = st.text_input("New username")
+            new_password = st.text_input("New password (12 or more characters)",type="password")
+            if st.form_submit_button("Register"):
+                try:
+                    api.request("/auth/register",method="POST",payload={"username":new_name,"password":new_password})
+                    st.success("Account created. Sign in above.")
+                except api.APIError as exc:
+                    st.error(str(exc))
     st.stop()
 
 try:
@@ -28,7 +38,8 @@ try:
     user = api.request("/auth/me")
     memberships = {m["id"]:m for m in user["memberships"]}
     if not memberships:
-        st.info("Ask a restaurant owner to grant access to your account.")
+        from dashboard.setup import add_restaurant
+        add_restaurant()
         st.stop()
     current = user["restaurant_id"]
     scope = (user["id"],current,memberships[current]["role"] if current in memberships else None)
@@ -58,6 +69,9 @@ if role == "kitchen_staff":
     names = ["Kitchen","Inventory","Orders"]
 if role == "service_staff":
     names = ["Orders"]
+names.append("Add Restaurant")
+if role in ("owner","manager"):
+    names.append("Restaurant Setup")
 pages = [st.Page(Path("pages") / (name.lower().replace(" ", "_") + ".py"), title=name,
                  default=name == names[0]) for name in names]
 st.navigation(pages).run()

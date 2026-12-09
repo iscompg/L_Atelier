@@ -21,7 +21,7 @@ def display(turn):
 
 
 st.title("AI Manager")
-st.caption("Ask about historical Balaji sales or demo inventory, orders, kitchen capacity and staffing.")
+st.caption("Ask about this restaurant's historical sales, inventory, orders, kitchen capacity and staffing.")
 history = st.session_state.setdefault("ai_conversation", [])
 for turn in history:
     display(turn)

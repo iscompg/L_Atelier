@@ -136,6 +136,8 @@ def authorize(request: Request):
         if not allowed:
             raise HTTPException(403, "Insufficient restaurant permissions.")
         conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(s.restaurant_id),))
+        request.state.restaurant_id = s.restaurant_id
+        request.state.user_id = s.user_id
         request.state.conn = conn
         request.state.role = s.role
         yield

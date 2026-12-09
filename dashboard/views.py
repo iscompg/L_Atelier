@@ -36,12 +36,14 @@ def metrics(values):
 
 def overview():
     health = api.request("/analytics/health")
-    st.subheader("Historical sales | Balaji")
+    st.subheader("Historical sales | Balaji" if st.session_state.active_scope[1]==1 else "Historical sales")
     sales = health["historical_balaji"]
+    if not sales["transactions"]:
+        st.info("No historical sales recorded for this restaurant.")
     metrics([("Revenue", inr(sales["revenue_inr"])), ("Transactions", sales["transactions"]),
              ("Units sold", sales["units"])])
     st.divider()
-    st.subheader("Synthetic operations")
+    st.subheader("Synthetic operations" if st.session_state.active_scope[1]==1 else "Restaurant operations")
     ops = health["synthetic_operations"]
     metrics([("Pending orders", ops["orders"]["pending"]), ("Available staff", ops["available_staff_snapshot"]),
              ("Free station slots", ops["remaining_station_slots"])])
@@ -153,6 +155,8 @@ def orders():
 
 def render(title, source, view):
     st.title(title)
+    if st.session_state.active_scope[1] != 1:
+        source = source.replace("Synthetic restaurant operations","Restaurant operations").replace("Historical sales | Balaji","Historical sales")
     st.caption(source)
     try:
         with st.spinner("Loading restaurant data..."):

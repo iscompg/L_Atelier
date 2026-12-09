@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from app import onboarding
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -37,7 +38,9 @@ def create_app(engine=None):
     app = FastAPI(title="L'Atelier Arora", version="0.2.0", lifespan=lifespan)
 
     app.include_router(auth_router)
+    app.include_router(onboarding.creation)
     protected = APIRouter(dependencies=[Depends(authorize, scope="function")])
+    protected.include_router(onboarding.router)
     protected.include_router(ai_router)
     protected.include_router(router)
     protected.include_router(analytics_router)
@@ -88,7 +91,7 @@ def create_app(engine=None):
         revenue = conn.exec_driver_sql("SELECT COALESCE(SUM(i.quantity*i.unit_price_paise),0) FROM orders o JOIN order_items i ON o.id=i.order_id WHERE o.status='completed'").fetchone()[0]
         low_stock = conn.exec_driver_sql('SELECT COUNT(*) FROM inventory WHERE quantity < reorder_level').fetchone()[0]
         available_staff = conn.exec_driver_sql('SELECT COUNT(*) FROM staff WHERE available=1').fetchone()[0]
-        return {'scope':'all_demo_orders','currency':'INR','total_orders':sum(counts.values()),'completed_orders':counts.get('completed',0),'pending_orders':counts.get('pending',0),'preparing_orders':counts.get('preparing',0),'cancelled_orders':counts.get('cancelled',0),'completed_order_revenue_paise':revenue,'available_staff':available_staff,'low_stock_items':low_stock}
+        return {'scope':'all_demo_orders' if request.state.restaurant_id==1 else 'restaurant_orders','currency':'INR','total_orders':sum(counts.values()),'completed_orders':counts.get('completed',0),'pending_orders':counts.get('pending',0),'preparing_orders':counts.get('preparing',0),'cancelled_orders':counts.get('cancelled',0),'completed_order_revenue_paise':revenue,'available_staff':available_staff,'low_stock_items':low_stock}
 
     @protected.post('/orders', status_code=201)
     def create_order(body: OrderCreate, request: Request):
