@@ -172,3 +172,26 @@ def test_failed_detection_preserves_open_alerts(db_engine,owner_client,monkeypat
         assert client.post("/monitor/run").status_code==504
         after=client.get("/monitor").json()
         assert before==after["alerts"] and after["audit"][0]["event"]=="scan_failed"
+
+
+@pytest.mark.parametrize("outcome",["missing","error"])
+def test_specialist_missing_report_still_proposes(db_engine,owner_client,monkeypatch,model,outcome):
+    from app.llm.answers import Answer, Evidence
+    from app.llm.tools import TOOLS, Tool
+    def report(state,args):
+        if outcome=="error":
+            raise HTTPException(503,"report failed")
+        return Answer(status="missing_data",reply="",evidence=[Evidence(source="Synthetic demo",detail="No report rows.")])
+    monkeypatch.setitem(TOOLS,"inventory",Tool("inventory",TOOLS["inventory"].arguments,report,TOOLS["inventory"].roles))
+    with owner_client() as client:
+        config(client,staffing={})
+        result=scan(client)
+        data=client.get("/monitor").json()
+        inventory={a["id"] for a in data["alerts"] if a["kind"]=="inventory"}
+        proposed=[p for p in data["proposals"] if p["alert_id"] in inventory]
+        failed=[e for e in data["audit"] if e["event"]=="investigation_failed" and e["alert_id"] in inventory]
+        if outcome=="missing":
+            assert proposed and not failed and result["failed"]==0
+            assert proposed[0]["trace"][0]["outcome"]=="missing_data" and proposed[0]["trace"][0]["findings"]==[]
+        else:
+            assert failed and not proposed and result["failed"]==len(failed)

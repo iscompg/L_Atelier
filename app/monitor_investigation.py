@@ -76,8 +76,9 @@ def investigate(scope, kind, facts, context_enabled, authorize, deadline):
         # The department's specialist agent produces the report and typed findings without a model call.
         report = specialists.investigate(scope,specialists.REGISTRY[name],f"{kind} event review",
                                          authorize=guard,deadline=deadline,use_model=False)
-        if report.completion!="complete":
-            raise HTTPException(503,"Specialist investigation incomplete.")
+        # Missing or partial reports still yield a proposal, as before Phase 5A; only real errors fail.
+        if report.completion=="failed":
+            raise HTTPException(503,"Specialist investigation failed.")
         trace = [dict(node="report",tool=name,agent=report.agent,outcome=report.status,evidence_count=len(report.evidence),
                       findings=[f.model_dump(include={"kind","severity","statement"}) for f in report.findings][:16])]
         if context_enabled:
