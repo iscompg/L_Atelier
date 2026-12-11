@@ -37,9 +37,15 @@ def main(argv=None):
 
     def timed_request(self, path, payload=None):
         begin = perf_counter()
+        data = None
         try:
-            return original(self, path, payload)
+            data = original(self, path, payload)
+            return data
         finally:
+            # Ollama reports token counts and nanosecond durations in each response.
+            for key in ("prompt_eval_count", "eval_count", "load_duration", "prompt_eval_duration", "eval_duration"):
+                if isinstance(data, dict) and isinstance(data.get(key), int):
+                    usage[key] += data[key] / (1e6 if key.endswith("duration") else 1)
             usage["model_ms"] += (perf_counter() - begin) * 1000
             usage["model_calls"] += 1
             usage["prompt_chars"] += len(json.dumps(payload or {}))
@@ -76,6 +82,9 @@ def main(argv=None):
                             prompt_chars=int(usage["prompt_chars"]), sql_ms=round(usage["sql_ms"], 2),
                             sql_statements=int(usage["sql_statements"]),
                             other_ms=round(total - usage["model_ms"] - usage["sql_ms"], 2),
+                            prompt_tokens=int(usage["prompt_eval_count"]), output_tokens=int(usage["eval_count"]),
+                            load_ms=round(usage["load_duration"], 2), prompt_eval_ms=round(usage["prompt_eval_duration"], 2),
+                            output_ms=round(usage["eval_duration"], 2),
                             **{f"{n}_ms": nodes.get(n) for n in ("plan", "run_tools", "analyse", "verify")}))
         finally:
             Ollama.request = original
@@ -109,6 +118,12 @@ def summarize(rows, started, stamp, origin, repeats):
                      f"{med(x['model_ms'] for x in r)} | {sum(x['model_calls'] for x in r)} | "
                      f"{med(x['prompt_chars'] for x in r)} | {med(x['sql_ms'] for x in r)} | "
                      f"{med(x['sql_statements'] for x in r)} | {med(x['other_ms'] for x in r)} |")
+    lines += ["", "| System | Prompt tokens evaluated median | Prompt eval median | Output tokens median | "
+              "Output median | Load median |", "|---|---:|---:|---:|---:|---:|"]
+    for system in ("specialist", "general"):
+        r = [x for x in rows if x["system"] == system and x["model_calls"]]
+        lines.append(f"| {system} | {med(x['prompt_tokens'] for x in r)} | {med(x['prompt_eval_ms'] for x in r)} | "
+                     f"{med(x['output_tokens'] for x in r)} | {med(x['output_ms'] for x in r)} | {med(x['load_ms'] for x in r)} |")
     spec = [x for x in rows if x["system"] == "specialist"]
     lines += ["", "Specialist node medians (ms): " + ", ".join(
         f"{n} {med(x[f'{n}_ms'] for x in spec)}" for n in ("plan", "run_tools", "analyse", "verify")), "",
