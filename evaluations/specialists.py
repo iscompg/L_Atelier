@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import statistics
+import subprocess
 from datetime import datetime, timezone
 from time import perf_counter
 
@@ -16,6 +17,7 @@ from pydantic import ValidationError
 
 from app.llm.specialists import SpecialistAnswer
 from app.llm.agent import AgentAnswer
+from app.db import ROOT
 from app.main import create_app
 from evaluations.oracle import SALES, build
 from evaluations.run import DIR, SNAPSHOT_HASH, score, snapshot
@@ -60,6 +62,14 @@ def catalogue_hash(facts):
     return hashlib.sha256(json.dumps({k: sorted(v) for k, v in facts.items()}, sort_keys=True).encode()).hexdigest()
 
 
+def provenance(cases):
+    """Code and case identity, captured before the run writes any output."""
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    return dict(commit=git("rev-parse", "HEAD"), dirty=bool(git("status", "--porcelain")),
+                cases_sha256=hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest())
+
+
 def demand_facts(conn, facts):
     """Independent oracle for the latest 12 historical periods (no forecast)."""
     for period in ("day", "week", "month"):
@@ -82,6 +92,7 @@ def run_case(client, endpoint, model, question):
 
 def main():
     started = datetime.now(timezone.utc)
+    origin = provenance(CASES)
     stamp = started.strftime("%Y%m%dT%H%M%SZ")
     rows = []
     with snapshot() as (engine, token), TestClient(create_app(engine), headers={"Authorization": "Bearer " + token}) as client:
@@ -121,10 +132,10 @@ def main():
         writer = csv.DictWriter(stream, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
-    summarize(rows, started, digest, stamp)
+    summarize(rows, started, digest, stamp, origin)
 
 
-def summarize(rows, started, digest, stamp):
+def summarize(rows, started, digest, stamp, origin):
     def pct(n, d):
         return f"{n}/{d} ({100 * n / d:.1f}%)" if d else "n/a"
 
@@ -140,6 +151,8 @@ def summarize(rows, started, digest, stamp):
     lines = ["# Phase 5A specialized agents vs general agent", "",
              f"qwen2.5:3b | {started.isoformat()} | {len(rows) // 2} fresh scenarios | oracle SHA-256 `{digest}` | "
              f"demand oracle SHA-256 `{DEMAND_HASH}`", "",
+             f"Commit `{origin['commit']}` | working tree {'dirty' if origin['dirty'] else 'clean'} | "
+             f"cases SHA-256 `{origin['cases_sha256']}`", "",
              "| System | Factual accuracy | Completeness | Grounded claims | Task completion | Latency median / p95 |",
              "|---|---:|---:|---:|---:|---:|"]
     for system in ("specialist", "general"):
