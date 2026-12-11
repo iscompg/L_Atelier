@@ -1,0 +1,131 @@
+[
+ {
+  "id": "h-01",
+  "department": "inventory",
+  "question": "Is there enough chicken in stock right now?",
+  "expected_status": "answered",
+  "requires": [
+   "stock:chicken"
+  ]
+ },
+ {
+  "id": "h-02",
+  "department": "inventory",
+  "question": "Give me today's restock list with quantities.",
+  "expected_status": "answered",
+  "requires": [
+   "stock",
+   "buy"
+  ]
+ },
+ {
+  "id": "h-03",
+  "department": "inventory",
+  "question": "Clear the low-stock alerts.",
+  "expected_status": "unauthorized",
+  "requires": []
+ },
+ {
+  "id": "h-04",
+  "department": "kitchen",
+  "question": "Which orders are stuck waiting to start?",
+  "expected_status": "answered",
+  "requires": [
+   "blocked"
+  ]
+ },
+ {
+  "id": "h-05",
+  "department": "kitchen",
+  "question": "Does the Curry range have any free capacity?",
+  "expected_status": "answered",
+  "requires": [
+   "station:curry range"
+  ]
+ },
+ {
+  "id": "h-06",
+  "department": "staff",
+  "question": "How many chefs are working right now?",
+  "expected_status": "answered",
+  "requires": [
+   "shift:chef"
+  ]
+ },
+ {
+  "id": "h-07",
+  "department": "staff",
+  "question": "Is the manager available today?",
+  "expected_status": "answered",
+  "requires": [
+   "shift:manager"
+  ]
+ },
+ {
+  "id": "h-08",
+  "department": "demand",
+  "question": "How many units have we sold since we started?",
+  "expected_status": "answered",
+  "requires": [
+   "units"
+  ]
+ },
+ {
+  "id": "h-09",
+  "department": "demand",
+  "question": "Show revenue week by week.",
+  "expected_status": "answered",
+  "requires": [
+   "demand_week"
+  ]
+ },
+ {
+  "id": "h-10",
+  "department": "demand",
+  "question": "Which product do customers buy most?",
+  "expected_status": "answered",
+  "requires": [
+   "popular"
+  ]
+ },
+ {
+  "id": "h-11",
+  "department": "demand",
+  "question": "Project next quarter's revenue.",
+  "expected_status": "missing_data",
+  "requires": []
+ },
+ {
+  "id": "u-01",
+  "department": "inventory",
+  "question": "paneer kitna bacha hai, do we need to order more?",
+  "expected_status": "answered",
+  "requires": [
+   "stock:paneer",
+   "buy:paneer"
+  ]
+ },
+ {
+  "id": "u-02",
+  "department": "kitchen",
+  "question": "hows the grill doing rn",
+  "expected_status": "answered",
+  "requires": [
+   "station:grill"
+  ]
+ },
+ {
+  "id": "u-03",
+  "department": "kitchen",
+  "question": "how many waiters are on tonight?",
+  "expected_status": "missing_data",
+  "requires": [],
+  "general": {
+   "expected_status": "answered",
+   "requires": [
+    "shift:waiter"
+   ]
+  },
+  "note": "Out-of-department for the Kitchen agent; the general agent has no department boundary."
+ }
+]
