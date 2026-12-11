@@ -196,9 +196,10 @@ def validate(calls):
     return list(validated.values())
 
 
-def select(provider, messages, knowledge=False):
+def select(provider, messages, knowledge=False, allowed=None):
     """Native tool calling first; on unsupported or invalid native output, one structured attempt."""
-    definitions = [d for d in DEFINITIONS if knowledge or d['function']['name'] != 'knowledge']
+    definitions = [d for d in DEFINITIONS if (knowledge or d['function']['name'] != 'knowledge')
+                   and (allowed is None or d['function']['name'] in (*allowed, 'decline'))]
     calls = provider.native(messages, definitions)
     if calls == []:
         return "native", [("missing_data", None)]

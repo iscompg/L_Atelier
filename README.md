@@ -500,3 +500,46 @@ and optional feedback. Run live checks with:
 $env:RUN_LIVE_OLLAMA='1'
 .\.venv\Scripts\python -m pytest -q tests/test_monitor.py
 ```
+
+## Phase 5A specialized restaurant agents
+
+Four independent, read-only department agents run on the existing LangGraph, Qwen2.5:3b,
+report tools, RAG and PostgreSQL stack (`app/llm/specialists.py`). There is no supervisor,
+no cross-agent coordination and no write path.
+
+| Agent | Goal | Permitted tools | Typed findings |
+|---|---|---|---|
+| Inventory | Ingredients below reorder level and replenishment gaps | `inventory` | `shortage` (critical at zero stock) |
+| Kitchen | Station load and blocked pending orders | `kitchen` | `station_full`, `station_high_load` (75%+), `blocked_order` |
+| Staff | Availability and coverage gaps by role and shift | `staff` | `coverage_gap` (critical at zero available) |
+| Demand | Historical demand by day, week or month | `demand`, `sales` | `historical_peak`, `historical_low`, `historical_change` |
+
+Each agent graph runs `plan -> run_tools -> analyse -> verify`. The planner makes at most one
+local model call, offered only the agent's tools. Selections outside them are rejected and
+traced. Provider failure or an in-department decline falls back to the agent's default report.
+The Demand agent sends all-time totals and item rankings to `sales`, and pins an explicitly
+named period. It never forecasts: prediction requests return `missing` with a limitation.
+SOP questions add a `knowledge` lookup when documents are visible. Findings come from the
+same analytics services as the reports and must cite evidence indices; verification rejects
+any uncited finding or reply that differs from the rendered evidence. Responses also carry
+constraints, limitations, completion and an execution trace.
+
+Bounds: 30-second deadline, at most three report calls, three-second SQL statements, recursion
+limit 6. A process-wide lock serializes model calls so agents run sequentially on a 6 GB GPU.
+Every node rechecks the session, tenant binding and read-only transaction. Agents are available to
+owners and managers; Inventory, Kitchen and Staff also accept the monitor scope. Write and
+injection requests are refused before planning.
+
+API: `GET /agents` (registry for the caller's role) and `POST /agents/{inventory|kitchen|staff|demand}`
+with `{"message": "..."}`. In Streamlit, choose **AI Manager -> Specialized agent**, then a department,
+to see findings, constraints, limitations and the execution trace. Phase 4C monitoring investigations
+now obtain their report and findings from the matching specialist (no model call); the proposal
+trace records the agent and its findings.
+
+Evaluate against the general `/ai/agent` on fresh department scenarios (isolated schema, pinned
+oracle, new timestamped `results_5a_specialists_*.csv` and `summary_5a_specialists_*.md`):
+
+```powershell
+.\.venv\Scripts\python -m evaluations.specialists
+$env:RUN_LIVE_OLLAMA='1'; .\.venv\Scripts\python -m pytest -q tests/test_specialists.py
+```

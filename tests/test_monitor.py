@@ -34,6 +34,7 @@ def test_all_detectors_resolution_and_decisions(db_engine,owner_client,model):
         assert all(a["evidence"] and a["severity"] in ("critical","warning") for a in center["alerts"])
         initial=len(center["alerts"])
         p,q=center["proposals"][:2]
+        assert all(x["trace"][0]["agent"] in ("inventory","kitchen","staff") and x["trace"][0]["findings"] for x in center["proposals"])
         for proposal,status in [(p,"approved"),(q,"rejected")]:
             path=f"/monitor/proposals/{proposal['id']}/review"
             for _ in range(2):

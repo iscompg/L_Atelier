@@ -9,6 +9,7 @@ from app import onboarding, knowledge, memory, memory_sessions, monitor
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
+from app.llm.specialists import router as agents_router
 from app.db import database_engine
 from app.analytics import router as analytics_router
 from app.operations import router, start_preparation
@@ -46,6 +47,7 @@ def create_app(engine=None):
     protected.include_router(memory.router)
     protected.include_router(knowledge.router)
     protected.include_router(ai_router)
+    protected.include_router(agents_router)
     protected.include_router(router)
     protected.include_router(analytics_router)
 

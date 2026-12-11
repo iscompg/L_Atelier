@@ -8,6 +8,8 @@ def display(turn):
         answer = turn.get("answer", {})
         if answer.get('route'):
             st.caption('Selected mode: ' + answer['route'])
+        if answer.get('agent'):
+            st.caption(f"Specialist: {answer['agent']} | Goal: {answer['goal']}")
         if answer.get('agent_trace'):
             st.caption('Completion: ' + answer['completion'])
             with st.expander('Agent execution trace'):
@@ -24,6 +26,15 @@ def display(turn):
             st.markdown("**Recommendations**")
             for item in answer["recommendations"]:
                 st.text(item["action"])
+        if answer.get("findings"):
+            st.markdown("**Findings**")
+            st.dataframe([{"Severity": f["severity"], "Finding": f["statement"], "Kind": f["kind"],
+                           "Evidence": ", ".join(str(i + 1) for i in f["evidence"])} for f in answer["findings"]], hide_index=True)
+        for label in ("constraints", "limitations"):
+            if answer.get(label):
+                with st.expander(label.capitalize()):
+                    for item in answer[label]:
+                        st.text(item)
         if answer.get("traces"):
             with st.expander(f"Tool trace ({len(answer['traces'])} read-only calls)"):
                 st.dataframe([{"Tool": t["tool"], "Arguments": str(t["arguments"]), "Selection": t["mode"],
@@ -34,7 +45,18 @@ def display(turn):
 
 st.title("AI Manager")
 st.caption("Ask about this restaurant's historical sales, inventory, orders, kitchen capacity and staffing.")
-mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory"], horizontal=True)
+mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory", "Specialized agent"], horizontal=True)
+specialist = None
+if mode == "Specialized agent":
+    try:
+        cards = {c["title"]: c for c in request("/agents")}
+    except APIError as exc:
+        st.error(str(exc))
+        cards = {}
+    if cards:
+        title = st.selectbox("Department agent", list(cards))
+        specialist = cards[title]["name"]
+        st.caption(cards[title]["goal"] + " Tools: " + ", ".join(cards[title]["tools"]))
 history = st.session_state.setdefault("ai_conversation", [])
 for turn in history:
     display(turn)
@@ -45,7 +67,11 @@ if question := st.chat_input("Ask about restaurant analytics", max_chars=1500):
     try:
         with st.spinner("Checking restaurant analytics..."):
             context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:] if not any(e.get("citation") for e in t.get("answer", {}).get("evidence", []))]
-            answer = request({"Adaptive with memory":"/ai/with-memory","Adaptive":"/ai/adaptive","Stateful agent":"/ai/agent","Tool calling":"/ai/chat"}[mode], method="POST", timeout=180,
+            endpoint = {"Adaptive with memory":"/ai/with-memory","Adaptive":"/ai/adaptive","Stateful agent":"/ai/agent",
+                        "Tool calling":"/ai/chat","Specialized agent":f"/agents/{specialist}"}[mode]
+            if mode == "Specialized agent" and not specialist:
+                raise APIError("No specialist agent is available for this role.")
+            answer = request(endpoint, method="POST", timeout=180,
                              payload={"message": question, "history": context})
     except APIError as exc:
         st.error(str(exc))

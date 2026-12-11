@@ -70,20 +70,26 @@ def bound_queries(conn, deadline):
         event.remove(conn, "before_cursor_execute", limit_statement)
 
 
-def run(request, goal, select, unavailable, denied, *, checkpoint=None, recovered=None):
-    saved_plan = dict(recovered or {})
+def authority(request, roles=("owner","manager")):
     scope = request.state
-    deadline = monotonic() + TIMEOUT
 
     def authorize():
         # Recheck the session in a fresh snapshot so a membership or tenant switch invalidates this run.
         with request.app.state.db.connect() as live:
             current = session(live, request)
-        if (current.restaurant_id,current.user_id,current.role) != (scope.restaurant_id,scope.user_id,scope.role) or current.role not in ("owner","manager"):
+        if (current.restaurant_id,current.user_id,current.role) != (scope.restaurant_id,scope.user_id,scope.role) or current.role not in roles:
             raise HTTPException(403, "Restaurant access changed.")
         bound = scope.conn.exec_driver_sql("SELECT current_setting('arora.restaurant_id'),current_setting('transaction_read_only')").one()
         if bound != (str(scope.restaurant_id),"on"):
             raise HTTPException(403, "Invalid analytics scope.")
+    return authorize
+
+
+def run(request, goal, select, unavailable, denied, *, checkpoint=None, recovered=None):
+    saved_plan = dict(recovered or {})
+    scope = request.state
+    deadline = monotonic() + TIMEOUT
+    authorize = authority(request)
 
     def planner(s):
         authorize()

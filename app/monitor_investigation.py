@@ -10,7 +10,7 @@ from langsmith import tracing_context
 
 from app import analytics_service as reports, knowledge, memory
 from app.llm.ollama import Ollama, ProviderError, request_deadline
-from app.llm.tools import TOOLS, execute
+from app.llm import specialists
 
 REPORT = {"inventory":"inventory","kitchen":"kitchen","blocked_order":"kitchen","staffing":"staff"}
 ACTIONS = {
@@ -62,7 +62,7 @@ class Investigation(TypedDict,total=False):
     action: str
 
 def investigate(scope, kind, facts, context_enabled, authorize, deadline):
-    """The graph has no generic tool dispatcher or write handle."""
+    """The graph has no generic tool dispatcher or write handle; reports come from the specialist agent."""
     name = REPORT[kind]
     def guard():
         authorize()
@@ -73,9 +73,13 @@ def investigate(scope, kind, facts, context_enabled, authorize, deadline):
             raise HTTPException(504,"Investigation deadline reached.")
     def inspect(state):
         guard()
-        report = execute(scope,"coverage",[(name,TOOLS[name].arguments())],
-                         remaining_ms=int((deadline-monotonic())*1000))
-        trace = [dict(node="report",tool=name,outcome=report.status,evidence_count=len(report.evidence))]
+        # The department's specialist agent produces the report and typed findings without a model call.
+        report = specialists.investigate(scope,specialists.REGISTRY[name],f"{kind} event review",
+                                         authorize=guard,deadline=deadline,use_model=False)
+        if report.completion!="complete":
+            raise HTTPException(503,"Specialist investigation incomplete.")
+        trace = [dict(node="report",tool=name,agent=report.agent,outcome=report.status,evidence_count=len(report.evidence),
+                      findings=[f.model_dump(include={"kind","severity","statement"}) for f in report.findings][:16])]
         if context_enabled:
             # Only team SOPs and explicitly delegated active management memories. Store references only.
             doc = knowledge.retrieve(scope, name+" operational review procedure") if knowledge.ready(scope.conn) else None
