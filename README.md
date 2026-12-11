@@ -443,3 +443,60 @@ Create/list saved sessions at `/memory/sessions`. Execute or recover one at
 Run `python -m evaluations.memory` for a separate synthetic PostgreSQL and Ollama evaluation
 with fresh logins, membership changes, expiry, revision invalidation, deletion, injection checks
 and current-data verification. Each run creates an isolated schema and a new timestamped result.
+
+## Phase 4C monitoring and human review
+
+Open **Operations Center** as an owner or manager, save settings, then use **Run scan now**
+for a manual scan. Background monitoring requires both a running worker and an enabled
+restaurant configuration. Apply the additive migration and start the worker from the project root.
+
+```powershell
+.\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m app.monitor_worker --poll-seconds 5
+```
+
+Ctrl+C requests a graceful stop after the current scan. Use
+`python -m app.monitor_worker --once` to process at most one due restaurant and exit.
+The worker starts independently of FastAPI and Streamlit. It polls enabled configurations whose
+grantor still holds an owner or manager membership. A PostgreSQL row lock serializes scans,
+configuration and reviews for that restaurant. Multiple workers skip locked tenants. A crash
+rolls back the unfinished scan and releases the lock. Manual runs require a current authorized
+session and work even when background monitoring is disabled.
+
+| Detector | Condition | Alert identity |
+|---|---|---|
+| Inventory | Quantity strictly below reorder level | Ingredient ID |
+| Kitchen | Occupied slots reach configured percentage of capacity | Station ID |
+| Blocked orders | Pending order has a blocking resource in the operations report | Order ID |
+| Staffing | Available headcount below configured minimum, matched by exact role | Role |
+
+Full stations, blocked orders, zero stock and zero available configured staff are critical.
+Other threshold violations are warnings. Each active resource has one open alert. Clearing a
+condition resolves the episode and withdraws pending proposals. Changed evidence supersedes
+pending proposals. Reopened episodes inherit the investigation cooldown. Identical approved
+or rejected evidence does not trigger another proposal during that episode. Visibility lists
+are capped at 256 alerts and 256 proposals, with the latest 100 audit events.
+
+Each successful detection snapshot can launch at most two event-triggered LangGraph
+investigations. The graph reads the mapped inventory, kitchen or staff report in a tenant-bound
+read-only transaction. Optional context consists of team SOP citations and active shared
+management memory references for the relevant report. Private memories and owner-only documents
+are excluded. Ollama selects from fixed human review actions using event type and numeric data.
+A validated deterministic fallback covers unavailable or malformed model output. Retrieved
+content cannot grant access or request a tool. The graph attaches measured facts and records
+report, context (when enabled), selection and verification outcomes.
+
+The scan work budget is 25 seconds, each investigation gets at most 12 seconds, and report SQL
+statements get at most three seconds. More than 256 simultaneous resource events rejects the
+scan; incomplete detection never resolves existing alerts. Decisions require an open,
+unexpired proposal. Approval rechecks live detector evidence. Review writes only the decision,
+feedback, actor and timestamp. The worker has no purchase, staffing, inventory or order action.
+
+API routes are `GET /monitor`, `PUT /monitor/config`, `POST /monitor/run` and
+`POST /monitor/proposals/{id}/review`. The review body accepts `decision` (approved or rejected)
+and optional feedback. Run live checks with:
+
+```powershell
+$env:RUN_LIVE_OLLAMA='1'
+.\.venv\Scripts\python -m pytest -q tests/test_monitor.py
+```

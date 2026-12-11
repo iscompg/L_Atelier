@@ -115,11 +115,11 @@ TOOLS = {
     "demand": Tool("Historical demand trend: transactions, units and revenue for the latest 12 day, week or month periods.",
                    Demand, demand),
     "inventory": Tool("Ingredients below reorder level with balances, thresholds and replenishment quantities. "
-                      "Optionally focus on one ingredient.", Inventory, report("shortages")),
+                      "Optionally focus on one ingredient.", Inventory, report("shortages"), roles=("owner", "manager", "monitor")),
     "kitchen": Tool("Kitchen station capacity with occupied and free slots, full stations and blocked pending orders. "
-                    "Optionally focus on one station.", Kitchen, report("kitchen")),
+                    "Optionally focus on one station.", Kitchen, report("kitchen"), roles=("owner", "manager", "monitor")),
     "staff": Tool("Staff availability and rostered headcount by role and shift. Optionally focus on one role.",
-                  Staff, report("staffing")),
+                  Staff, report("staffing"), roles=("owner", "manager", "monitor")),
     "orders": Tool("Current restaurant order counts by status.", Arguments, report("orders")),
     "restaurant_health": Tool("Cross-department totals: revenue, transactions, order statuses, available staff, free "
                               "kitchen slots, short ingredients and blocked orders.", Arguments, restaurant_health),

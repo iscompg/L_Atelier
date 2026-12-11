@@ -1,0 +1,205 @@
+"""Opt-in tenant monitor; warehouse operations are read only throughout a scan."""
+import json
+from contextlib import contextmanager
+from time import monotonic
+from types import SimpleNamespace
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.auth import session
+from app.llm.agent import bound_queries
+from app.monitor_investigation import detect, investigate
+
+router=APIRouter(prefix="/monitor")
+SCAN_SECONDS=25
+MAX_INVESTIGATIONS=2
+RoleName=Annotated[str,StringConstraints(min_length=1,max_length=40,pattern=r"^[A-Za-z][A-Za-z -]*$")]
+
+class Settings(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    enabled: bool=False
+    interval_seconds: int=Field(default=300,ge=15,le=86400)
+    cooldown_seconds: int=Field(default=900,ge=1,le=86400)
+    expiry_minutes: int=Field(default=60,ge=1,le=1440)
+    kitchen_percent: int=Field(default=100,ge=1,le=100)
+    staffing: dict[RoleName,Annotated[int,Field(ge=1,le=1000)]]=Field(default_factory=dict,max_length=16)
+    include_context: bool=False
+
+class Review(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    decision: Literal["approved","rejected"]
+    feedback: str=Field(default="",max_length=500)
+
+def audit(conn,rid,actor,event,aid=None,pid=None,**detail):
+    conn.exec_driver_sql("""INSERT INTO monitor_audit(restaurant_id,actor,event,alert_id,proposal_id,detail)
+        VALUES(%s,%s,%s,%s,%s,%s::jsonb)""",(rid,actor,event,aid,pid,json.dumps(detail)))
+
+def lock_config(conn,rid):
+    conn.exec_driver_sql("SET LOCAL lock_timeout='2s'")
+    row=conn.exec_driver_sql("SELECT * FROM monitor_config WHERE restaurant_id=%s FOR UPDATE SKIP LOCKED",(rid,)).mappings().first()
+    if not row:
+        raise HTTPException(409,"Configure monitoring first or wait for the current scan.")
+    return row
+
+@router.put("/config")
+def configure(body: Settings, request: Request):
+    s=request.state
+    s.conn.exec_driver_sql("SET LOCAL lock_timeout='3s'")
+    s.conn.exec_driver_sql("""INSERT INTO monitor_config(restaurant_id,granted_by,enabled,interval_seconds,
+        cooldown_seconds,expiry_minutes,kitchen_percent,staffing,include_context)
+        VALUES(%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s) ON CONFLICT(restaurant_id) DO UPDATE SET
+        granted_by=excluded.granted_by,enabled=excluded.enabled,interval_seconds=excluded.interval_seconds,
+        cooldown_seconds=excluded.cooldown_seconds,expiry_minutes=excluded.expiry_minutes,
+        kitchen_percent=excluded.kitchen_percent,staffing=excluded.staffing,include_context=excluded.include_context,next_run=now()""",
+        (s.restaurant_id,s.user_id,body.enabled,body.interval_seconds,body.cooldown_seconds,body.expiry_minutes,
+         body.kitchen_percent,json.dumps(body.staffing),body.include_context))
+    audit(s.conn,s.restaurant_id,s.user_id,"configured",settings=body.model_dump())
+    return body
+
+@contextmanager
+def snapshot(engine,rid):
+    with engine.begin() as conn:
+        conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        conn.exec_driver_sql("SET LOCAL statement_timeout='3s'")
+        conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(rid),))
+        yield SimpleNamespace(conn=conn,restaurant_id=rid,user_id=None,role="monitor")
+
+def finish_pending(conn,rid,aid,status,actor=None):
+    ids=conn.exec_driver_sql("""UPDATE monitor_proposal SET status=%s WHERE restaurant_id=%s AND alert_id=%s
+        AND status='pending' RETURNING id""",(status,rid,aid)).scalars()
+    for pid in ids:
+        audit(conn,rid,actor,status,aid,pid)
+
+def sync_alerts(conn,rid,signals,actor,deadline):
+    rows=conn.exec_driver_sql("SELECT * FROM monitor_alert WHERE restaurant_id=%s AND resolved_at IS NULL",(rid,)).mappings()
+    opened={(r["kind"],r["resource"]):r for r in rows}
+    for key,row in opened.items():
+        if key not in signals:
+            conn.exec_driver_sql("UPDATE monitor_alert SET resolved_at=clock_timestamp() WHERE id=%s",(row["id"],))
+            finish_pending(conn,rid,row["id"],"resolved",actor)
+            audit(conn,rid,actor,"resolved",row["id"])
+    for key,(severity,facts) in signals.items():
+        if monotonic()>=deadline:
+            raise HTTPException(504,"Monitoring scan timed out.")
+        row=opened.get(key)
+        if row:
+            changed=row["evidence"]!=facts or row["severity"]!=severity
+            conn.exec_driver_sql("""UPDATE monitor_alert SET evidence=%s::jsonb,severity=%s,last_seen=clock_timestamp()
+                WHERE id=%s""",(json.dumps(facts),severity,row["id"]))
+            if changed:
+                finish_pending(conn,rid,row["id"],"superseded",actor)
+                audit(conn,rid,actor,"changed",row["id"],evidence=facts)
+        else:
+            aid=conn.exec_driver_sql("""INSERT INTO monitor_alert(restaurant_id,kind,resource,severity,evidence,next_review)
+                VALUES(%s,%s,%s,%s,%s::jsonb,coalesce((SELECT next_review FROM monitor_alert
+                WHERE restaurant_id=%s AND kind=%s AND resource=%s ORDER BY id DESC LIMIT 1),clock_timestamp())) RETURNING id""",
+                (rid,*key,severity,json.dumps(facts),rid,*key)).scalar_one()
+            audit(conn,rid,actor,"opened",aid,evidence=facts)
+    expired=conn.exec_driver_sql("""UPDATE monitor_proposal SET status='expired' WHERE restaurant_id=%s AND
+        status='pending' AND expires_at<=clock_timestamp() RETURNING id,alert_id""",(rid,)).all()
+    for pid,aid in expired:
+        audit(conn,rid,actor,"expired",aid,pid)
+
+def scan(engine,conn,config,request=None):
+    rid=config["restaurant_id"]
+    actor=request.state.user_id if request else None
+    deadline=monotonic()+SCAN_SECONDS
+    def authority():
+        if request:
+            current=session(conn,request)
+            if current.restaurant_id!=rid or current.user_id!=actor or current.role not in ("owner","manager"):
+                raise HTTPException(403,"Monitoring access changed.")
+        elif not config["enabled"] or not conn.exec_driver_sql("""SELECT EXISTS(SELECT FROM restaurant_memberships
+                WHERE restaurant_id=%s AND user_id=%s AND role IN ('owner','manager'))""",(rid,config["granted_by"])).scalar_one():
+            raise HTTPException(403,"Monitoring delegation unavailable.")
+    authority()
+    created=failed=0
+    with snapshot(engine,rid) as scope, bound_queries(scope.conn,deadline):
+        signals=detect(scope.conn,config)
+        sync_alerts(conn,rid,signals,actor,deadline)
+        # One pending proposal per episode. A decision remains final for identical evidence.
+        candidates=conn.exec_driver_sql("""SELECT a.* FROM monitor_alert a WHERE restaurant_id=%s AND resolved_at IS NULL
+            AND next_review<=clock_timestamp() AND NOT EXISTS(SELECT FROM monitor_proposal p WHERE p.alert_id=a.id
+            AND (p.status='pending' OR (p.status IN ('approved','rejected') AND p.evidence=a.evidence)))
+            ORDER BY next_review,id LIMIT %s""",(rid,MAX_INVESTIGATIONS)).mappings().all()
+        for row in candidates:
+            if monotonic()>=deadline:
+                break
+            aid=row["id"]
+            conn.exec_driver_sql("UPDATE monitor_alert SET next_review=clock_timestamp()+%s*interval '1 second' WHERE id=%s",
+                                 (config["cooldown_seconds"],aid))
+            try:
+                with scope.conn.begin_nested():
+                    result=investigate(scope,row["kind"],row["evidence"],config["include_context"],authority,
+                                       min(deadline,monotonic()+12))
+            except (HTTPException,SQLAlchemyError) as exc:
+                if isinstance(exc,HTTPException) and exc.status_code in (401,403):
+                    raise
+                audit(conn,rid,actor,"investigation_failed",aid)
+                failed+=1
+                continue
+            pid=conn.exec_driver_sql("""INSERT INTO monitor_proposal(restaurant_id,alert_id,action,evidence,trace,expires_at)
+                VALUES(%s,%s,%s,%s::jsonb,%s::jsonb,clock_timestamp()+%s*interval '1 minute') RETURNING id""",
+                (rid,aid,result["action"],json.dumps(row["evidence"]),json.dumps(result["trace"]),config["expiry_minutes"])).scalar_one()
+            audit(conn,rid,actor,"proposed",aid,pid)
+            created+=1
+    authority()
+    audit(conn,rid,actor,"scan",signals=len(signals),proposals=created,failed=failed)
+    return {"signals":len(signals),"proposals":created,"failed":failed}
+
+@router.post("/run")
+def trigger(request: Request):
+    s=request.state
+    config=lock_config(s.conn,s.restaurant_id)
+    try:
+        with s.conn.begin_nested():
+            return scan(request.app.state.db,s.conn,config,request)
+    except (SQLAlchemyError,HTTPException) as exc:
+        if isinstance(exc,HTTPException) and exc.status_code in (401,403):
+            raise
+        status=exc.status_code if isinstance(exc,HTTPException) else 503
+        audit(s.conn,s.restaurant_id,s.user_id,"scan_failed",error=type(exc).__name__)
+        return JSONResponse({"detail":"Monitoring scan could not be completed."},status_code=status)
+
+@router.get("")
+def center(request: Request):
+    s=request.state
+    def items(sql):
+        return [dict(r) for r in s.conn.exec_driver_sql(sql,(s.restaurant_id,)).mappings()]
+    config=items("SELECT * FROM monitor_config WHERE restaurant_id=%s")
+    return {"config":config[0] if config else None,
+            "alerts":items("SELECT * FROM monitor_alert WHERE restaurant_id=%s ORDER BY (resolved_at IS NULL) DESC,last_seen DESC,id DESC LIMIT 256"),
+            "proposals":items("""SELECT p.*,CASE WHEN p.status='pending' AND p.expires_at<=clock_timestamp()
+                THEN 'expired' ELSE p.status END AS effective_status FROM monitor_proposal p
+                WHERE restaurant_id=%s ORDER BY id DESC LIMIT 256"""),
+            "audit":items("SELECT * FROM monitor_audit WHERE restaurant_id=%s ORDER BY id DESC LIMIT 100")}
+
+@router.post("/proposals/{pid}/review")
+def review(pid: int, body: Review, request: Request):
+    s=request.state
+    config=lock_config(s.conn,s.restaurant_id)
+    row=s.conn.exec_driver_sql("""SELECT p.*,a.kind,a.resource,a.resolved_at FROM monitor_proposal p JOIN monitor_alert a
+        ON (a.restaurant_id,a.id)=(p.restaurant_id,p.alert_id) WHERE p.restaurant_id=%s AND p.id=%s FOR UPDATE OF p""",
+        (s.restaurant_id,pid)).mappings().first()
+    if not row:
+        raise HTTPException(404,"Proposal unavailable.")
+    if row["status"]==body.decision and row["reviewer"]==s.user_id and row["feedback"]==body.feedback:
+        return {"status":body.decision}
+    if row["status"]!="pending" or row["resolved_at"]:
+        raise HTTPException(409,"Proposal is no longer pending.")
+    if body.decision=="approved":
+        with snapshot(request.app.state.db,s.restaurant_id) as scope:
+            current=detect(scope.conn,config).get((row["kind"],row["resource"]))
+        if not current or current[1]!=row["evidence"]:
+            raise HTTPException(409,"Evidence changed. Run monitoring again.")
+    updated=s.conn.exec_driver_sql("""UPDATE monitor_proposal SET status=%s,reviewer=%s,reviewed_at=clock_timestamp(),
+        feedback=%s WHERE id=%s AND restaurant_id=%s AND expires_at>clock_timestamp() RETURNING id""",
+        (body.decision,s.user_id,body.feedback,pid,s.restaurant_id)).scalar()
+    if not updated:
+        raise HTTPException(409,"Proposal expired.")
+    audit(s.conn,s.restaurant_id,s.user_id,body.decision,row["alert_id"],pid,feedback=body.feedback)
+    return {"status":body.decision}
