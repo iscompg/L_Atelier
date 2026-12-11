@@ -6,7 +6,7 @@ read-only report tools; findings are typed views over that evidence and must cit
 import re
 from dataclasses import dataclass
 from threading import Lock
-from time import monotonic
+from time import monotonic, perf_counter
 from typing import Callable, Literal, TypedDict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -40,6 +40,11 @@ class Finding(BaseModel):
     measurements: dict[str, str | int | float] = Field(default_factory=dict)
 
 
+class TimedEvent(Event):
+    """Specialist-only trace event; elapsed_ms is additive and absent from other agent modes."""
+    elapsed_ms: float | None = None
+
+
 class SpecialistAnswer(Answer):
     agent: str
     goal: str
@@ -47,7 +52,7 @@ class SpecialistAnswer(Answer):
     findings: list[Finding] = Field(default_factory=list)
     constraints: list[str] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
-    agent_trace: list[Event] = Field(default_factory=list)
+    agent_trace: list[TimedEvent] = Field(default_factory=list)
 
 
 def cite(evidence, prefix):
@@ -217,16 +222,18 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         events, limits = list(s["events"]), list(s["limitations"])
         primary = [(agent.tools[0], TOOLS[agent.tools[0]].arguments())]
         if denied:
-            return dict(outcome="unauthorized", events=[*events, Event(node="plan", outcome="unauthorized")])
+            return dict(outcome="unauthorized", events=[*events, TimedEvent(node="plan", outcome="unauthorized")])
         if UNAVAILABLE.search(goal) and not DOC.search(goal):
             limits.append("The request needs data or predictions outside the historical reports.")
-            return dict(outcome="missing", limitations=limits, events=[*events, Event(node="plan", outcome="unavailable")])
+            return dict(outcome="missing", limitations=limits, events=[*events, TimedEvent(node="plan", outcome="unavailable")])
         calls, mode = primary, "coverage"
         if use_model:
             messages = [{"role": "system", "content": agent.prompt}, {"role": "user", "content": goal}]
             remaining = deadline - monotonic()
+            waiting = perf_counter()
             if not MODEL_LOCK.acquire(timeout=max(0, remaining)):
                 raise HTTPException(504, "Agent deadline reached.")
+            calling = perf_counter()
             try:
                 mode, chosen = select(Ollama(), messages, allowed=agent.tools)
             except (ProviderError, SelectionError):
@@ -234,25 +241,27 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                 limits.append("Model selection was unavailable; the agent used its default report.")
             finally:
                 MODEL_LOCK.release()
+                events += [TimedEvent(node="plan", outcome="lock wait", elapsed_ms=round((calling - waiting) * 1000, 2)),
+                           TimedEvent(node="plan", outcome="model call", elapsed_ms=round((perf_counter() - calling) * 1000, 2))]
             if chosen and chosen[0][1] is None:
                 if chosen[0][0] == "unauthorized":
-                    return dict(outcome="unauthorized", events=[*events, Event(node="plan", outcome="declined unauthorized")])
+                    return dict(outcome="unauthorized", events=[*events, TimedEvent(node="plan", outcome="declined unauthorized")])
                 if not agent.domain.search(goal):
-                    return dict(outcome="missing", events=[*events, Event(node="plan", outcome="outside department")])
+                    return dict(outcome="missing", events=[*events, TimedEvent(node="plan", outcome="outside department")])
                 chosen, mode = None, "coverage"
             if chosen:
                 for name, _ in chosen:
                     if name not in agent.tools:
-                        events.append(Event(node="plan", tool=name, outcome="rejected: not permitted"))
+                        events.append(TimedEvent(node="plan", tool=name, outcome="rejected: not permitted"))
                 calls = [c for c in chosen if c[0] in agent.tools][:MAX_TOOL_CALLS] or primary
         if agent.refine:
             refined = agent.refine(goal, calls)
             if refined != calls:
-                events.append(Event(node="plan", outcome="refined to " + ", ".join(n for n, _ in refined)))
+                events.append(TimedEvent(node="plan", outcome="refined to " + ", ".join(n for n, _ in refined)))
                 calls, mode = refined, "coverage"
         if DOC.search(goal) and knowledge.visible(scope):
             calls = [*calls[:MAX_TOOL_CALLS - 1], ("knowledge", Knowledge(query=goal[:500]))]
-        events.extend(Event(node="plan", tool=n, outcome=mode) for n, _ in calls)
+        events.extend(TimedEvent(node="plan", tool=n, outcome=mode) for n, _ in calls)
         return dict(calls=calls, mode=mode, outcome="planned", limitations=limits, events=events)
 
     def run_tools(s):
@@ -265,8 +274,8 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         except (HTTPException, SQLAlchemyError) as exc:
             if isinstance(exc, HTTPException) and exc.status_code in (401, 403):
                 raise
-            return dict(outcome="failed", events=[*s["events"], Event(node="execute", outcome="failed")])
-        events = [*s["events"], *(Event(node="execute", tool=t.tool, outcome=t.outcome) for t in report.traces)]
+            return dict(outcome="failed", events=[*s["events"], TimedEvent(node="execute", outcome="failed")])
+        events = [*s["events"], *(TimedEvent(node="execute", tool=t.tool, outcome=t.outcome) for t in report.traces)]
         return dict(report=report, events=events, outcome="executed" if report.status == "answered" else "missing")
 
     def analyse(s):
@@ -275,7 +284,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         guard()
         with bound_queries(scope.conn, deadline):
             findings = agent.analyse(scope.conn, s["report"].evidence, s["calls"])
-        return dict(findings=findings, events=[*s["events"], Event(node="analyse", outcome=f"{len(findings)} findings")])
+        return dict(findings=findings, events=[*s["events"], TimedEvent(node="analyse", outcome=f"{len(findings)} findings")])
 
     def verify(s):
         guard()
@@ -286,11 +295,19 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
             if any(i >= len(report.evidence) for f in s["findings"] for i in f.evidence):
                 raise HTTPException(502, "Finding cites missing evidence.")
         outcome = {"executed": "complete"}.get(s["outcome"], s["outcome"])
-        return dict(outcome=outcome, events=[*s["events"], Event(node="verify", outcome=outcome)])
+        return dict(outcome=outcome, events=[*s["events"], TimedEvent(node="verify", outcome=outcome)])
+
+    def timed(fn):
+        def node(s):
+            started = perf_counter()
+            out = fn(s)
+            mark = TimedEvent(node=fn.__name__, outcome="elapsed", elapsed_ms=round((perf_counter() - started) * 1000, 2))
+            return {**out, "events": [*out.get("events", s["events"]), mark]}
+        return node
 
     graph = StateGraph(State)
     for node in (plan, run_tools, analyse, verify):
-        graph.add_node(node.__name__, node)
+        graph.add_node(node.__name__, timed(node))
     graph.add_edge(START, "plan")
     graph.add_edge("plan", "run_tools")
     graph.add_edge("run_tools", "analyse")

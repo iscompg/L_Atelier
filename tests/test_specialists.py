@@ -141,3 +141,15 @@ def test_demand_refinement_routes_totals_and_periods():
     assert specialists.demand_refine("Total revenue and units sold?", d)[0][1].metrics == ["revenue_inr", "units"]
     assert specialists.demand_refine("Weekly demand trend", d)[0][1].period == "week"
     assert specialists.demand_refine("Demand by day and by month", d) == d
+
+
+def test_trace_timings_are_specialist_only(owner_client, monkeypatch):
+    choose(monkeypatch, "staff")
+    with owner_client() as client:
+        trace = ask(client, "staff", "Staff availability")["agent_trace"]
+        timed = {e["node"] for e in trace if e["outcome"] == "elapsed" and e["elapsed_ms"] >= 0}
+        assert timed == {"plan", "run_tools", "analyse", "verify"}
+        assert {e["outcome"] for e in trace if e["node"] == "plan"} >= {"lock wait", "model call"}
+        monkeypatch.setattr(Ollama, "native", lambda self, messages, definitions: [{"name": "staff", "arguments": {}}])
+        general = client.post("/ai/agent", json={"message": "Staff availability"}).json()["agent_trace"]
+        assert general and all("elapsed_ms" not in e for e in general)
