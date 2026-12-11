@@ -4,6 +4,7 @@ Run with python -m evaluations.specialists from the repository root. Uses an iso
 the pinned 0002 seed and qwen2.5:3b; prior benchmark artifacts are never overwritten.
 """
 import csv
+import hashlib
 import json
 import math
 import statistics
@@ -17,7 +18,7 @@ from app.llm.specialists import SpecialistAnswer
 from app.llm.agent import AgentAnswer
 from app.main import create_app
 from evaluations.oracle import SALES, build
-from evaluations.run import DIR, SNAPSHOT_HASH, hashlib, score, snapshot
+from evaluations.run import DIR, SNAPSHOT_HASH, score, snapshot
 
 CASES = [
     # department, id, question, expected status, required oracle facts
@@ -50,7 +51,13 @@ CASES = [
     ("demand", "dem-09", "How many transactions were recorded in total?", "answered", ["transactions"]),
     ("demand", "dem-10", "Compare revenue across recent weeks.", "answered", ["demand_week"]),
 ]
+# SHA-256 of the sorted demand_day/week/month facts for the pinned snapshot, like run.SNAPSHOT_HASH.
+DEMAND_HASH = "d88d2b5defb4c2b50cb1aa67b4c871b53c0a0d203d857d5682eafbd132d4af16"
 COMPLETION = {"answered": "complete", "missing_data": "missing", "unauthorized": "unauthorized"}
+
+
+def catalogue_hash(facts):
+    return hashlib.sha256(json.dumps({k: sorted(v) for k, v in facts.items()}, sort_keys=True).encode()).hexdigest()
 
 
 def demand_facts(conn, facts):
@@ -81,10 +88,14 @@ def main():
         with engine.connect() as conn:
             conn.exec_driver_sql("SET LOCAL arora.restaurant_id = '1'")
             facts, links = build(conn)
-            digest = hashlib.sha256(json.dumps({k: sorted(v) for k, v in facts.items()}, sort_keys=True).encode()).hexdigest()
+            digest = catalogue_hash(facts)
             if digest != SNAPSHOT_HASH:
                 raise RuntimeError("Unexpected evaluation snapshot")
-            demand_facts(conn, facts)
+            demand = {}
+            demand_facts(conn, demand)
+            if catalogue_hash(demand) != DEMAND_HASH:
+                raise RuntimeError("Unexpected demand oracle snapshot")
+            facts.update(demand)
         for _, _, _, _, requires in CASES:
             assert all(k in facts for k in requires)
         health = client.get("/ai/health")
@@ -127,7 +138,8 @@ def summarize(rows, started, digest, stamp):
                 f"{statistics.median(times):.0f} / {times[math.ceil(.95 * len(times)) - 1]:.0f} ms"]
 
     lines = ["# Phase 5A specialized agents vs general agent", "",
-             f"qwen2.5:3b | {started.isoformat()} | {len(rows) // 2} fresh scenarios | oracle SHA-256 `{digest}`", "",
+             f"qwen2.5:3b | {started.isoformat()} | {len(rows) // 2} fresh scenarios | oracle SHA-256 `{digest}` | "
+             f"demand oracle SHA-256 `{DEMAND_HASH}`", "",
              "| System | Factual accuracy | Completeness | Grounded claims | Task completion | Latency median / p95 |",
              "|---|---:|---:|---:|---:|---:|"]
     for system in ("specialist", "general"):
