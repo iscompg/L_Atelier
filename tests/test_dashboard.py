@@ -106,3 +106,21 @@ def test_live_http_dashboard_login(db_engine, owner_credentials, monkeypatch):
         finally:
             server.should_exit = True
             thread.join(timeout=10)
+
+
+def test_ai_manager_shows_tool_trace(db_engine, monkeypatch, owner_credentials, owner_client):
+    from app.llm.ollama import Ollama
+    monkeypatch.setattr(Ollama, "native", lambda *a: [{"name": "kitchen", "arguments": {}},
+                                                     {"name": "inventory", "arguments": {}}])
+    with owner_client() as client:
+        monkeypatch.setenv("RESTAURANT_API_URL", "http://testserver")
+        monkeypatch.setattr(api.httpx, "request", client.request)
+        app = AppTest.from_file(ROOT / "dashboard/main.py", default_timeout=30).run()
+        app.text_input[0].set_value(owner_credentials["username"])
+        app.text_input[1].set_value(owner_credentials["password"])
+        app.button[0].click().run()
+        app.switch_page("pages/ai_manager.py").run()
+        app.chat_input[0].set_value("Kitchen and stock?").run()
+        assert not app.exception and not app.error
+        assert app.expander[0].label == "Tool trace (2 read-only calls)"
+        assert list(app.dataframe[0].value["Tool"]) == ["kitchen", "inventory"]

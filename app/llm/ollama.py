@@ -1,3 +1,4 @@
+import json
 import os
 
 import httpx
@@ -30,6 +31,9 @@ class Ollama:
         try:
             response = httpx.request("POST" if payload else "GET", self.url + path,
                                      json=payload, timeout=self.timeout)
+            if (response.status_code == 400 and payload and "tools" in payload
+                    and "does not support tools" in response.text.lower()):
+                return {"unsupported_tools": True}
             if response.status_code == 404:
                 raise ProviderError(503, "Configured Ollama model unavailable.")
             response.raise_for_status()
@@ -58,3 +62,29 @@ class Ollama:
         if data.get("done") is not True or not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise ProviderError(502, "Invalid Ollama response.")
         return message["content"]
+
+    def native(self, messages, tools):
+        """Return validated-shape tool calls, [] when the model calls none, or None if tools are unsupported."""
+        data = self.request("/api/chat", {"model": self.model, "messages": messages, "tools": tools,
+            "stream": False, "options": {"num_ctx": self.context, "num_predict": 512, "temperature": self.temperature}})
+        if data.get("unsupported_tools"):
+            return None
+        message = data.get("message")
+        if data.get("done") is not True or not isinstance(message, dict):
+            raise ProviderError(502, "Invalid Ollama tool response.")
+        calls = []
+        raw_calls = message.get("tool_calls", [])
+        if not isinstance(raw_calls, list):
+            return None
+        for call in raw_calls:
+            function = call.get("function") if isinstance(call, dict) else None
+            if not isinstance(function, dict):
+                return None
+            arguments = function.get("arguments", {})
+            if isinstance(arguments, str):
+                try:
+                    arguments = json.loads(arguments)
+                except ValueError:
+                    return None
+            calls.append({"name": function.get("name"), "arguments": arguments})
+        return calls

@@ -44,7 +44,7 @@ def test_auth_lifecycle(db_engine, owner_credentials):
 
 
 def test_switch_scope_and_live_memberships(db_engine, owner_client, monkeypatch):
-    monkeypatch.setattr(Ollama,"chat",lambda *args:'{"facts":["shortages"]}')
+    monkeypatch.setattr(Ollama,"native",lambda *args:[{"name":"inventory","arguments":{}}])
     with owner_client() as client:
         uid = client.get("/auth/me").json()["id"]
         with db_engine.begin() as conn:

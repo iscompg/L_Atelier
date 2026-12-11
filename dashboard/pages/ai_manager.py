@@ -18,6 +18,12 @@ def display(turn):
             st.markdown("**Recommendations**")
             for item in answer["recommendations"]:
                 st.text(item["action"])
+        if answer.get("traces"):
+            with st.expander(f"Tool trace ({len(answer['traces'])} read-only calls)"):
+                st.dataframe([{"Tool": t["tool"], "Arguments": str(t["arguments"]), "Selection": t["mode"],
+                               "Status": t["status"], "Evidence": t["evidence_count"],
+                               "Truncated": t["truncated"], "Latency (ms)": t["latency_ms"]}
+                              for t in answer["traces"]], hide_index=True)
 
 
 st.title("AI Manager")

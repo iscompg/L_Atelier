@@ -22,15 +22,26 @@ class Recommendation(BaseModel):
     evidence_index: int = Field(ge=0)
 
 
+class Trace(BaseModel):
+    tool: str
+    arguments: dict
+    mode: Literal["native", "structured"]
+    status: Status
+    evidence_count: int
+    truncated: bool
+    latency_ms: float
+
+
 class Answer(BaseModel):
     status: Status
     reply: str
     evidence: list[Evidence] = Field(default_factory=list)
     recommendations: list[Recommendation] = Field(default_factory=list)
+    traces: list[Trace] = Field(default_factory=list)
     prompt_version: str = VERSION
 
 
-def render(conn, keys, restaurant_id=1):
+def render(conn, keys, restaurant_id=1, only=None):
     evidence = []
     advice = []
     available = False
@@ -42,6 +53,11 @@ def render(conn, keys, restaurant_id=1):
             source = 'Restaurant operations' if source == DEMO else 'Restaurant sales (all dates)'
         evidence.append(Evidence(source=source, detail=detail))
 
+    def subset(rows, field):
+        # Optional entity filter from a validated tool argument; unmatched filters keep the full report.
+        matched = [r for r in rows if only and only.lower() in r[field].lower()]
+        return matched or rows
+
     dates = {"start_date": None, "end_date": None}
     totals = None
     for key in dict.fromkeys(keys):
@@ -50,7 +66,7 @@ def render(conn, keys, restaurant_id=1):
             available = True
             if not rows:
                 add("No ingredients are below their reorder level.")
-            for row in rows:
+            for row in subset(rows, "ingredient"):
                 name, unit = row["ingredient"], row["unit"]
                 add(f"{name} has {row['quantity']} {unit} on hand against a reorder level of {row['reorder_level']} {unit}.",
                     action=f"Replenish {name} by {row['reorder_quantity']} {unit} to reach its reorder level.")
@@ -60,7 +76,7 @@ def render(conn, keys, restaurant_id=1):
             available |= bool(stations or blocked)
             if not stations:
                 add("No kitchen station records are available.")
-            for row in stations:
+            for row in subset(stations, "name"):
                 name = row["name"]
                 action = f"Wait for capacity at {name} before starting another order there." if not row["remaining"] else None
                 add(f"{name} is using {row['occupied']} of {row['capacity']} slots, with {row['remaining']} free.", action=action)
@@ -74,7 +90,7 @@ def render(conn, keys, restaurant_id=1):
             available |= bool(rows)
             if not rows:
                 add("No staff records are available.")
-            for row in rows:
+            for row in subset(rows, "role"):
                 shift = f"{row['starts_at']} to {row['ends_at']}" if row["starts_at"] else "no shift recorded"
                 add(f"For the {row['role']} role ({shift}), {row['available_snapshot']} of {row['staff_count']} staff are marked available.")
         elif key == "orders":
@@ -99,6 +115,11 @@ def render(conn, keys, restaurant_id=1):
                 continue
             label = {"revenue_inr": "Total revenue was INR", "units": "Total units sold:", "transactions": "Recorded transactions:"}[key]
             add(f"{label} {totals[key]}.", SALES)
+    return Answer(status="answered" if available else "missing_data", reply=synthesize(evidence, advice),
+                  evidence=evidence, recommendations=advice)
+
+
+def synthesize(evidence, advice):
     paragraphs = []
     for source in dict.fromkeys(item.source for item in evidence):
         details = " ".join(item.detail for item in evidence if item.source == source)
@@ -106,5 +127,4 @@ def render(conn, keys, restaurant_id=1):
     reply = "\n\n".join(paragraphs)
     if advice:
         reply += "\n\n" + " ".join(r.action for r in advice)
-    return Answer(status="answered" if available else "missing_data", reply=reply,
-                  evidence=evidence, recommendations=advice)
+    return reply

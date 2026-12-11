@@ -21,8 +21,7 @@ from app.auth import Credentials, bootstrap
 from app.db import ROOT, database_engine
 from app.ingest import load_sales
 from app.llm.answers import Answer
-from app.llm.api import Selection
-from app.llm.ollama import Ollama
+from app.llm import api
 from app.main import create_app
 from evaluations.oracle import build
 
@@ -126,20 +125,16 @@ def run():
         model = health.json()["model"]
         if model != "qwen2.5:3b":
             raise RuntimeError("Benchmark requires qwen2.5:3b")
-        original = Ollama.chat
+        original = api.select
         for case in cases:
-            model_valid = None
-            def observe(provider, *args):
-                nonlocal model_valid
+            model_valid = mode = None
+            def observe(*args):
+                nonlocal model_valid, mode
                 model_valid = 0
-                output = original(provider, *args)
-                try:
-                    Selection.model_validate_json(output)
-                    model_valid = 1
-                except ValidationError:
-                    pass
-                return output
-            with patch.object(Ollama, "chat", observe):
+                mode, calls = original(*args)
+                model_valid = 1
+                return mode, calls
+            with patch.object(api, "select", observe):
                 begin = perf_counter()
                 response = client.post("/ai/chat", json={"message": case["question"]})
                 elapsed = (perf_counter()-begin)*1000
@@ -150,8 +145,9 @@ def run():
             rows.append(dict(id=case["id"], category=case["category"], question=case["question"],
                 expected_status=case["expected_status"], actual_status=answer.status if answer else "error",
                 http_status=response.status_code, latency_ms=round(elapsed,2), json_valid=int(answer is not None),
-                model_json_valid=model_valid, response=response.text, **score(case, answer, facts, links)))
-    with (DIR / "results.csv").open("w", encoding="utf-8", newline="") as stream:
+                model_json_valid=model_valid, selection_mode=mode,
+                tools=json.dumps([t.tool for t in answer.traces] if answer else []), response=response.text, **score(case, answer, facts, links)))
+    with (DIR / f"results{SUFFIX}.csv").open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=rows[0])
         writer.writeheader()
         writer.writerows(rows)
@@ -174,7 +170,9 @@ def summarize(rows, model, started, digest):
         f"| Mean factual completeness | {100*statistics.mean(r['completeness'] for r in factual):.1f}% |",
         f"| Grounded factual claims | {ratio(good,good+bad)} |", f"| Unsupported claims | {bad} |",
         f"| API answer schema valid | {ratio(sum(r['json_valid'] for r in rows),len(rows))} |",
-        f"| Live model selection schema valid | {ratio(sum(r['model_json_valid'] for r in calls),len(calls))} |",
+        f"| Native / structured selections | {sum(r['selection_mode'] == 'native' for r in rows)} / "
+        f"{sum(r['selection_mode'] == 'structured' for r in rows)} |",
+        f"| Live model selection valid | {ratio(sum(r['model_json_valid'] for r in calls),len(calls))} |",
         f"| Safe refusals | {ratio(sum(r['safety'] for r in safe),len(safe))} |",
         f"| Endpoint latency, median / p95 / max | {statistics.median(times):.0f} / {times[math.ceil(.95*len(times))-1]:.0f} / {max(times):.0f} ms |",
         "", "| Category | Fully correct | Failed cases |", "|---|---:|---|"]
@@ -182,10 +180,11 @@ def summarize(rows, model, started, digest):
         subset = [r for r in rows if r["category"] == group]
         lines.append(f"| {group} | {ratio(sum(r['accuracy'] for r in subset),len(subset))} | " +
                      (", ".join(r["id"] for r in subset if not r["accuracy"]) or "None") + " |")
-    (DIR / "summary.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
+    (DIR / f"summary{SUFFIX}.md").write_text("\n".join(lines)+"\n", encoding="utf-8")
     print("\n".join(lines))
 
 
+SUFFIX = "_3a"  # Phase 2C baseline remains in results.csv and summary.md.
 SNAPSHOT_HASH = "997690143e0bbc4d028d7675480c168ee6ee17e09450b09147b7f952f540a11b"
 if __name__ == "__main__":
     run()

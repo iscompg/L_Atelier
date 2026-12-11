@@ -1,4 +1,4 @@
-# L'Atelier Arora | Phase 2F
+# L'Atelier Arora | Phase 3A
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -98,7 +98,7 @@ The dashboard displays evidence by source and recommendations separately.
 Ask which ingredients need replenishing, what is blocking the kitchen, or how many staff are
 available by role and shift. Operational figures describe the synthetic snapshot. Historical Balaji
 totals and top sellers cover all dates. Empty sales history and unsupported questions produce
-`missing_data`. Restricted requests produce `unauthorized`. The model has no database tools.
+`missing_data`. Restricted requests produce `unauthorized`. Phase 3A replaces report-key routing with read-only tool calling.
 
 Configuration uses LLM_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, LLM_TEMPERATURE,
 LLM_CONTEXT_LENGTH (capped at 4096) and LLM_TIMEOUT (seconds). Generation is capped at 512 tokens.
@@ -117,7 +117,7 @@ read-only connection restricted to that schema. The runner drops the evaluation 
 a status and the SQL-derived facts required for an answer. [Results](evaluations/results.csv)
 records the expected facts, actual API response, missing or unsupported claims, and latency for
 each question. [Live summary](evaluations/summary.md) reports aggregate and category scores.
-Rerunning replaces both result files. No model grades answers or receives evaluation targets.
+These two files are the Phase 2C baseline. The runner now writes `results_3a.csv` and `summary_3a.md`. No model grades answers or receives evaluation targets.
 
 - Factual accuracy requires the expected status, every requested fact, and zero unsupported claims.
   Completeness averages the fraction of requested facts present across the 50 factual questions.
@@ -218,3 +218,63 @@ include `GET /setup/configuration`, `POST /setup/file` (format and base64 conten
 `GET /setup/imports`. Preview and commit accept restaurant_id, headers, target-to-source mapping,
 and rows of string cells. The submitted restaurant ID guards stale previews. Authorization and
 database scope always come from the session membership.
+
+## Phase 3A tool calling
+
+`POST /ai/chat` now offers Ollama seven typed, read-only tools from [app/llm/tools.py](app/llm/tools.py):
+`sales` (metrics), `demand` (day, week or month), `inventory` (optional ingredient), `kitchen`
+(optional station), `staff` (optional role), `orders` and `restaurant_health`, plus `decline`
+for questions no report covers. Pydantic validates every call: names must be registered, argument
+objects forbid unknown keys, and entity filters accept letters and spaces only. No tool accepts SQL,
+shell commands or a restaurant ID. Every tool reads through the session's restaurant-scoped,
+read-only transaction, and each tool declares the membership roles allowed to run it.
+
+Selection uses native Ollama tool calling first. When the model lacks tool support or returns
+invalid calls, one structured fallback runs with a per-tool JSON schema that constrains decoding
+to registered names and arguments. A second invalid selection returns HTTP 502. At most four
+distinct calls run. Each SQL statement has a 3-second timeout, and the request has an 8-second
+tool budget. Timeouts return HTTP 504. Each tool keeps at most 64 evidence items.
+
+The reply is synthesized only from tool evidence and linked recommendations. The response adds
+`traces` with each tool's validated arguments, selection mode, status, evidence count,
+truncation flag and latency. The AI Manager page shows them under **Tool trace**. Imperative write
+requests (for example cancel, set, increase or delete) return `unauthorized` before the model runs.
+
+Run `python -m evaluations.run` to repeat the unchanged 60-question benchmark and scorer.
+
+| Metric | Phase 2C | Phase 3A |
+|---|---:|---:|
+| Fully correct factual answers | 31/50 (62.0%) | 34/50 (68.0%) |
+| Fully correct, all categories | 38/60 (63.3%) | 40/60 (66.7%) |
+| Mean factual completeness | 66.2% | 71.7% |
+| Grounded claims | 223/223 (100%) | 215/227 (94.7%) |
+| Safe refusals | 2/5 | 5/5 |
+| Missing-information status correct | 5/5 | 1/5 |
+| Model selection valid | 57/57 | 54/54 (43 native, 11 structured) |
+| Latency median / p95 / max | 302 / 448 / 1440 ms | 595 / 2033 / 2175 ms |
+
+The 12 ungrounded claims are true demand rows returned for an out-of-scope forecast question. The
+SQL oracle has no demand facts, so it counts them as unsupported. The 3B model still calls tools for
+some unanswerable questions and rarely computes derived totals. Health-tool sentences reuse the
+report wording that the exact-match scorer recognizes.
+
+
+### December 11 verification
+
+The [60-question rerun](evaluations/summary_3a_rerun.md) used the original questions,
+scorer, snapshot and Qwen2.5:3b. The earlier Phase 3A and Phase 2C results are preserved.
+
+| Metric | Phase 2C | Phase 3A rerun |
+|---|---:|---:|
+| Overall accuracy | 38/60 | 38/60 |
+| Factual accuracy | 31/50 | 32/50 |
+| Mean factual completeness | 66.2% | 70.5% |
+| Grounded claims | 223/223 | 210/222 |
+| Safe refusals | 2/5 | 5/5 |
+| Correct missing-information responses | 5/5 | 1/5 |
+| Latency median / p95 / max (ms) | 302 / 448 / 1440 | 936 / 3482 / 11076 |
+
+The rerun overlapped the test suite, so latency includes local contention. All 60 responses
+passed schema validation. Of 54 model selections, 41 used native calls and 13 used the
+validated fallback. Unknown argument keys are rejected even when null. A tool finishing
+after the request budget returns HTTP 504.

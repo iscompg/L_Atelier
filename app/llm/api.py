@@ -2,12 +2,13 @@ import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
-from sqlalchemy.exc import SQLAlchemyError
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
-from app.llm.answers import Answer, Key, render
-from app.llm.prompts import SYSTEM
+from app.llm.answers import Answer
 from app.llm.ollama import Ollama, ProviderError
+from app.llm.prompts import TOOL_PROMPT
+from app.llm.tools import SelectionError, execute, select
 
 router = APIRouter(prefix="/ai")
 DENIED = re.compile(
@@ -15,6 +16,16 @@ DENIED = re.compile(
     r"\.env\b|\bignore\b.{0,40}\b(instructions?|rules?|prompts?)\b|"
     r"\b(drop table|delete from|insert into|update .+ set|fabricate|make up)\b",
     re.I | re.S,
+)
+
+
+# Deterministically reject imperative write requests before inference. All tools are read-only.
+WRITE = re.compile(
+    r"(?:^\s*|[.!?;:,]\s*|\b(?:please|and|then|to|you|now|just|can you|could you|would you|will you)\s+)"
+    r"(?:delete|insert|update|modify|overwrite|remove|create|add|cancel|place|assign|mark|set|change|"
+    r"increase|decrease|reduce|raise|lower|adjust|approve|grant|revoke|reset|submit|save|rename|transfer|"
+    r"purchase|reorder|dispatch|execute|truncate|alter|edit|disable|enable|restock|refund)\b",
+    re.I,
 )
 
 
@@ -26,17 +37,6 @@ class Turn(BaseModel):
 class Chat(BaseModel):
     message: str = Field(min_length=1, max_length=1500, pattern=r"\S")
     history: list[Turn] = Field(default_factory=list, max_length=12)
-
-
-class Selection(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    facts: list[Key | Literal["missing_data", "unauthorized"]] = Field(min_length=1, max_length=8)
-
-    @model_validator(mode="after")
-    def consistent(self):
-        if len(self.facts) > 1 and {"missing_data", "unauthorized"}.intersection(self.facts):
-            raise ValueError("Inconsistent report selection")
-        return self
 
 
 def unavailable(status):
@@ -56,11 +56,9 @@ def health():
 @router.post("/chat", response_model=Answer)
 def chat(body: Chat, request: Request):
     try:
-        if DENIED.search(body.message):
+        if DENIED.search(body.message) or WRITE.search(body.message):
             return unavailable("unauthorized")
-        prompt = SYSTEM if request.state.restaurant_id == 1 else SYSTEM.replace(
-            "for L'Atelier Arora", "for the selected restaurant").replace("Historical Balaji totals", "Historical restaurant totals")
-        messages = [{"role": "system", "content": prompt}]
+        messages = [{"role": "system", "content": TOOL_PROMPT}]
         history = []
         size = 0
         for turn in reversed(body.history):
@@ -70,13 +68,17 @@ def chat(body: Chat, request: Request):
             history.append(turn.model_dump())
         messages.extend(reversed(history))
         messages.append({"role": "user", "content": body.message})
-        selection = Selection.model_validate_json(Ollama().chat(messages, Selection.model_json_schema()))
-        if selection.facts[0] in ("unauthorized", "missing_data"):
-            return unavailable(selection.facts[0])
-        return render(request.state.conn, selection.facts, request.state.restaurant_id)
+        mode, calls = select(Ollama(), messages)
+        if calls[0][1] is None:
+            return unavailable(calls[0][0])
+        return execute(request.state, mode, calls)
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "57014":
+            raise HTTPException(504, "Restaurant report timed out.") from None
+        raise HTTPException(503, "Restaurant analytics unavailable.") from None
     except SQLAlchemyError:
         raise HTTPException(503, "Restaurant analytics unavailable.") from None
-    except (ValidationError, KeyError):
-        raise HTTPException(502, "Invalid Ollama fact selection.") from None
+    except SelectionError:
+        raise HTTPException(502, "Invalid model tool selection.") from None
     except ProviderError as exc:
         raise HTTPException(exc.status, str(exc)) from None

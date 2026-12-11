@@ -38,7 +38,7 @@ def batch(client, dataset, rows, action="commit", rename=False):
 
 
 def test_independent_restaurants(db_engine, monkeypatch):
-    monkeypatch.setattr(Ollama,"chat",lambda *a:'{"facts":["shortages"]}')
+    monkeypatch.setattr(Ollama,"native",lambda *a:[{"name":"inventory","arguments":{}}])
     with TestClient(create_app(db_engine)) as first, TestClient(create_app(db_engine)) as second:
         account(first)
         uid = account(second)
