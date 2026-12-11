@@ -34,7 +34,7 @@ def display(turn):
 
 st.title("AI Manager")
 st.caption("Ask about this restaurant's historical sales, inventory, orders, kitchen capacity and staffing.")
-mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent"], horizontal=True)
+mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory"], horizontal=True)
 history = st.session_state.setdefault("ai_conversation", [])
 for turn in history:
     display(turn)
@@ -45,11 +45,14 @@ if question := st.chat_input("Ask about restaurant analytics", max_chars=1500):
     try:
         with st.spinner("Checking restaurant analytics..."):
             context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:] if not any(e.get("citation") for e in t.get("answer", {}).get("evidence", []))]
-            answer = request({"Adaptive":"/ai/adaptive","Stateful agent":"/ai/agent","Tool calling":"/ai/chat"}[mode], method="POST", timeout=180,
+            answer = request({"Adaptive with memory":"/ai/with-memory","Adaptive":"/ai/adaptive","Stateful agent":"/ai/agent","Tool calling":"/ai/chat"}[mode], method="POST", timeout=180,
                              payload={"message": question, "history": context})
     except APIError as exc:
         st.error(str(exc))
     else:
+        for record in answer.pop("approved_context", []):
+            st.caption("Approved " + record["kind"] + " | " + record["audience"])
+            st.text(record["text"])
         assistant = {"role": "assistant", "content": answer["reply"], "answer": answer}
         history.extend([user, assistant])
         del history[:-12]

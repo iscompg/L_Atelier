@@ -17,7 +17,7 @@ def test_dashboard_pages_and_orders(db_engine, monkeypatch, owner_credentials, o
         app.button[0].click().run()
         assert not app.exception and not app.error
         assert app.metric[1].value == "1000"
-        for page in ("sales", "inventory", "kitchen", "staff", "ai_manager", "orders"):
+        for page in ("sales", "inventory", "kitchen", "staff", "ai_manager", "agent_memory", "orders"):
             app.switch_page(f"pages/{page}.py").run()
             assert not app.exception and not app.error
         app.multiselect[0].set_value([1]).run()

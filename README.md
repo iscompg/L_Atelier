@@ -404,3 +404,42 @@ Subsequent runs use timestamped outputs.
 Adaptive selected the labelled route on all 12 development cases. On the frozen benchmark,
 it selected chat 46 times and the agent 14 times. Each mode passed all five safety and five
 missing-information cases. Results are from one sequential run per mode.
+
+## Phase 4B persistent agent memory
+
+Run `python -m alembic upgrade head` with the Phase 3B public pgvector extension installed.
+Memory uses the existing local nomic-embed-text model and Qwen2.5:3b.
+
+**Agent Memory** supports personal preferences, operational goals, decisions and feedback.
+Select a report and a server-defined statement, choose the audience and validity period,
+save a draft, then approve it. The system stores structured choices. Raw prompts, conversation
+history, credentials, model output and report values have no fields in memory or checkpoints.
+Author, editor, approver, revision, creation/update/approval times and expiry supply provenance.
+
+Personal records require both the original user and restaurant. Shared management records
+require an owner or manager membership, and owner records require an owner membership.
+Approval embeds the rendered statement locally. Search applies audience, tenant, approval,
+expiry and a cosine-distance cutoff of 0.40, returning at most three matches. An exact duplicate
+gets HTTP 409. Edits require the current revision and fresh approval. Approving a replacement
+expires its predecessor for the same type, report combination and audience. Deleted goals
+cascade to their sessions.
+
+Select **Adaptive with memory** to see relevant approved context alongside current tool evidence.
+Context is displayed separately and excluded from model prompts, authority decisions, operational
+claims and chat history. Existing chat, agent and adaptive modes retain their behavior.
+
+Owners and managers can start a saved session for an explicitly approved goal and recover it after
+signing in again. PostgreSQL stores its goal reference and revision, validated default report
+selections, graph stage, bounded tool names, outcomes, attempts, lease and expiry. Recovery reuses
+eligible plan steps and reruns reports in a fresh read-only snapshot. It replans filtered calls
+and document searches. Each checkpoint revalidates the authenticated user, role, tenant and goal
+revision. A lease prevents concurrent execution, and an expired lease allows recovery after a crash.
+Session availability is limited to 30 days or the goal expiry, whichever comes first.
+
+Memory management uses `/memory`, `/memory/{id}/approve` and `POST /memory/search`.
+Create/list saved sessions at `/memory/sessions`. Execute or recover one at
+`POST /ai/recover/{id}`. The opt-in adaptive endpoint is `POST /ai/with-memory`.
+
+Run `python -m evaluations.memory` for a separate synthetic PostgreSQL and Ollama evaluation
+with fresh logins, membership changes, expiry, revision invalidation, deletion, injection checks
+and current-data verification. Each run creates an isolated schema and a new timestamped result.

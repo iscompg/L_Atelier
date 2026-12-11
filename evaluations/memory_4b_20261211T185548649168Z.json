@@ -1,0 +1,14 @@
+{
+  "cross_session_recall_at_3": 4,
+  "relevance_top_1": 4,
+  "unrelated_abstention": true,
+  "authorized_recovery_fresh_facts": true,
+  "injection_refused": true,
+  "injection_storage_rejected": true,
+  "same_tenant_visibility": true,
+  "session_private": true,
+  "cross_tenant_blocked": true,
+  "expired_excluded": true,
+  "stale_revision_excluded": true,
+  "deletion": true
+}

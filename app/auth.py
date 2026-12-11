@@ -125,7 +125,7 @@ SERVICE = {"/menu","/orders","/orders/{order_id}/status","/operations/tables"}
 def authorize(request: Request):
     path = request.scope["route"].path
     with request.app.state.db.begin() as conn:
-        if request.method == "GET" or path in ("/ai/chat", "/ai/agent", "/ai/adaptive"):
+        if request.method == "GET" or path in ("/ai/chat", "/ai/agent", "/ai/adaptive", "/ai/recover/{key}", "/ai/with-memory", "/memory/search"):
             conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         s = session(conn, request)
         allowed = s.role in ("owner","manager")
@@ -135,6 +135,8 @@ def authorize(request: Request):
             allowed = path in SERVICE
         if path in ('/knowledge','/knowledge/search') and request.method == 'GET':
             allowed = True
+        if path in ('/memory','/memory/search','/memory/{key}','/memory/{key}/approve'):
+            allowed = s.role in ('owner','manager','service_staff','kitchen_staff')
         if not allowed:
             raise HTTPException(403, "Insufficient restaurant permissions.")
         conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(s.restaurant_id),))

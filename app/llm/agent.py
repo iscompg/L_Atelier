@@ -70,7 +70,8 @@ def bound_queries(conn, deadline):
         event.remove(conn, "before_cursor_execute", limit_statement)
 
 
-def run(request, goal, select, unavailable, denied):
+def run(request, goal, select, unavailable, denied, *, checkpoint=None, recovered=None):
+    saved_plan = dict(recovered or {})
     scope = request.state
     deadline = monotonic() + TIMEOUT
 
@@ -104,7 +105,10 @@ def run(request, goal, select, unavailable, denied):
                 if UNAVAILABLE.search(part) and not DOC.search(part):
                     outcomes[i] = "missing"
                     continue
-                if DOC.search(part):
+                restored = saved_plan.get(str(i)) if iteration == 1 else None
+                if restored and all(n in TOOLS and n != "knowledge" for n in restored):
+                    calls, mode = [(n, TOOLS[n].arguments()) for n in restored], "coverage"
+                elif DOC.search(part):
                     calls, mode = [("knowledge", Knowledge(query=part[:500]))], "coverage"
                 else:
                     instruction = TOOL_PROMPT + " Select reports only for the current subtask."
@@ -126,6 +130,14 @@ def run(request, goal, select, unavailable, denied):
                     plan.append(Step(i,name,args,mode if (name,args) in selected else "coverage"))
                     events.append(Event(node="planner",subtask=part,tool=name,outcome=f"round {iteration}"))
         events.extend(Event(node="planner",subtask=p,outcome=o) for p,o in zip(parts,outcomes) if o != "planned")
+        if checkpoint:
+            for part_index in range(len(parts)):
+                steps = [p for p in plan if p.part == part_index]
+                if steps:
+                    saved_plan.pop(str(part_index), None)
+                    if all(p.name != "knowledge" and p.args == TOOLS[p.name].arguments() for p in steps):
+                        saved_plan[str(part_index)] = [p.name for p in steps]
+            checkpoint("planner", [p.name for p in plan], outcomes, saved_plan)
         return dict(subtasks=parts,outcomes=outcomes,plan=plan,iteration=iteration,events=events)
 
     def executor(s):
@@ -155,6 +167,8 @@ def run(request, goal, select, unavailable, denied):
                 if outcome in ("limit","retry"):
                     outcomes[step.part] = outcome
             events.append(Event(node="executor",subtask=s["subtasks"][step.part],tool=step.name,outcome=outcome))
+        if checkpoint:
+            checkpoint("executor", [name for name,_ in results], outcomes, saved_plan)
         return dict(results=results,events=events,outcomes=outcomes,attempts=attempts)
 
     def verifier(s):
@@ -175,6 +189,8 @@ def run(request, goal, select, unavailable, denied):
                     raise HTTPException(502,"Document citation missing.")
                 if item not in evidence:
                     evidence.append(item)
+        if checkpoint:
+            checkpoint("verifier", [name for name,_ in s["results"]], outcomes, saved_plan)
         return dict(outcomes=outcomes,events=events,evidence=evidence)
 
     def route(s):

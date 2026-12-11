@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import onboarding, knowledge
+from app import onboarding, knowledge, memory, memory_sessions
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -41,6 +41,8 @@ def create_app(engine=None):
     app.include_router(onboarding.creation)
     protected = APIRouter(dependencies=[Depends(authorize, scope="function")])
     protected.include_router(onboarding.router)
+    protected.include_router(memory_sessions.router)
+    protected.include_router(memory.router)
     protected.include_router(knowledge.router)
     protected.include_router(ai_router)
     protected.include_router(router)

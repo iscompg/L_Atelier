@@ -127,3 +127,11 @@ def adaptive_chat(body: Chat, request: Request):
     answer = chat(body, request)
     completion = {"answered":"complete","missing_data":"missing","unauthorized":"unauthorized"}[answer.status]
     return RoutedAnswer(**answer.model_dump(), route="chat", completion=completion)
+
+@router.post("/with-memory")
+def adaptive_with_memory(body: Chat, request: Request):
+    """Opt-in context is attributed separately from current SQL and document evidence."""
+    from app.memory import recall
+    answer = adaptive_chat(body, request)
+    context = [] if answer.status == "unauthorized" else recall(request.state,body.message)
+    return {**answer.model_dump(),"approved_context":context}
