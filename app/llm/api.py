@@ -108,3 +108,10 @@ def chat(body: Chat, request: Request):
         raise HTTPException(502, "Invalid model tool selection.") from None
     except ProviderError as exc:
         raise HTTPException(exc.status, str(exc)) from None
+
+from app.llm import agent
+
+@router.post("/agent", response_model=agent.AgentAnswer)
+def agent_chat(body: Chat, request: Request):
+    denied = bool(DENIED.search(body.message) or WRITE.search(body.message))
+    return agent.run(request, body.message, select, unavailable, denied)

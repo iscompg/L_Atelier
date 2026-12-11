@@ -6,6 +6,10 @@ from dashboard.api import APIError, request
 def display(turn):
     with st.chat_message(turn["role"]):
         answer = turn.get("answer", {})
+        if answer.get('agent_trace'):
+            st.caption('Completion: ' + answer['completion'])
+            with st.expander('Agent execution trace'):
+                st.dataframe(answer['agent_trace'], hide_index=True)
         if not answer.get("evidence"):
             st.write(turn["content"])
             return
@@ -28,6 +32,7 @@ def display(turn):
 
 st.title("AI Manager")
 st.caption("Ask about this restaurant's historical sales, inventory, orders, kitchen capacity and staffing.")
+mode = st.radio("Execution mode", ["Tool calling", "Stateful agent"], horizontal=True)
 history = st.session_state.setdefault("ai_conversation", [])
 for turn in history:
     display(turn)
@@ -38,7 +43,7 @@ if question := st.chat_input("Ask about restaurant analytics", max_chars=1500):
     try:
         with st.spinner("Checking restaurant analytics..."):
             context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:] if not any(e.get("citation") for e in t.get("answer", {}).get("evidence", []))]
-            answer = request("/ai/chat", method="POST", timeout=180,
+            answer = request("/ai/agent" if mode == "Stateful agent" else "/ai/chat", method="POST", timeout=180,
                              payload={"message": question, "history": context})
     except APIError as exc:
         st.error(str(exc))

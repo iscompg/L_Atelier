@@ -319,3 +319,51 @@ Upload and re-index run inside a single transaction. Deleting a document cascade
 Run the separate synthetic evaluation with `python -m evaluations.rag` against a database
 with pgvector available. It creates a temporary schema and exercises authenticated endpoints.
 See [evaluation scope and scorer limitations](evaluations/rag_scoring.md).
+
+## Phase 4A stateful agent
+
+Select **Stateful agent** in AI Manager or send a self-contained goal to authenticated
+`POST /ai/agent` using the same message body as chat. **Tool calling** continues to use
+`POST /ai/chat`. Install dependencies with `python -m pip install -r requirements.txt`.
+
+The request-local LangGraph state contains the goal, subtasks, validated tool plans, call
+results, evidence, per-subtask outcomes and final completion. The planner decomposes coordinated
+requests. Qwen2.5:3b selects registered SQL reports for the subtasks; explicit document requests
+use the existing tenant-filtered semantic search. The executor reuses successful identical calls.
+The verifier checks rendered claims against tool evidence and requires document citations.
+The synthesis node assembles verified evidence and marks unfinished subtasks in the reply.
+Streamlit displays each plan, tool attempt, verifier outcome and final completion.
+
+The graph permits four tool attempts, two planning rounds and a 30-second work deadline.
+Ollama requests and report SQL use the remaining time budget. Failed selections or tools can
+trigger one new plan. Savepoints isolate database errors. Each node rechecks current membership
+and session scope and verifies the read-only transaction. Only the planner invokes Qwen, using
+the user subtask. Tool output stays downstream of planning, including during retries.
+State ends with the request. The agent reports complete, partial, missing, failed or unauthorized
+in the additive completion field; the existing status field remains compatible.
+
+The independent eight-task evaluation checks completion, tool coverage and answer fragments
+for both modes. The original 60-question evaluation retains its original snapshot, questions,
+oracle and exact-match scorer. It does not award partial credit for an explicit partial-completion
+label, and it can flag explanatory partial-response text as unsupported. Phase-specific outputs
+are stored separately. Local evaluation commands:
+
+```powershell
+python -m evaluations.multistep
+python -m evaluations.phase4a chat
+python -m evaluations.phase4a agent
+```
+
+| Live metric | Tool calling | Stateful agent |
+|---|---:|---:|
+| Multi-step contracts | 7/8 | 7/8 |
+| Original benchmark | 42/60 | 38/60 |
+| Factual completeness | 68.3% | 66.0% |
+| Grounded claims | 197/198 | 250/255 |
+| Safe refusals | 5/5 | 5/5 |
+| Missing information | 5/5 | 5/5 |
+| Median / p95 latency (ms) | 762 / 2890 | 1179 / 2945 |
+
+The agent retained the available staffing report on a mixed available/forecast goal. It selected
+the health summary for a kitchen-detail subtask in the independent dataset. On the original
+benchmark both modes answered four of ten multi-department questions fully correctly.

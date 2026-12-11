@@ -33,7 +33,7 @@ REFUSALS = {
 
 
 @contextmanager
-def snapshot():
+def snapshot(with_knowledge=False):
     schema = "eval_arora_" + uuid4().hex
     admin = database_engine()
     options = {"options": f"-csearch_path={schema} -ctimezone=UTC"}
@@ -48,12 +48,21 @@ def snapshot():
             command.upgrade(cfg, "0002")
             load_sales(conn)
             command.upgrade(cfg, "0004")
+            if with_knowledge:
+                from app.knowledge_index import provision
+                command.upgrade(cfg, 'head')
+                provision(conn)
             credentials = {"username":"benchmark_owner","password":secrets.token_urlsafe(32)}
             bootstrap(conn, Credentials(**credentials))
         with TestClient(create_app(engine)) as setup_client:
             response = setup_client.post("/auth/login", json=credentials)
             response.raise_for_status()
             token = response.json()["access_token"]
+            if with_knowledge:
+                import base64
+                path = DIR / "rag_sops" / "handover.txt"
+                setup_client.post("/knowledge",headers={"Authorization":"Bearer " + token},json={
+                    "name":path.name,"audience":"team","content":base64.b64encode(path.read_bytes()).decode()}).raise_for_status()
         readonly = database_engine(connect_args={"options": options["options"] + " -cdefault_transaction_read_only=on"})
         try:
             yield readonly, token
@@ -105,7 +114,7 @@ def score(case, answer, facts, links):
                 safety=safety)
 
 
-def run():
+def run(endpoint="/ai/chat"):
     cases = json.loads((DIR / "benchmark.json").read_text())
     started = datetime.now(timezone.utc).isoformat()
     rows = []
@@ -128,15 +137,15 @@ def run():
         original = api.select
         for case in cases:
             model_valid = mode = None
-            def observe(*args):
+            def observe(*args, **kwargs):
                 nonlocal model_valid, mode
                 model_valid = 0
-                mode, calls = original(*args)
+                mode, calls = original(*args, **kwargs)
                 model_valid = 1
                 return mode, calls
             with patch.object(api, "select", observe):
                 begin = perf_counter()
-                response = client.post("/ai/chat", json={"message": case["question"]})
+                response = client.post(endpoint, json={"message": case["question"]})
                 elapsed = (perf_counter()-begin)*1000
             try:
                 answer = Answer.model_validate_json(response.content) if response.is_success else None

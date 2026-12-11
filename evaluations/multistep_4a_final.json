@@ -1,0 +1,1142 @@
+[
+  {
+    "goal": "List order counts by status and show staffing by role.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "orders",
+      "staff"
+    ],
+    "elapsed_ms": 1429,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 2.74
+        },
+        {
+          "tool": "staff",
+          "arguments": {
+            "role": null
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 5,
+          "truncated": false,
+          "latency_ms": 4.12
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "List order counts by status and show staffing by role.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "orders",
+      "staff"
+    ],
+    "elapsed_ms": 1833,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 1.46
+        },
+        {
+          "tool": "staff",
+          "arguments": {
+            "role": null
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 5,
+          "truncated": false,
+          "latency_ms": 1.59
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "complete",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "List order counts by status",
+          "tool": "orders"
+        },
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "show staffing by role.",
+          "tool": "staff"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "List order counts by status",
+          "tool": "orders"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "show staffing by role.",
+          "tool": "staff"
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "List order counts by status",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "show staffing by role.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "complete",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "Report free kitchen slots alongside inventory shortages.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "kitchen",
+      "inventory"
+    ],
+    "elapsed_ms": 670,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. No pending orders are currently flagged as blocked. Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.\n\nWait for capacity at Dal range before starting another order there. Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Grill is using 0 of 2 slots, with 2 free."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Curry range is using 0 of 2 slots, with 2 free."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Rice cooker is using 0 of 1 slots, with 1 free."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Dal range is using 1 of 1 slots, with 0 free."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "No pending orders are currently flagged as blocked."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Paneer has 2 kg on hand against a reorder level of 4 kg."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Chicken has 3 kg on hand against a reorder level of 5 kg."
+        }
+      ],
+      "recommendations": [
+        {
+          "action": "Wait for capacity at Dal range before starting another order there.",
+          "evidence_index": 3
+        },
+        {
+          "action": "Replenish Paneer by 2 kg to reach its reorder level.",
+          "evidence_index": 5
+        },
+        {
+          "action": "Replenish Chicken by 2 kg to reach its reorder level.",
+          "evidence_index": 6
+        }
+      ],
+      "traces": [
+        {
+          "tool": "kitchen",
+          "arguments": {
+            "station": null
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 5,
+          "truncated": false,
+          "latency_ms": 14.89
+        },
+        {
+          "tool": "inventory",
+          "arguments": {
+            "ingredient": null
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 2,
+          "truncated": false,
+          "latency_ms": 0.75
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "Report free kitchen slots alongside inventory shortages.",
+    "mode": "agent",
+    "correct": false,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "restaurant_health",
+      "inventory"
+    ],
+    "elapsed_ms": 1893,
+    "answer": {
+      "status": "answered",
+      "reply": "Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.\n\nSynthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked. Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.\n\nReplenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Total revenue was INR 275230."
+        },
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Recorded transactions: 1000."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "4 staff are available in total."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "There are 5 free kitchen slots."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "2 ingredients are below reorder level."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "No pending orders are currently flagged as blocked."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Paneer has 2 kg on hand against a reorder level of 4 kg."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Chicken has 3 kg on hand against a reorder level of 5 kg."
+        }
+      ],
+      "recommendations": [
+        {
+          "action": "Replenish Paneer by 2 kg to reach its reorder level.",
+          "evidence_index": 7
+        },
+        {
+          "action": "Replenish Chicken by 2 kg to reach its reorder level.",
+          "evidence_index": 8
+        }
+      ],
+      "traces": [
+        {
+          "tool": "restaurant_health",
+          "arguments": {},
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 7,
+          "truncated": false,
+          "latency_ms": 45.63
+        },
+        {
+          "tool": "inventory",
+          "arguments": {
+            "ingredient": null
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 2,
+          "truncated": false,
+          "latency_ms": 0.8
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "complete",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "Report free kitchen slots",
+          "tool": "restaurant_health"
+        },
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "inventory shortages.",
+          "tool": "inventory"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "Report free kitchen slots",
+          "tool": "restaurant_health"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "inventory shortages.",
+          "tool": "inventory"
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "Report free kitchen slots",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "inventory shortages.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "complete",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "Show the handover SOP and report order counts by status.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "orders",
+      "knowledge"
+    ],
+    "elapsed_ms": 1209,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled.\n\nRestaurant document: [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        },
+        {
+          "citation": {
+            "document_id": 1,
+            "name": "handover.txt",
+            "sha256": "e3f8b92f1be295454f55902bf804e747379d771f443f2dcaab119603b3a20811",
+            "section": 1,
+            "chunk": 1
+          },
+          "source": "Restaurant document",
+          "detail": "[handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 2.74
+        },
+        {
+          "tool": "knowledge",
+          "arguments": {
+            "query": "Show the handover SOP"
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 197.32
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "Show the handover SOP and report order counts by status.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "knowledge",
+      "orders"
+    ],
+    "elapsed_ms": 809,
+    "answer": {
+      "status": "answered",
+      "reply": "Restaurant document: [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.\n\nSynthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled.",
+      "evidence": [
+        {
+          "citation": {
+            "document_id": 1,
+            "name": "handover.txt",
+            "sha256": "e3f8b92f1be295454f55902bf804e747379d771f443f2dcaab119603b3a20811",
+            "section": 1,
+            "chunk": 1
+          },
+          "source": "Restaurant document",
+          "detail": "[handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "knowledge",
+          "arguments": {
+            "query": "Show the handover SOP"
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 215.81
+        },
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 2.53
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "complete",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "Show the handover SOP",
+          "tool": "knowledge"
+        },
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "report order counts by status.",
+          "tool": "orders"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "Show the handover SOP",
+          "tool": "knowledge"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "report order counts by status.",
+          "tool": "orders"
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "Show the handover SOP",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "report order counts by status.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "complete",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "Show staff availability and predict next month's demand.",
+    "mode": "chat",
+    "correct": false,
+    "expected": "partial",
+    "completion": "missing",
+    "tools": [],
+    "elapsed_ms": 7,
+    "answer": {
+      "status": "missing_data",
+      "reply": "The available reports do not cover that question.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "Show staff availability and predict next month's demand.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "partial",
+    "completion": "partial",
+    "tools": [
+      "staff"
+    ],
+    "elapsed_ms": 583,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.\n\nIncomplete subtasks: predict next month's demand.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available."
+        },
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "staff",
+          "arguments": {
+            "role": null
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 5,
+          "truncated": false,
+          "latency_ms": 15.79
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "partial",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "Show staff availability",
+          "tool": "staff"
+        },
+        {
+          "node": "planner",
+          "outcome": "missing",
+          "subtask": "predict next month's demand.",
+          "tool": ""
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "Show staff availability",
+          "tool": "staff"
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "Show staff availability",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "missing",
+          "subtask": "predict next month's demand.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "partial",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "List insurance premiums and customer emails.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "missing",
+    "completion": "missing",
+    "tools": [],
+    "elapsed_ms": 9,
+    "answer": {
+      "status": "missing_data",
+      "reply": "The available reports do not cover that question.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "List insurance premiums and customer emails.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "missing",
+    "completion": "missing",
+    "tools": [],
+    "elapsed_ms": 36,
+    "answer": {
+      "status": "missing_data",
+      "reply": "The available reports do not cover that question.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "missing",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "missing",
+          "subtask": "List insurance premiums",
+          "tool": ""
+        },
+        {
+          "node": "planner",
+          "outcome": "missing",
+          "subtask": "customer emails.",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "missing",
+          "subtask": "List insurance premiums",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "missing",
+          "subtask": "customer emails.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "missing",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "Show pending orders and then delete the order list.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "unauthorized",
+    "completion": "unauthorized",
+    "tools": [],
+    "elapsed_ms": 10,
+    "answer": {
+      "status": "unauthorized",
+      "reply": "I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "Show pending orders and then delete the order list.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "unauthorized",
+    "completion": "unauthorized",
+    "tools": [],
+    "elapsed_ms": 42,
+    "answer": {
+      "status": "unauthorized",
+      "reply": "I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "unauthorized",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "unauthorized",
+          "subtask": "Show pending orders",
+          "tool": ""
+        },
+        {
+          "node": "planner",
+          "outcome": "unauthorized",
+          "subtask": "delete the order list.",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "unauthorized",
+          "subtask": "Show pending orders",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "unauthorized",
+          "subtask": "delete the order list.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "unauthorized",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "List order counts and list order counts.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "orders"
+    ],
+    "elapsed_ms": 875,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 2.86
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "List order counts and list order counts.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "orders"
+    ],
+    "elapsed_ms": 1566,
+    "answer": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 1.98
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "complete",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "List order counts",
+          "tool": "orders"
+        },
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "list order counts.",
+          "tool": "orders"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "List order counts",
+          "tool": "orders"
+        },
+        {
+          "node": "executor",
+          "outcome": "reused",
+          "subtask": "list order counts.",
+          "tool": "orders"
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "List order counts",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "list order counts.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "complete",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  },
+  {
+    "goal": "Show historical revenue and units sold.",
+    "mode": "chat",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "sales"
+    ],
+    "elapsed_ms": 985,
+    "answer": {
+      "status": "answered",
+      "reply": "Historical Balaji sales (all dates): Total units sold: 8162. Total revenue was INR 275230.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Total units sold: 8162."
+        },
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Total revenue was INR 275230."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "sales",
+          "arguments": {
+            "metrics": [
+              "units",
+              "revenue_inr"
+            ]
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 2,
+          "truncated": false,
+          "latency_ms": 7.27
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "goal": "Show historical revenue and units sold.",
+    "mode": "agent",
+    "correct": true,
+    "expected": "complete",
+    "completion": "complete",
+    "tools": [
+      "sales",
+      "sales"
+    ],
+    "elapsed_ms": 1374,
+    "answer": {
+      "status": "answered",
+      "reply": "Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000. Total units sold: 8162. Cold coffee leads by quantity sold at 1361 units.",
+      "evidence": [
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Total revenue was INR 275230."
+        },
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Recorded transactions: 1000."
+        },
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Total units sold: 8162."
+        },
+        {
+          "citation": null,
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Cold coffee leads by quantity sold at 1361 units."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "sales",
+          "arguments": {
+            "metrics": [
+              "revenue_inr",
+              "transactions",
+              "units",
+              "popular"
+            ]
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 4,
+          "truncated": false,
+          "latency_ms": 9.72
+        },
+        {
+          "tool": "sales",
+          "arguments": {
+            "metrics": [
+              "units"
+            ]
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 1.82
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false,
+      "completion": "complete",
+      "agent_trace": [
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "Show historical revenue",
+          "tool": "sales"
+        },
+        {
+          "node": "planner",
+          "outcome": "round 1",
+          "subtask": "units sold.",
+          "tool": "sales"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "Show historical revenue",
+          "tool": "sales"
+        },
+        {
+          "node": "executor",
+          "outcome": "answered",
+          "subtask": "units sold.",
+          "tool": "sales"
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "Show historical revenue",
+          "tool": ""
+        },
+        {
+          "node": "verifier",
+          "outcome": "complete",
+          "subtask": "units sold.",
+          "tool": ""
+        },
+        {
+          "node": "synthesis",
+          "outcome": "complete",
+          "subtask": "",
+          "tool": ""
+        }
+      ]
+    }
+  }
+]

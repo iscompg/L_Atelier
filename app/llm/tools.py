@@ -217,10 +217,11 @@ def select(provider, messages, knowledge=False):
     return "structured", validate(calls)
 
 
-def execute(state, mode, calls, selected=None):
+def execute(state, mode, calls, selected=None, remaining_ms=None):
     if any(state.role not in TOOLS[name].roles for name, _ in calls):
         raise HTTPException(403, "Insufficient restaurant permissions.")
-    state.conn.exec_driver_sql(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}")
+    timeout = STATEMENT_TIMEOUT_MS if remaining_ms is None else max(1, min(STATEMENT_TIMEOUT_MS, remaining_ms))
+    state.conn.exec_driver_sql(f"SET LOCAL statement_timeout = {int(timeout)}")
     evidence, recommendations, traces = [], [], []
     evidence_indices = {}
     linked_actions = set()

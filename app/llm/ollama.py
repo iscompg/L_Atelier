@@ -1,3 +1,6 @@
+from contextvars import ContextVar
+from time import monotonic
+import asyncio
 import json
 import os
 
@@ -6,6 +9,8 @@ from dotenv import load_dotenv
 
 from app.db import ROOT
 
+
+request_deadline = ContextVar("ollama_request_deadline", default=None)
 
 class ProviderError(Exception):
     def __init__(self, status, message):
@@ -29,8 +34,15 @@ class Ollama:
 
     def request(self, path, payload=None):
         try:
-            response = httpx.request("POST" if payload else "GET", self.url + path,
-                                     json=payload, timeout=self.timeout)
+            limit = request_deadline.get()
+            timeout = self.timeout if limit is None else min(self.timeout, limit - monotonic())
+            if timeout <= 0:
+                raise ProviderError(504, "Execution deadline reached.")
+            if limit is not None:
+                response = asyncio.run(self._bounded_request(path, payload, timeout))
+            else:
+                response = httpx.request("POST" if payload else "GET", self.url + path,
+                                     json=payload, timeout=timeout)
             if (response.status_code == 400 and payload and "tools" in payload
                     and "does not support tools" in response.text.lower()):
                 return {"unsupported_tools": True}
@@ -41,12 +53,16 @@ class Ollama:
             if not isinstance(data, dict):
                 raise ValueError
             return data
-        except httpx.TimeoutException:
+        except (httpx.TimeoutException, TimeoutError):
             raise ProviderError(504, "Ollama timed out.") from None
         except (httpx.HTTPError, httpx.InvalidURL):
             raise ProviderError(503, "Ollama unavailable.") from None
         except ValueError:
             raise ProviderError(502, "Invalid Ollama response.") from None
+
+    async def _bounded_request(self, path, payload, timeout):
+        async with asyncio.timeout(timeout), httpx.AsyncClient(timeout=timeout) as client:
+            return await client.request("POST" if payload else "GET", self.url + path, json=payload)
 
     def health(self):
         data = self.request("/api/show", {"model": self.model})

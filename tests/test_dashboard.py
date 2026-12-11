@@ -124,3 +124,8 @@ def test_ai_manager_shows_tool_trace(db_engine, monkeypatch, owner_credentials, 
         assert not app.exception and not app.error
         assert app.expander[0].label == "Tool trace (2 read-only calls)"
         assert list(app.dataframe[0].value["Tool"]) == ["kitchen", "inventory"]
+        app.radio[0].set_value("Stateful agent").run()
+        app.chat_input[0].set_value("Kitchen and stock?").run()
+        assert not app.exception and not app.error
+        assert any(panel.label == "Agent execution trace" for panel in app.expander)
+        assert any("outcome" in frame.value.columns for frame in app.dataframe)
