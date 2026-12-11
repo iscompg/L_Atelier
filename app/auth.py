@@ -133,6 +133,8 @@ def authorize(request: Request):
             allowed = path in KITCHEN and request.method != "POST"
         if s.role == "service_staff":
             allowed = path in SERVICE
+        if path in ('/knowledge','/knowledge/search') and request.method == 'GET':
+            allowed = True
         if not allowed:
             raise HTTPException(403, "Insufficient restaurant permissions.")
         conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(s.restaurant_id),))

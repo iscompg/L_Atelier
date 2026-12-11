@@ -278,3 +278,44 @@ The rerun overlapped the test suite, so latency includes local contention. All 6
 passed schema validation. Of 54 model selections, 41 used native calls and 13 used the
 validated fallback. Unknown argument keys are rejected even when null. A tool finishing
 after the request budget returns HTTP 504.
+## Phase 3B restaurant knowledge base
+
+Install the PostgreSQL 19 pgvector server files first. On Windows, the upstream build uses
+an administrator x64 Native Tools Command Prompt with Visual C++ installed.
+
+```bat
+set "PGROOT=C:\Program Files\PostgreSQL\19"
+git clone --branch v1.0.0 https://github.com/pgvector/pgvector.git
+cd pgvector
+nmake /F Makefile.win
+nmake /F Makefile.win install
+```
+
+From the project root, use the configured database and local Ollama service.
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+ollama pull nomic-embed-text
+.\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m app.knowledge_index
+```
+
+The last command enables pgvector in public and creates the chunk table in the application
+schema. Run it with a database role permitted to create the extension. The metadata migration
+can run before installation. Knowledge Base reports index readiness.
+
+Owners and managers upload, re-index and delete documents. Team documents are searchable by
+all active restaurant members. Management documents are visible to owners and managers.
+Owner documents are visible only to owners. The server takes tenant and role from the current
+membership on every operation. Document search returns up to three passages within cosine
+distance 0.40. Citations identify the document ID, original SHA-256, filename, section and
+chunk. PDF sections are pages, DOCX sections are paragraphs and TXT has one section. Scanned
+PDFs require an existing text layer. The upload limit is 1 MiB.
+
+AI Manager combines SQL reports and quoted passages. Document text reaches the answer
+renderer after tool selection and is excluded from assistant history sent to the planner.
+Upload and re-index run inside a single transaction. Deleting a document cascades to its chunks.
+
+Run the separate synthetic evaluation with `python -m evaluations.rag` against a database
+with pgvector available. It creates a temporary schema and exercises authenticated endpoints.
+See [evaluation scope and scorer limitations](evaluations/rag_scoring.md).

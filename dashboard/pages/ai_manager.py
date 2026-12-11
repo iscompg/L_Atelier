@@ -37,7 +37,7 @@ if question := st.chat_input("Ask about restaurant analytics", max_chars=1500):
     display(user)
     try:
         with st.spinner("Checking restaurant analytics..."):
-            context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:]]
+            context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:] if not any(e.get("citation") for e in t.get("answer", {}).get("evidence", []))]
             answer = request("/ai/chat", method="POST", timeout=180,
                              payload={"message": question, "history": context})
     except APIError as exc:

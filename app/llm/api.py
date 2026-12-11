@@ -8,7 +8,8 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from app.llm.answers import Answer
 from app.llm.ollama import Ollama, ProviderError
 from app.llm.prompts import TOOL_PROMPT
-from app.llm.coverage import UNAVAILABLE, cover_parts
+from app import knowledge
+from app.llm.coverage import DEPARTMENTS, UNAVAILABLE, cover_parts
 from app.llm.tools import MAX_CALLS, TOOLS, SelectionError, execute, select
 
 router = APIRouter(prefix="/ai")
@@ -59,23 +60,44 @@ def chat(body: Chat, request: Request):
     try:
         if DENIED.search(body.message) or WRITE.search(body.message):
             return unavailable("unauthorized")
-        if UNAVAILABLE.search(body.message):
+        doc_request = re.search(r'\b(?:sops?|polic(?:y|ies)|procedures?|handbook|protocol|documents?)\b', body.message, re.I)
+        has_docs = knowledge.visible(request.state)
+        if UNAVAILABLE.search(body.message) and not (doc_request and has_docs):
             return unavailable("missing_data")
         messages = [{"role": "system", "content": TOOL_PROMPT}]
         history = []
         size = 0
         for turn in reversed(body.history):
+            if has_docs and turn.role == 'assistant':
+                continue
             size += len(turn.content.encode()) + 32
             if size > 1000:
                 break
             history.append(turn.model_dump())
         messages.extend(reversed(history))
         messages.append({"role": "user", "content": body.message})
-        mode, calls = select(Ollama(), messages)
+        if has_docs:
+            mode, calls = select(Ollama(), messages, knowledge=True)
+        else:
+            mode, calls = select(Ollama(), messages)
+        selected = calls
+        if doc_request and calls[0][0] != 'unauthorized':
+            from app.llm.tools import Knowledge
+            if not knowledge.ready(request.state.conn):
+                knowledge.require_index(request.state.conn)
+            calls = [(n, a) for n, a in calls if a is not None and n != 'knowledge']
+            parts = re.split(r'\s+(?:and|alongside|plus)\s+|[;?]', body.message, flags=re.I)
+            doc_part = next((p for p in parts if doc_request.group().lower() in p.lower()), body.message)
+            for part in parts:
+                if part and part != doc_part:
+                    for n, pattern in DEPARTMENTS.items():
+                        if re.search(pattern, part, re.I) and n not in {k for k, _ in calls}:
+                            calls.append((n, TOOLS[n].arguments()))
+            calls = [*calls[:MAX_CALLS-1], ('knowledge', Knowledge(query=doc_part.strip()[:500] or body.message[:500]))]
         if calls[0][1] is None:
             return unavailable(calls[0][0])
         plan = cover_parts(body.message, calls, TOOLS, MAX_CALLS)
-        return execute(request.state, mode, plan, selected=calls)
+        return execute(request.state, mode, plan, selected=selected)
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "57014":
             raise HTTPException(504, "Restaurant report timed out.") from None

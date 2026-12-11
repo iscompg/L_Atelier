@@ -69,7 +69,7 @@ if role == "kitchen_staff":
     names = ["Kitchen","Inventory","Orders"]
 if role == "service_staff":
     names = ["Orders"]
-names.append("Add Restaurant")
+names.extend(["Knowledge Base", "Add Restaurant"])
 if role in ("owner","manager"):
     names.append("Restaurant Setup")
 pages = [st.Page(Path("pages") / (name.lower().replace(" ", "_") + ".py"), title=name,

@@ -12,8 +12,17 @@ DEMO = "Synthetic demo"
 SALES = "Historical Balaji sales (all dates)"
 
 
+class Citation(BaseModel):
+    document_id: int
+    name: str
+    sha256: str
+    section: int
+    chunk: int
+
+
 class Evidence(BaseModel):
-    source: Literal["Synthetic demo", "Historical Balaji sales (all dates)", "Restaurant operations", "Restaurant sales (all dates)"]
+    citation: Citation | None = None
+    source: Literal["Synthetic demo", "Historical Balaji sales (all dates)", "Restaurant operations", "Restaurant sales (all dates)", "Restaurant document", "Knowledge base"]
     detail: str
 
 

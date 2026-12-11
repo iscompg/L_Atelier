@@ -29,6 +29,15 @@ class Arguments(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+class Knowledge(Arguments):
+    query: str = Field(min_length=2, max_length=500)
+
+
+def knowledge_report(state, args):
+    from app.knowledge import retrieve
+    return retrieve(state, args.query)
+
+
 class Sales(Arguments):
     metrics: list[Literal["revenue_inr", "transactions", "units", "popular"]] = Field(
         default_factory=lambda: ["revenue_inr", "transactions", "units", "popular"], min_length=1, max_length=4)
@@ -99,6 +108,7 @@ class Tool:
 
 
 TOOLS = {
+    "knowledge": Tool("Search restaurant documents for policies, procedures and SOPs. Combine with analytics for live counts.", Knowledge, knowledge_report),
     "sales": Tool("Historical sales totals across all dates: revenue in INR, transaction count, units sold, "
                   "or the top-selling item by units.", Sales,
                   lambda state, args: render(state.conn, args.metrics, state.restaurant_id)),
@@ -139,13 +149,13 @@ class Plan(BaseModel):
     calls: list[Call] = Field(min_length=1, max_length=MAX_CALLS)
 
 
-def plan_schema():
+def plan_schema(definitions=DEFINITIONS):
     """Discriminated per-tool schema so constrained decoding cannot emit unknown names or arguments."""
     def call(name, parameters):
         return {"type": "object", "additionalProperties": False, "required": ["name", "arguments"],
                 "properties": {"name": {"const": name}, "arguments": parameters}}
     options = [call(d["function"]["name"], {**d["function"]["parameters"], "additionalProperties": False})
-               for d in DEFINITIONS]
+               for d in definitions]
     return {"type": "object", "additionalProperties": False, "required": ["calls"], "properties": {"calls": {
         "type": "array", "minItems": 1, "maxItems": MAX_CALLS, "items": {"anyOf": options}}}}
 
@@ -186,9 +196,10 @@ def validate(calls):
     return list(validated.values())
 
 
-def select(provider, messages):
+def select(provider, messages, knowledge=False):
     """Native tool calling first; on unsupported or invalid native output, one structured attempt."""
-    calls = provider.native(messages, DEFINITIONS)
+    definitions = [d for d in DEFINITIONS if knowledge or d['function']['name'] != 'knowledge']
+    calls = provider.native(messages, definitions)
     if calls == []:
         return "native", [("missing_data", None)]
     if calls is not None:
@@ -197,8 +208,8 @@ def select(provider, messages):
         except SelectionError:
             pass
     guide = ("Return JSON with a calls array of at most 4 entries, each with name and arguments. Use decline alone "
-             "when no report applies. Tools: " + json.dumps(DEFINITIONS))
-    raw = provider.chat([*messages, {"role": "system", "content": guide}], plan_schema())
+             "when no report applies. Tools: " + json.dumps(definitions))
+    raw = provider.chat([*messages, {"role": "system", "content": guide}], plan_schema(definitions))
     try:
         calls = Plan.model_validate_json(raw).model_dump()["calls"]
     except (ValueError, TypeError, KeyError):

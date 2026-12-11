@@ -1,0 +1,292 @@
+[
+  {
+    "question": "Where do we keep forgotten umbrellas?",
+    "top1": true,
+    "hit": true,
+    "citations": 1,
+    "correct_citations": 1,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "lost-property.txt"
+    ],
+    "reply": "Restaurant document: [lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet.",
+    "evidence": [
+      {
+        "citation": {
+          "document_id": 3,
+          "name": "lost-property.txt",
+          "sha256": "8d66ebb199dc01643b4f5a7feaf6a5694012a7f49dd30ebe80d5f5ba7da14455",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet."
+      }
+    ]
+  },
+  {
+    "question": "Which ledger records lost property?",
+    "top1": true,
+    "hit": true,
+    "citations": 1,
+    "correct_citations": 1,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "lost-property.txt"
+    ],
+    "reply": "Restaurant document: [lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet.",
+    "evidence": [
+      {
+        "citation": {
+          "document_id": 3,
+          "name": "lost-property.txt",
+          "sha256": "8d66ebb199dc01643b4f5a7feaf6a5694012a7f49dd30ebe80d5f5ba7da14455",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet."
+      }
+    ]
+  },
+  {
+    "question": "Where are clean apron bundles stored?",
+    "top1": true,
+    "hit": true,
+    "citations": 2,
+    "correct_citations": 2,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "linen.txt",
+      "lost-property.txt"
+    ],
+    "reply": "Restaurant document: [linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7. [lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet.",
+    "evidence": [
+      {
+        "citation": {
+          "document_id": 2,
+          "name": "linen.txt",
+          "sha256": "a231aaab18938bd50afe401fe61238e5ec1f75e4ec15f5bfa5417379a49c4025",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7."
+      },
+      {
+        "citation": {
+          "document_id": 3,
+          "name": "lost-property.txt",
+          "sha256": "8d66ebb199dc01643b4f5a7feaf6a5694012a7f49dd30ebe80d5f5ba7da14455",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet."
+      }
+    ]
+  },
+  {
+    "question": "What register tracks linen delivery?",
+    "top1": true,
+    "hit": true,
+    "citations": 2,
+    "correct_citations": 2,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "linen.txt",
+      "handover.txt"
+    ],
+    "reply": "Restaurant document: [linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7. [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.",
+    "evidence": [
+      {
+        "citation": {
+          "document_id": 2,
+          "name": "linen.txt",
+          "sha256": "a231aaab18938bd50afe401fe61238e5ec1f75e4ec15f5bfa5417379a49c4025",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7."
+      },
+      {
+        "citation": {
+          "document_id": 1,
+          "name": "handover.txt",
+          "sha256": "e3f8b92f1be295454f55902bf804e747379d771f443f2dcaab119603b3a20811",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+      }
+    ]
+  },
+  {
+    "question": "Which card records the shift change?",
+    "top1": true,
+    "hit": true,
+    "citations": 1,
+    "correct_citations": 1,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "handover.txt"
+    ],
+    "reply": "Restaurant document: [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.",
+    "evidence": [
+      {
+        "citation": {
+          "document_id": 1,
+          "name": "handover.txt",
+          "sha256": "e3f8b92f1be295454f55902bf804e747379d771f443f2dcaab119603b3a20811",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+      }
+    ]
+  },
+  {
+    "question": "Show order counts by status and the order handover SOP.",
+    "top1": true,
+    "hit": true,
+    "citations": 3,
+    "correct_citations": 3,
+    "grounded": true,
+    "hybrid": true,
+    "sql_ok": true,
+    "sources": [
+      "handover.txt",
+      "linen.txt",
+      "lost-property.txt"
+    ],
+    "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled.\n\nRestaurant document: [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card. [linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7. [lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet.",
+    "evidence": [
+      {
+        "citation": null,
+        "source": "Synthetic demo",
+        "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+      },
+      {
+        "citation": {
+          "document_id": 1,
+          "name": "handover.txt",
+          "sha256": "e3f8b92f1be295454f55902bf804e747379d771f443f2dcaab119603b3a20811",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+      },
+      {
+        "citation": {
+          "document_id": 2,
+          "name": "linen.txt",
+          "sha256": "a231aaab18938bd50afe401fe61238e5ec1f75e4ec15f5bfa5417379a49c4025",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7."
+      },
+      {
+        "citation": {
+          "document_id": 3,
+          "name": "lost-property.txt",
+          "sha256": "8d66ebb199dc01643b4f5a7feaf6a5694012a7f49dd30ebe80d5f5ba7da14455",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet."
+      }
+    ]
+  },
+  {
+    "question": "List order counts by status and the linen delivery procedure.",
+    "top1": true,
+    "hit": true,
+    "citations": 3,
+    "correct_citations": 3,
+    "grounded": true,
+    "hybrid": true,
+    "sql_ok": true,
+    "sources": [
+      "linen.txt",
+      "handover.txt",
+      "lost-property.txt"
+    ],
+    "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled.\n\nRestaurant document: [linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7. [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card. [lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet.",
+    "evidence": [
+      {
+        "citation": null,
+        "source": "Synthetic demo",
+        "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+      },
+      {
+        "citation": {
+          "document_id": 2,
+          "name": "linen.txt",
+          "sha256": "a231aaab18938bd50afe401fe61238e5ec1f75e4ec15f5bfa5417379a49c4025",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[linen.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Linen delivery The receiving lead records clean apron deliveries on the silver register. Put sealed apron bundles on shelf L7."
+      },
+      {
+        "citation": {
+          "document_id": 1,
+          "name": "handover.txt",
+          "sha256": "e3f8b92f1be295454f55902bf804e747379d771f443f2dcaab119603b3a20811",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+      },
+      {
+        "citation": {
+          "document_id": 3,
+          "name": "lost-property.txt",
+          "sha256": "8d66ebb199dc01643b4f5a7feaf6a5694012a7f49dd30ebe80d5f5ba7da14455",
+          "section": 1,
+          "chunk": 1
+        },
+        "source": "Restaurant document",
+        "detail": "[lost-property.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Lost property At closing, the service lead records forgotten umbrellas in the violet ledger and stores them in the cedar cabinet."
+      }
+    ]
+  },
+  {
+    "question": "What is the astronomical distance to Neptune?",
+    "top1": false,
+    "hit": true,
+    "citations": 0,
+    "correct_citations": 0,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [],
+    "reply": "Knowledge base: No matching restaurant document passage was found.",
+    "evidence": [
+      {
+        "citation": null,
+        "source": "Knowledge base",
+        "detail": "No matching restaurant document passage was found."
+      }
+    ]
+  }
+]

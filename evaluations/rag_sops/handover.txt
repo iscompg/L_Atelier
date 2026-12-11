@@ -1,0 +1,2 @@
+SYNTHETIC TRAINING SOP - Order handover
+At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.

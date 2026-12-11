@@ -1,0 +1,110 @@
+[
+  {
+    "question": "Where do we keep forgotten umbrellas?",
+    "top1": true,
+    "hit": true,
+    "citations": 1,
+    "correct_citations": 1,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "lost-property.txt"
+    ]
+  },
+  {
+    "question": "Which ledger records lost property?",
+    "top1": true,
+    "hit": true,
+    "citations": 1,
+    "correct_citations": 1,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "lost-property.txt"
+    ]
+  },
+  {
+    "question": "Where are clean apron bundles stored?",
+    "top1": true,
+    "hit": true,
+    "citations": 2,
+    "correct_citations": 2,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "linen.txt",
+      "lost-property.txt"
+    ]
+  },
+  {
+    "question": "What register tracks linen delivery?",
+    "top1": true,
+    "hit": true,
+    "citations": 2,
+    "correct_citations": 2,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "linen.txt",
+      "handover.txt"
+    ]
+  },
+  {
+    "question": "Which card records the shift change?",
+    "top1": true,
+    "hit": true,
+    "citations": 1,
+    "correct_citations": 1,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": [
+      "handover.txt"
+    ]
+  },
+  {
+    "question": "Show order counts by status and the order handover SOP.",
+    "top1": true,
+    "hit": true,
+    "citations": 3,
+    "correct_citations": 3,
+    "grounded": false,
+    "hybrid": true,
+    "sql_ok": false,
+    "sources": [
+      "handover.txt",
+      "linen.txt",
+      "lost-property.txt"
+    ]
+  },
+  {
+    "question": "List order counts by status and the linen delivery procedure.",
+    "top1": true,
+    "hit": true,
+    "citations": 3,
+    "correct_citations": 3,
+    "grounded": false,
+    "hybrid": true,
+    "sql_ok": false,
+    "sources": [
+      "linen.txt",
+      "handover.txt",
+      "lost-property.txt"
+    ]
+  },
+  {
+    "question": "What is the astronomical distance to Neptune?",
+    "top1": false,
+    "hit": true,
+    "citations": 0,
+    "correct_citations": 0,
+    "grounded": true,
+    "hybrid": false,
+    "sql_ok": true,
+    "sources": []
+  }
+]
