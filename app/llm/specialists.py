@@ -26,7 +26,8 @@ from app.llm.tools import Knowledge, SelectionError, TOOLS, execute, select
 
 TIMEOUT = 30
 MAX_TOOL_CALLS = 3
-# Agents run sequentially on one local GPU: at most one model call at a time across all agents.
+# Only specialist planner calls in this process take this lock. App-wide serialisation of model
+# calls (chat, agent, monitor, embeddings, worker process) relies on OLLAMA_NUM_PARALLEL=1.
 MODEL_LOCK = Lock()
 READ_ONLY = "Read-only: the agent cannot purchase, reassign, reschedule or modify restaurant records."
 

@@ -525,7 +525,8 @@ any uncited finding or reply that differs from the rendered evidence. Responses 
 constraints, limitations, completion and an execution trace.
 
 Bounds: 30-second deadline, at most three report calls, three-second SQL statements, recursion
-limit 6. A process-wide lock serializes model calls so agents run sequentially on a 6 GB GPU.
+limit 6. Specialist planner calls within one API process share a lock; the application does not
+serialise other model calls itself (see the Ollama requirement below).
 Every node rechecks the session, tenant binding and read-only transaction. Agents are available to
 owners and managers; Inventory, Kitchen and Staff also accept the monitor scope. Write and
 injection requests are refused before planning.
@@ -535,6 +536,19 @@ with `{"message": "..."}`. In Streamlit, choose **AI Manager -> Specialized agen
 to see findings, constraints, limitations and the execution trace. Phase 4C monitoring investigations
 now obtain their report and findings from the matching specialist (no model call); the proposal
 trace records the agent and its findings.
+
+**Required Ollama setting.** Start the Ollama server with `OLLAMA_NUM_PARALLEL=1` so it
+handles one request per model at a time; this, not the application, serialises model calls from
+chat, agents, monitoring, embeddings and the separate worker process on a 6 GB GPU. The variable
+belongs to the Ollama server environment, not the project `.env`.
+
+```powershell
+$env:OLLAMA_NUM_PARALLEL='1'; ollama serve
+```
+
+`OLLAMA_NUM_PARALLEL` applies per model. While both qwen2.5:3b and nomic-embed-text are loaded, an
+embedding request can still run alongside a chat request. Add `OLLAMA_MAX_LOADED_MODELS=1` for
+strict one-at-a-time execution across models, at the cost of reloading a model on each switch.
 
 Evaluate against the general `/ai/agent` on fresh department scenarios (isolated schema, pinned
 oracle, new timestamped `results_5a_specialists_*.csv` and `summary_5a_specialists_*.md`):
