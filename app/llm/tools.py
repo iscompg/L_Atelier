@@ -174,7 +174,15 @@ def validate(calls):
             args = tool.arguments.model_validate(call.arguments)
         except ValidationError:
             raise SelectionError(f"Invalid arguments for {call.name}.") from None
-        validated.setdefault((call.name, args.model_dump_json()), (call.name, args))
+        if isinstance(args, Sales):
+            key = ("sales", "")
+            previous = validated.get(key)
+            metrics = previous[1].metrics if previous else []
+            validated[key] = ("sales", Sales(metrics=list(dict.fromkeys([*metrics, *args.metrics]))))
+        else:
+            key = (call.name, tuple(v.strip().casefold() if isinstance(v, str) else v
+                                    for v in args.model_dump().values()))
+            validated.setdefault(key, (call.name, args))
     return list(validated.values())
 
 
@@ -198,11 +206,13 @@ def select(provider, messages):
     return "structured", validate(calls)
 
 
-def execute(state, mode, calls):
+def execute(state, mode, calls, selected=None):
     if any(state.role not in TOOLS[name].roles for name, _ in calls):
         raise HTTPException(403, "Insufficient restaurant permissions.")
     state.conn.exec_driver_sql(f"SET LOCAL statement_timeout = {int(STATEMENT_TIMEOUT_MS)}")
     evidence, recommendations, traces = [], [], []
+    evidence_indices = {}
+    linked_actions = set()
     answered = False
     begin = perf_counter()
     for name, args in calls:
@@ -213,13 +223,36 @@ def execute(state, mode, calls):
         if (perf_counter() - begin) * 1000 >= BUDGET_MS:
             raise HTTPException(504, "Restaurant report timed out.")
         kept = result.evidence[:MAX_EVIDENCE]
-        offset = len(evidence)
-        evidence.extend(kept)
-        recommendations.extend(r.model_copy(update={"evidence_index": offset + r.evidence_index})
-                               for r in result.recommendations if r.evidence_index < len(kept))
-        traces.append(Trace(tool=name, arguments=args.model_dump(), mode=mode, status=result.status,
+        for item in kept:
+            key = (item.source, item.detail)
+            if key not in evidence_indices:
+                evidence_indices[key] = len(evidence)
+                evidence.append(item)
+        for rec in result.recommendations:
+            if rec.evidence_index >= len(result.evidence):
+                raise HTTPException(502, "Invalid restaurant report evidence.")
+            if rec.evidence_index < len(kept):
+                item = kept[rec.evidence_index]
+                index = evidence_indices[(item.source, item.detail)]
+                if (index, rec.action) not in linked_actions:
+                    linked_actions.add((index, rec.action))
+                    recommendations.append(rec.model_copy(update={"evidence_index": index}))
+        selection_mode = mode if selected is None or (name, args) in selected else "coverage"
+        traces.append(Trace(tool=name, arguments=args.model_dump(), mode=selection_mode, status=result.status,
+                            outcome="empty" if result.empty else "unavailable" if result.status == "missing_data" else "records",
                             evidence_count=len(kept), truncated=len(result.evidence) > len(kept),
                             latency_ms=round((perf_counter() - started) * 1000, 2)))
         answered |= result.status == "answered"
-    return Answer(status="answered" if answered else "missing_data", reply=synthesize(evidence, recommendations),
-                  evidence=evidence, recommendations=recommendations, traces=traces)
+    reply = synthesize(evidence, recommendations)
+    # Check each rendered paragraph against the retained, source-attributed tool output.
+    paragraphs = reply.split("\n\n") if reply else []
+    expected = []
+    for source in dict.fromkeys(item.source for item in evidence):
+        expected.append(source + ": " + " ".join(item.detail for item in evidence if item.source == source))
+    if recommendations:
+        expected.append(" ".join(rec.action for rec in recommendations))
+    if reply != "\n\n".join(expected):
+        raise HTTPException(502, "Invalid restaurant report evidence.")
+    return Answer(status="answered" if answered else "missing_data", reply=reply,
+                  evidence=evidence, recommendations=recommendations, traces=traces,
+                  empty=bool(traces) and all(t.outcome == "empty" for t in traces))

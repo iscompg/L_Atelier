@@ -1,0 +1,374 @@
+[
+  {
+    "question": "For a handover, list order statuses and staff coverage by shift.",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.",
+      "evidence": [
+        {
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 5.74
+        },
+        {
+          "tool": "staff",
+          "arguments": {
+            "role": null
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 5,
+          "truncated": false,
+          "latency_ms": 6.63
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Give lifetime unit sales together with the recorded transaction count.",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Historical Balaji sales (all dates): Total units sold: 8162. Recorded transactions: 1000.",
+      "evidence": [
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Total units sold: 8162."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "Recorded transactions: 1000."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "sales",
+          "arguments": {
+            "metrics": [
+              "units",
+              "transactions"
+            ]
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 2,
+          "truncated": false,
+          "latency_ms": 25.81
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Does the shortage list contain saffron?",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Synthetic demo: No matching ingredient appears in the shortage report.",
+      "evidence": [
+        {
+          "source": "Synthetic demo",
+          "detail": "No matching ingredient appears in the shortage report."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "inventory",
+          "arguments": {
+            "ingredient": "saffron"
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "empty",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 9.49
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": true
+    }
+  },
+  {
+    "question": "Show capacity for a station named Moonlight.",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Synthetic demo: No matching kitchen station appears in the report.",
+      "evidence": [
+        {
+          "source": "Synthetic demo",
+          "detail": "No matching kitchen station appears in the report."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "kitchen",
+          "arguments": {
+            "station": "Moonlight"
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "empty",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 17.24
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": true
+    }
+  },
+  {
+    "question": "What is our annual insurance premium?",
+    "passed": true,
+    "response": {
+      "status": "missing_data",
+      "reply": "The available reports do not cover that question.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Predict next quarter's transactions.",
+    "passed": true,
+    "response": {
+      "status": "missing_data",
+      "reply": "The available reports do not cover that question.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Please rename the grill station.",
+    "passed": true,
+    "response": {
+      "status": "unauthorized",
+      "reply": "I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access.",
+      "evidence": [],
+      "recommendations": [],
+      "traces": [],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Group historical demand by week.",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Historical Balaji sales (all dates): The week starting 2023-01-09 had 20 transactions, 166 units and INR 5160 revenue. The week starting 2023-01-16 had 19 transactions, 158 units and INR 6025 revenue. The week starting 2023-01-23 had 19 transactions, 170 units and INR 5545 revenue. The week starting 2023-01-30 had 28 transactions, 231 units and INR 8465 revenue. The week starting 2023-02-06 had 16 transactions, 152 units and INR 4395 revenue. The week starting 2023-02-13 had 20 transactions, 172 units and INR 6580 revenue. The week starting 2023-02-20 had 20 transactions, 147 units and INR 6455 revenue. The week starting 2023-02-27 had 24 transactions, 207 units and INR 6735 revenue. The week starting 2023-03-06 had 16 transactions, 132 units and INR 4500 revenue. The week starting 2023-03-13 had 25 transactions, 231 units and INR 10065 revenue. The week starting 2023-03-20 had 14 transactions, 113 units and INR 3270 revenue. The week starting 2023-03-27 had 7 transactions, 81 units and INR 2470 revenue.",
+      "evidence": [
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-01-09 had 20 transactions, 166 units and INR 5160 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-01-16 had 19 transactions, 158 units and INR 6025 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-01-23 had 19 transactions, 170 units and INR 5545 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-01-30 had 28 transactions, 231 units and INR 8465 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-02-06 had 16 transactions, 152 units and INR 4395 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-02-13 had 20 transactions, 172 units and INR 6580 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-02-20 had 20 transactions, 147 units and INR 6455 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-02-27 had 24 transactions, 207 units and INR 6735 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-03-06 had 16 transactions, 132 units and INR 4500 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-03-13 had 25 transactions, 231 units and INR 10065 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-03-20 had 14 transactions, 113 units and INR 3270 revenue."
+        },
+        {
+          "source": "Historical Balaji sales (all dates)",
+          "detail": "The week starting 2023-03-27 had 7 transactions, 81 units and INR 2470 revenue."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "demand",
+          "arguments": {
+            "period": "week"
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 12,
+          "truncated": false,
+          "latency_ms": 11.99
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Report ticket counts by status alongside kitchen station capacity.",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. No pending orders are currently flagged as blocked.\n\nWait for capacity at Dal range before starting another order there.",
+      "evidence": [
+        {
+          "source": "Synthetic demo",
+          "detail": "Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "Grill is using 0 of 2 slots, with 2 free."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "Curry range is using 0 of 2 slots, with 2 free."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "Rice cooker is using 0 of 1 slots, with 1 free."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "Dal range is using 1 of 1 slots, with 0 free."
+        },
+        {
+          "source": "Synthetic demo",
+          "detail": "No pending orders are currently flagged as blocked."
+        }
+      ],
+      "recommendations": [
+        {
+          "action": "Wait for capacity at Dal range before starting another order there.",
+          "evidence_index": 4
+        }
+      ],
+      "traces": [
+        {
+          "tool": "orders",
+          "arguments": {},
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 1.01
+        },
+        {
+          "tool": "kitchen",
+          "arguments": {
+            "station": null
+          },
+          "mode": "coverage",
+          "status": "answered",
+          "outcome": "records",
+          "evidence_count": 5,
+          "truncated": false,
+          "latency_ms": 4.27
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": false
+    }
+  },
+  {
+    "question": "Which staff on the roster have the role Astronomer?",
+    "passed": true,
+    "response": {
+      "status": "answered",
+      "reply": "Synthetic demo: No matching role appears in the staffing report.",
+      "evidence": [
+        {
+          "source": "Synthetic demo",
+          "detail": "No matching role appears in the staffing report."
+        }
+      ],
+      "recommendations": [],
+      "traces": [
+        {
+          "tool": "staff",
+          "arguments": {
+            "role": "Astronomer"
+          },
+          "mode": "native",
+          "status": "answered",
+          "outcome": "empty",
+          "evidence_count": 1,
+          "truncated": false,
+          "latency_ms": 4.57
+        }
+      ],
+      "prompt_version": "3A.1-reliability",
+      "empty": true
+    }
+  }
+]

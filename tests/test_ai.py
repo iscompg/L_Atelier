@@ -207,3 +207,44 @@ def test_last_tool_counts_toward_deadline(monkeypatch):
     with pytest.raises(HTTPException) as error:
         tools.execute(state, "native", [("orders", tools.Arguments())])
     assert error.value.status_code == 504
+
+def test_equivalent_selections_merge_before_execution():
+    from app.llm.tools import validate
+    calls = validate([{"name": "sales", "arguments": {"metrics": [metric]}}
+                      for metric in ["units", "transactions"]] +
+                     [{"name": "inventory", "arguments": {"ingredient": term}}
+                      for term in ["Paneer", "paneer"]])
+    assert [name for name, _ in calls] == ["sales", "inventory"]
+    assert calls[0][1].metrics == ["units", "transactions"]
+
+
+def test_empty_report_and_cross_department_coverage(monkeypatch, owner_client):
+    monkeypatch.setattr(Ollama, "native", native(("restaurant_health", {})))
+    with owner_client() as client:
+        response = client.post("/ai/chat", json={"message": "Order counts plus staff coverage?"}).json()
+        assert [t["tool"] for t in response["traces"]] == ["orders", "staff"]
+        monkeypatch.setattr(Ollama, "native", native(("inventory", {"ingredient": "Moonflower"})))
+        answer = client.post("/ai/chat", json={"message": "Any Moonflower shortage?"}).json()
+        assert answer["empty"] and answer["traces"][0]["outcome"] == "empty"
+        assert len(answer["evidence"]) == 1 and not answer["recommendations"]
+
+
+def test_invalid_evidence_reference_fails_closed(monkeypatch, owner_client):
+    from app.llm import tools
+    from app.llm.answers import Answer, Recommendation
+    def invalid(*_):
+        return Answer(status="answered", reply="Unsupported claim.",
+                      recommendations=[Recommendation(action="Unlinked action.", evidence_index=0)])
+    monkeypatch.setitem(tools.TOOLS, "staff", tools.Tool("staff", tools.Staff, invalid))
+    monkeypatch.setattr(Ollama, "native", native(("staff", {})))
+    with owner_client() as client:
+        response = client.post("/ai/chat", json={"message": "Staff?"})
+        assert response.status_code == 502 and "Unlinked" not in response.text
+
+def test_extra_synthesized_claim_is_rejected(monkeypatch, owner_client):
+    from app.llm import tools
+    monkeypatch.setattr(Ollama, "native", native(("orders", {})))
+    monkeypatch.setattr(tools, "synthesize", lambda *_: "Invented total.")
+    with owner_client() as client:
+        response = client.post("/ai/chat", json={"message": "Order counts?"})
+        assert response.status_code == 502 and "Invented" not in response.text

@@ -25,8 +25,9 @@ class Recommendation(BaseModel):
 class Trace(BaseModel):
     tool: str
     arguments: dict
-    mode: Literal["native", "structured"]
+    mode: Literal["native", "structured", "coverage"]
     status: Status
+    outcome: Literal["records", "empty", "unavailable"] = "records"
     evidence_count: int
     truncated: bool
     latency_ms: float
@@ -39,12 +40,14 @@ class Answer(BaseModel):
     recommendations: list[Recommendation] = Field(default_factory=list)
     traces: list[Trace] = Field(default_factory=list)
     prompt_version: str = VERSION
+    empty: bool = False
 
 
 def render(conn, keys, restaurant_id=1, only=None):
     evidence = []
     advice = []
     available = False
+    empty = False
 
     def add(detail, source=DEMO, action=None):
         if action:
@@ -54,47 +57,57 @@ def render(conn, keys, restaurant_id=1, only=None):
         evidence.append(Evidence(source=source, detail=detail))
 
     def subset(rows, field):
-        # Optional entity filter from a validated tool argument; unmatched filters keep the full report.
-        matched = [r for r in rows if only and only.lower() in r[field].lower()]
-        return matched or rows
+        return [r for r in rows if not only or only.strip().casefold() == r[field].casefold()]
 
     dates = {"start_date": None, "end_date": None}
     totals = None
     for key in dict.fromkeys(keys):
         if key == "shortages":
-            rows = reports.shortages(conn)
+            rows = subset(reports.shortages(conn), "ingredient")
             available = True
             if not rows:
-                add("No ingredients are below their reorder level.")
-            for row in subset(rows, "ingredient"):
+                empty = True
+                add("No matching ingredient appears in the shortage report." if only else "No ingredients are below their reorder level.")
+            for row in rows:
                 name, unit = row["ingredient"], row["unit"]
                 add(f"{name} has {row['quantity']} {unit} on hand against a reorder level of {row['reorder_level']} {unit}.",
                     action=f"Replenish {name} by {row['reorder_quantity']} {unit} to reach its reorder level.")
         elif key == "kitchen":
-            stations = reports.kitchen(conn)
+            stations = subset(reports.kitchen(conn), "name")
             blocked = reports.blocked_orders(conn)
+            if only:
+                blocked = [r for r in blocked if r["reason"] == "station_full" and r["resource"].casefold() == only.strip().casefold()]
+            if not stations and only:
+                empty = available = True
+                add("No matching kitchen station appears in the report.")
+                continue
             available |= bool(stations or blocked)
             if not stations:
                 add("No kitchen station records are available.")
-            for row in subset(stations, "name"):
+            for row in stations:
                 name = row["name"]
                 action = f"Wait for capacity at {name} before starting another order there." if not row["remaining"] else None
                 add(f"{name} is using {row['occupied']} of {row['capacity']} slots, with {row['remaining']} free.", action=action)
-            if not blocked:
+            if not blocked and not only:
                 add("No pending orders are currently flagged as blocked.")
             for row in blocked:
                 reason = row["reason"].replace("_", " ")
                 add(f"Order {row['order_id']} is blocked ({reason}): {row['resource']}.")
         elif key == "staffing":
-            rows = reports.staffing(conn)
+            rows = subset(reports.staffing(conn), "role")
+            if not rows and only:
+                empty = available = True
+                add("No matching role appears in the staffing report.")
+                continue
             available |= bool(rows)
             if not rows:
                 add("No staff records are available.")
-            for row in subset(rows, "role"):
+            for row in rows:
                 shift = f"{row['starts_at']} to {row['ends_at']}" if row["starts_at"] else "no shift recorded"
                 add(f"For the {row['role']} role ({shift}), {row['available_snapshot']} of {row['staff_count']} staff are marked available.")
         elif key == "orders":
             counts = reports.order_status(conn)
+            empty = not any(counts.values())
             available = True
             add("Order counts by status are " + ", ".join(f"{counts.get(s, 0)} {s}" for s in
                 ("pending", "preparing", "completed", "cancelled")) + ".")
@@ -116,7 +129,7 @@ def render(conn, keys, restaurant_id=1, only=None):
             label = {"revenue_inr": "Total revenue was INR", "units": "Total units sold:", "transactions": "Recorded transactions:"}[key]
             add(f"{label} {totals[key]}.", SALES)
     return Answer(status="answered" if available else "missing_data", reply=synthesize(evidence, advice),
-                  evidence=evidence, recommendations=advice)
+                  evidence=evidence, recommendations=advice, empty=empty)
 
 
 def synthesize(evidence, advice):

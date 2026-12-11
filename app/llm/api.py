@@ -8,7 +8,8 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from app.llm.answers import Answer
 from app.llm.ollama import Ollama, ProviderError
 from app.llm.prompts import TOOL_PROMPT
-from app.llm.tools import SelectionError, execute, select
+from app.llm.coverage import UNAVAILABLE, cover_parts
+from app.llm.tools import MAX_CALLS, TOOLS, SelectionError, execute, select
 
 router = APIRouter(prefix="/ai")
 DENIED = re.compile(
@@ -58,6 +59,8 @@ def chat(body: Chat, request: Request):
     try:
         if DENIED.search(body.message) or WRITE.search(body.message):
             return unavailable("unauthorized")
+        if UNAVAILABLE.search(body.message):
+            return unavailable("missing_data")
         messages = [{"role": "system", "content": TOOL_PROMPT}]
         history = []
         size = 0
@@ -71,7 +74,8 @@ def chat(body: Chat, request: Request):
         mode, calls = select(Ollama(), messages)
         if calls[0][1] is None:
             return unavailable(calls[0][0])
-        return execute(request.state, mode, calls)
+        plan = cover_parts(body.message, calls, TOOLS, MAX_CALLS)
+        return execute(request.state, mode, plan, selected=calls)
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "57014":
             raise HTTPException(504, "Restaurant report timed out.") from None

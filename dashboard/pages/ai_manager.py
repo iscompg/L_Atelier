@@ -21,7 +21,7 @@ def display(turn):
         if answer.get("traces"):
             with st.expander(f"Tool trace ({len(answer['traces'])} read-only calls)"):
                 st.dataframe([{"Tool": t["tool"], "Arguments": str(t["arguments"]), "Selection": t["mode"],
-                               "Status": t["status"], "Evidence": t["evidence_count"],
+                               "Status": t.get("outcome", t["status"]), "Evidence": t["evidence_count"],
                                "Truncated": t["truncated"], "Latency (ms)": t["latency_ms"]}
                               for t in answer["traces"]], hide_index=True)
 
