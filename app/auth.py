@@ -125,7 +125,7 @@ SERVICE = {"/menu","/orders","/orders/{order_id}/status","/operations/tables"}
 def authorize(request: Request):
     path = request.scope["route"].path
     with request.app.state.db.begin() as conn:
-        if request.method == "GET" or path in ("/ai/chat", "/ai/agent"):
+        if request.method == "GET" or path in ("/ai/chat", "/ai/agent", "/ai/adaptive"):
             conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         s = session(conn, request)
         allowed = s.role in ("owner","manager")

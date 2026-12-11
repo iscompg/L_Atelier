@@ -115,3 +115,15 @@ from app.llm import agent
 def agent_chat(body: Chat, request: Request):
     denied = bool(DENIED.search(body.message) or WRITE.search(body.message))
     return agent.run(request, body.message, select, unavailable, denied)
+
+class RoutedAnswer(agent.AgentAnswer):
+    route: Literal["chat", "agent"]
+
+@router.post("/adaptive", response_model=RoutedAnswer)
+def adaptive_chat(body: Chat, request: Request):
+    from app.llm.routing import needs_plan
+    if not (DENIED.search(body.message) or WRITE.search(body.message)) and needs_plan(body.message):
+        return RoutedAnswer(**agent_chat(body, request).model_dump(), route="agent")
+    answer = chat(body, request)
+    completion = {"answered":"complete","missing_data":"missing","unauthorized":"unauthorized"}[answer.status]
+    return RoutedAnswer(**answer.model_dump(), route="chat", completion=completion)

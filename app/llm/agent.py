@@ -16,13 +16,13 @@ from app import knowledge
 from app.auth import session
 from app.llm.answers import Answer, Evidence, Recommendation, synthesize
 from app.llm.coverage import UNAVAILABLE
+from app.llm.routing import DOC, decompose, refine
 from app.llm.ollama import Ollama, ProviderError, request_deadline
 from app.llm.prompts import TOOL_PROMPT
 from app.llm.tools import Arguments, Knowledge, MAX_CALLS, SelectionError, TOOLS, execute
 
 MAX_ITERATIONS = 2
 TIMEOUT = 30
-DOC = re.compile(r"\b(?:sops?|polic(?:y|ies)|procedures?|handbook|protocol|documents?)\b", re.I)
 Completion = Literal["complete", "partial", "missing", "failed", "unauthorized"]
 
 class Event(BaseModel):
@@ -54,10 +54,6 @@ class State(TypedDict):
     attempts: int
     completion: Completion
     answer: AgentAnswer
-
-def decompose(goal):
-    parts = re.split(r"\s+(?:and then|alongside|as well as|and|plus)\s+|[;?]\s*(?=\S)", goal, flags=re.I)
-    return [p.strip() for p in parts if p.strip()] or [goal]
 
 @contextmanager
 def bound_queries(conn, deadline):
@@ -123,9 +119,11 @@ def run(request, goal, select, unavailable, denied):
                 if calls[0][1] is None:
                     outcomes[i] = "unauthorized" if calls[0][0] == "unauthorized" else "missing"
                     continue
+                selected = calls
+                calls = refine(part, calls, TOOLS)
                 outcomes[i] = "planned"
                 for name,args in calls:
-                    plan.append(Step(i,name,args,mode))
+                    plan.append(Step(i,name,args,mode if (name,args) in selected else "coverage"))
                     events.append(Event(node="planner",subtask=part,tool=name,outcome=f"round {iteration}"))
         events.extend(Event(node="planner",subtask=p,outcome=o) for p,o in zip(parts,outcomes) if o != "planned")
         return dict(subtasks=parts,outcomes=outcomes,plan=plan,iteration=iteration,events=events)

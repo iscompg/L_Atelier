@@ -120,6 +120,7 @@ def test_ai_manager_shows_tool_trace(db_engine, monkeypatch, owner_credentials, 
         app.text_input[1].set_value(owner_credentials["password"])
         app.button[0].click().run()
         app.switch_page("pages/ai_manager.py").run()
+        app.radio[0].set_value("Tool calling").run()
         app.chat_input[0].set_value("Kitchen and stock?").run()
         assert not app.exception and not app.error
         assert app.expander[0].label == "Tool trace (2 read-only calls)"

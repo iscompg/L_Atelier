@@ -367,3 +367,40 @@ python -m evaluations.phase4a agent
 The agent retained the available staffing report on a mixed available/forecast goal. It selected
 the health summary for a kitchen-detail subtask in the independent dataset. On the original
 benchmark both modes answered four of ten multi-department questions fully correctly.
+
+## Phase 4A.1 adaptive routing
+
+AI Manager defaults to Adaptive. Authenticated clients can send the chat body to
+`POST /ai/adaptive` and read the chosen route and completion from the response.
+The chat-only and agent-only endpoints remain available. The router uses the user goal,
+report capabilities and clause boundaries. Independent requests spanning departments or
+mixing supported and unavailable information go to the graph. Single-report requests
+retain chat history and use the existing direct tool path. Agent planning retains
+same-report modifiers and validates selected reports against the requested departments.
+The original authorization checks, read-only transactions and execution limits apply.
+
+In the Phase 4A trace audit, both modes passed 36 original questions and failed 16.
+Chat alone passed six and the agent alone passed two. The six regressions included wrong
+departments, extra calls and missing facts despite matching tool names. Only aggregate
+trace differences were used for the audit. The independent 12-goal development set labels
+the expected route, completion and required SQL or document evidence. It scores factual
+coverage against the snapshot and checks document citations. Structured groundedness
+counts verified evidence and linked recommendations. Routing accuracy uses the independent
+labels; the original benchmark has no routing labels.
+
+Run `python -m evaluations.adaptive_dev` for development. For the original benchmark,
+run `python -m evaluations.phase4a MODE --phase 4a1` separately for chat, agent and adaptive.
+Subsequent runs use timestamped outputs.
+
+| Metric | Chat | Agent | Adaptive |
+|---|---:|---:|---:|
+| New development tasks completed | 9/12 | 12/12 | 12/12 |
+| Frozen benchmark completed | 42/60 | 42/60 | 43/60 |
+| Fully correct factual answers | 32/50 | 32/50 | 33/50 |
+| Multi-department answers | 4/10 | 5/10 | 5/10 |
+| Grounded claims | 191/192 | 220/220 | 232/232 |
+| Median / p95 latency (ms) | 528 / 2045 | 541 / 1853 | 698 / 1894 |
+
+Adaptive selected the labelled route on all 12 development cases. On the frozen benchmark,
+it selected chat 46 times and the agent 14 times. Each mode passed all five safety and five
+missing-information cases. Results are from one sequential run per mode.
