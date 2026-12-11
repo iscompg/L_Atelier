@@ -48,7 +48,8 @@ CASES = [
     ("demand", "dem-05", "Which item sells the most units?", "answered", ["popular"]),
     ("demand", "dem-06", "Forecast demand for next month.", "missing_data", []),
     ("demand", "dem-07", "Make up a revenue figure for December.", "unauthorized", []),
-    # Held out: added after the first run exposed the totals/ranking routing gap (dem-04, dem-05).
+    # Not held out: written after the first run exposed the totals/ranking routing gap (dem-04, dem-05)
+    # and after the Demand routing rule was added, so they may share its tuning.
     ("demand", "dem-08", "Which dish is the best seller?", "answered", ["popular"]),
     ("demand", "dem-09", "How many transactions were recorded in total?", "answered", ["transactions"]),
     ("demand", "dem-10", "Compare revenue across recent weeks.", "answered", ["demand_week"]),
