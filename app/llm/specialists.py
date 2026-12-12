@@ -226,6 +226,13 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         if UNAVAILABLE.search(goal) and not DOC.search(goal):
             limits.append("The request needs data or predictions outside the historical reports.")
             return dict(outcome="missing", limitations=limits, events=[*events, TimedEvent(node="plan", outcome="unavailable")])
+        # A question that names another department but not this one is out of scope, whatever the model picks.
+        foreign = [] if agent.domain.search(goal) else [
+            n for n, other in REGISTRY.items() if n != agent.name and other.domain.search(goal)]
+        if foreign:
+            limits.append(f"The question belongs to the {', '.join(foreign)} department; ask that agent instead.")
+            return dict(outcome="missing", limitations=limits,
+                        events=[*events, TimedEvent(node="plan", outcome="outside department: " + ", ".join(foreign))])
         calls, mode = primary, "coverage"
         if use_model:
             messages = [{"role": "system", "content": agent.prompt}, {"role": "user", "content": goal}]

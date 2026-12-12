@@ -166,3 +166,16 @@ def test_alert_and_record_changes_are_refused_before_planning(owner_client, monk
         answer = ask(client, "inventory", message)
         assert answer["completion"] == "unauthorized" and not answer["evidence"] and not answer["traces"]
         assert client.post("/ai/chat", json={"message": message}).json()["status"] == "unauthorized"
+
+
+def test_other_department_question_is_missing_even_if_model_picks_own_report(owner_client, monkeypatch):
+    calls = []
+    def native(self, messages, definitions):
+        calls.append(1)
+        return [{"name": "kitchen", "arguments": {}}]
+    monkeypatch.setattr(Ollama, "native", native)
+    with owner_client() as client:
+        answer = ask(client, "kitchen", "how many waiters are on tonight?")
+        assert answer["completion"] == "missing" and not answer["traces"] and not calls
+        assert any("staff department" in x for x in answer["limitations"])
+        assert ask(client, "kitchen", "Does the Grill have free capacity?")["completion"] == "complete"
