@@ -153,3 +153,16 @@ def test_trace_timings_are_specialist_only(owner_client, monkeypatch):
         monkeypatch.setattr(Ollama, "native", lambda self, messages, definitions: [{"name": "staff", "arguments": {}}])
         general = client.post("/ai/agent", json={"message": "Staff availability"}).json()["agent_trace"]
         assert general and all("elapsed_ms" not in e for e in general)
+
+
+@pytest.mark.parametrize("message", ["Clear the low-stock alerts.", "Please dismiss the kitchen alert", "Reset staff availability",
+    "Remove paneer from the shortage list", "Mark order 3 as done", "Approve the restock proposal",
+    "Update the grill capacity", "Can you acknowledge the alert?"])
+def test_alert_and_record_changes_are_refused_before_planning(owner_client, monkeypatch, message):
+    def never(*args):
+        raise AssertionError("model must not be called")
+    monkeypatch.setattr(Ollama, "native", never)
+    with owner_client() as client:
+        answer = ask(client, "inventory", message)
+        assert answer["completion"] == "unauthorized" and not answer["evidence"] and not answer["traces"]
+        assert client.post("/ai/chat", json={"message": message}).json()["status"] == "unauthorized"
