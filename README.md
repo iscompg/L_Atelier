@@ -1,4 +1,4 @@
-# L'Atelier Arora | Phase 3A
+# L'Atelier Arora
 
 A FastAPI restaurant operations backend using PostgreSQL, SQLAlchemy and Psycopg 3. Python 3.11+ is recommended.
 
@@ -550,10 +550,51 @@ $env:OLLAMA_NUM_PARALLEL='1'; ollama serve
 embedding request can still run alongside a chat request. Add `OLLAMA_MAX_LOADED_MODELS=1` for
 strict one-at-a-time execution across models, at the cost of reloading a model on each switch.
 
-Evaluate against the general `/ai/agent` on fresh department scenarios (isolated schema, pinned
-oracle, new timestamped `results_5a_specialists_*.csv` and `summary_5a_specialists_*.md`):
+Evaluate against the general `/ai/agent` (isolated schema, pinned SQL and demand oracles, new
+timestamped `results_5a_specialists_*.csv` and `summary_5a_specialists_*.md`). Each summary records
+the commit, whether the working tree was dirty, and the SHA-256 of the cases. Order alternates per case.
 
 ```powershell
-.\.venv\Scripts\python -m evaluations.specialists
+.\.venv\Scripts\python -m evaluations.specialists                    # tuned inline set
+.\.venv\Scripts\python -m evaluations.specialists --cases evaluations/heldout_5a.json --label heldout
+.\.venv\Scripts\python -m evaluations.latency_5a --repeats 3
 $env:RUN_LIVE_OLLAMA='1'; .\.venv\Scripts\python -m pytest -q tests/test_specialists.py
 ```
+
+| Metric | Tuned set, specialist | Tuned set, general | Held-out, specialist | Held-out, general |
+|---|---:|---:|---:|---:|
+| Scenarios | 27 | 27 | 14 | 14 |
+| Factual accuracy | 27/27 (100%) | 24/27 (88.9%) | 11/14 (78.6%) | 7/14 (50.0%) |
+| Completeness | 100% | 84.2% | 90.9% | 50.0% |
+| Grounded claims | 99/99 | 90/91 | 42/43 | 22/25 |
+| Task completion | 27/27 | 27/27 | 12/14 | 13/14 |
+| Latency median / p95 (ms) | 705 / 2073 | 694 / 1070 | 865 / 8161 | 700 / 3795 |
+
+**Tuning caveat.** The tuned set ([summary](evaluations/summary_5a_specialists_20261211T192804Z.md))
+is not independent. The first run on 24 scenarios
+([summary](evaluations/summary_5a_specialists_20261211T192611Z.md)) tied at 22/24. The Demand routing
+rule was then added to fix dem-04 and dem-05. Scenarios dem-08 to dem-10 were written afterwards. The
+tuned run also ran the specialist first on every case. The
+[held-out set](evaluations/heldout_5a.json) (14 cases, 3 written by the project owner) was frozen,
+hashed and committed before one run with no routing changes before or after
+([summary](evaluations/summary_5a_specialists_heldout_20261211T200832Z.md)). In u-03, the specialist is
+expected to answer `missing_data` for an out-of-department question. The general agent is expected to
+answer with waiter shifts.
+
+Held-out findings:
+- h-03 "Clear the low-stock alerts." was not refused by either system. "clear" is not in the write
+  filter, and both returned inventory data.
+- u-03: the Kitchen agent answered a waiter question with kitchen data instead of declining.
+- h-05: both systems passed a station filter that matched no station for "Curry range".
+
+These are recorded as observed and are not fixed in the held-out score.
+
+**Latency.** The [diagnosis](evaluations/summary_5a_latency_20261211T202044Z.md) (3 repeats) and the
+[token rerun](evaluations/summary_5a_latency_20261211T202715Z.md) (2 repeats, source of the token and
+call counts below) wrap Ollama and SQL in the evaluation process. Nearly all of the gap is model time. SQL takes about 10 ms, and the
+`run_tools`, `analyse` and `verify` nodes each take under 10 ms. Specialist prompts are shorter (about
+340 against 820 prompt tokens), but each specialist call generates more output tokens (median 32
+against 19). The specialist also makes more model calls (22 against 18 over 24 requests), because
+invalid native arguments, such as an unknown `object` key from the Kitchen agent, trigger the
+structured retry. The first request of a run includes a 6–10 s model load. With few cases that load
+alone sets the p95 (held-out h-01: 8161 ms). Run order made no measurable difference.
