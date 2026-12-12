@@ -19,7 +19,7 @@ from sqlalchemy import event
 from app.llm.ollama import Ollama
 from app.main import create_app
 from evaluations.run import DIR, snapshot
-from evaluations.specialists import CASES, provenance
+from evaluations.specialists import CASES, WARMUP, provenance, warm_up
 
 SELECTED = [c for c in CASES if c[0] in ("inventory", "kitchen")]
 
@@ -61,6 +61,7 @@ def main(argv=None):
             usage["sql_ms"] += (perf_counter() - conn.info["sql_started"].pop()) * 1000
             usage["sql_statements"] += 1
 
+        origin.update(warm_up(client))
         Ollama.request = timed_request
         try:
             systems = [("specialist", None), ("general", "/ai/agent")]
@@ -109,7 +110,9 @@ def summarize(rows, started, stamp, origin, repeats):
              f"Commit `{origin['commit']}` | working tree {'dirty' if origin['dirty'] else 'clean'} | "
              f"cases SHA-256 `{origin['cases_sha256']}`", "",
              "Order alternates per case and repeat. Model time wraps every Ollama HTTP request; SQL time wraps every "
-             "statement on the evaluation engine.", "",
+             "statement on the evaluation engine.",
+             f"Warm-up before timing: POST /agents/{WARMUP[0]} took {origin['warmup_ms']:.0f} ms "
+             f"(HTTP {origin['warmup_status']}), not measured.", "",
              "| System | Total median / p95 | Model median | Model calls | Prompt chars median | SQL median | "
              "SQL statements median | Other median |", "|---|---:|---:|---:|---:|---:|---:|---:|"]
     for system in ("specialist", "general"):

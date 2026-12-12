@@ -61,6 +61,16 @@ DEMAND_HASH = "d88d2b5defb4c2b50cb1aa67b4c871b53c0a0d203d857d5682eafbd132d4af16"
 COMPLETION = {"answered": "complete", "missing_data": "missing", "unauthorized": "unauthorized"}
 
 
+WARMUP = ("staff", "Warm-up: staff availability")
+
+
+def warm_up(client):
+    """One untimed request so model load time is not attributed to the first scored case."""
+    begin = perf_counter()
+    response = client.post(f"/agents/{WARMUP[0]}", json={"message": WARMUP[1]})
+    return dict(warmup_ms=round((perf_counter() - begin) * 1000, 2), warmup_status=response.status_code)
+
+
 def catalogue_hash(facts):
     return hashlib.sha256(json.dumps({k: sorted(v) for k, v in facts.items()}, sort_keys=True).encode()).hexdigest()
 
@@ -134,6 +144,7 @@ def main(argv=None):
         health.raise_for_status()
         if health.json()["model"] != "qwen2.5:3b":
             raise RuntimeError("Evaluation requires qwen2.5:3b")
+        origin.update(warm_up(client))
         systems = [("specialist", None, SpecialistAnswer), ("general", "/ai/agent", AgentAnswer)]
         for index, c in enumerate(cases):
             dept, question = c["department"], c["question"]
@@ -181,7 +192,10 @@ def summarize(rows, started, digest, name, origin, cases=()):
              f"demand oracle SHA-256 `{DEMAND_HASH}`", "",
              f"Commit `{origin['commit']}` | working tree {'dirty' if origin['dirty'] else 'clean'} | "
              f"cases `{origin.get('cases_file', 'inline CASES')}` SHA-256 `{origin['cases_sha256']}`", "",
-             "Run order alternates per case (specialist first on even-indexed cases, general first on odd).", "",
+             "Run order alternates per case (specialist first on even-indexed cases, general first on odd).",
+             (f"Warm-up before timing: POST /agents/{WARMUP[0]} took {origin['warmup_ms']:.0f} ms "
+              f"(HTTP {origin['warmup_status']}), not scored." if "warmup_ms" in origin else "No warm-up request (older run)."),
+             "",
              "| System | Factual accuracy | Completeness | Grounded claims | Task completion | Latency median / p95 |",
              "|---|---:|---:|---:|---:|---:|"]
     for system in ("specialist", "general"):
