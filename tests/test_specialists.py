@@ -179,3 +179,16 @@ def test_other_department_question_is_missing_even_if_model_picks_own_report(own
         assert answer["completion"] == "missing" and not answer["traces"] and not calls
         assert any("staff department" in x for x in answer["limitations"])
         assert ask(client, "kitchen", "Does the Grill have free capacity?")["completion"] == "complete"
+
+
+@pytest.mark.parametrize("arguments,native_ok", [({"object": None, "station": None}, True), ({"object": "Grill"}, False)])
+def test_unknown_null_arguments_do_not_force_structured_retry(owner_client, monkeypatch, arguments, native_ok):
+    structured = []
+    monkeypatch.setattr(Ollama, "native", lambda self, messages, definitions: [{"name": "kitchen", "arguments": arguments}])
+    monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema: structured.append(1) or
+                        '{"calls":[{"name":"kitchen","arguments":{}}]}')
+    with owner_client() as client:
+        answer = ask(client, "kitchen", "How loaded are the stations?")
+        assert answer["completion"] == "complete" and [t["tool"] for t in answer["traces"]] == ["kitchen"]
+        assert structured == ([] if native_ok else [1])
+        assert answer["traces"][0]["mode"] == ("native" if native_ok else "structured")

@@ -160,8 +160,12 @@ def plan_schema(definitions=DEFINITIONS):
         "type": "array", "minItems": 1, "maxItems": MAX_CALLS, "items": {"anyOf": options}}}}
 
 
-def validate(calls):
-    """Return [(name, Arguments)] or a single refusal; raise SelectionError for anything else."""
+def validate(calls, drop_null_unknown=False):
+    """Return [(name, Arguments)] or a single refusal; raise SelectionError for anything else.
+
+    drop_null_unknown (opt-in) ignores unregistered argument keys whose value is null; unknown keys with
+    a value are always rejected.
+    """
     try:
         plan = Plan.model_validate({"calls": calls})
     except ValidationError:
@@ -181,7 +185,9 @@ def validate(calls):
             raise SelectionError(f"Unknown tool: {call.name[:40]}")
         try:
             # Validate the complete object, including null-valued keys.
-            args = tool.arguments.model_validate(call.arguments)
+            arguments = {k: v for k, v in call.arguments.items()
+                         if not drop_null_unknown or v is not None or k in tool.arguments.model_fields}
+            args = tool.arguments.model_validate(arguments)
         except ValidationError:
             raise SelectionError(f"Invalid arguments for {call.name}.") from None
         if isinstance(args, Sales):
@@ -196,7 +202,7 @@ def validate(calls):
     return list(validated.values())
 
 
-def select(provider, messages, knowledge=False, allowed=None):
+def select(provider, messages, knowledge=False, allowed=None, drop_null_unknown=False):
     """Native tool calling first; on unsupported or invalid native output, one structured attempt."""
     definitions = [d for d in DEFINITIONS if (knowledge or d['function']['name'] != 'knowledge')
                    and (allowed is None or d['function']['name'] in (*allowed, 'decline'))]
@@ -205,7 +211,7 @@ def select(provider, messages, knowledge=False, allowed=None):
         return "native", [("missing_data", None)]
     if calls is not None:
         try:
-            return "native", validate(calls)
+            return "native", validate(calls, drop_null_unknown)
         except SelectionError:
             pass
     guide = ("Return JSON with a calls array of at most 4 entries, each with name and arguments. Use decline alone "
@@ -215,7 +221,7 @@ def select(provider, messages, knowledge=False, allowed=None):
         calls = Plan.model_validate_json(raw).model_dump()["calls"]
     except (ValueError, TypeError, KeyError):
         raise SelectionError("Invalid structured selection.") from None
-    return "structured", validate(calls)
+    return "structured", validate(calls, drop_null_unknown)
 
 
 def execute(state, mode, calls, selected=None, remaining_ms=None):

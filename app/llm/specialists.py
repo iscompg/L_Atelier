@@ -242,7 +242,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                 raise HTTPException(504, "Agent deadline reached.")
             calling = perf_counter()
             try:
-                mode, chosen = select(Ollama(), messages, allowed=agent.tools)
+                mode, chosen = select(Ollama(), messages, allowed=agent.tools, drop_null_unknown=True)
             except (ProviderError, SelectionError):
                 chosen, mode = None, "coverage"
                 limits.append("Model selection was unavailable; the agent used its default report.")
