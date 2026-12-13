@@ -1,0 +1,863 @@
+[
+ {
+  "id": "d-01",
+  "kind": "stale forecast",
+  "db": "seed",
+  "turns": [
+   "what are the sales expectations"
+  ],
+  "intents": [
+   "sales_forecast"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "30 march 2023|2023-03-30"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "partial",
+   "missing"
+  ]
+ },
+ {
+  "id": "d-02",
+  "kind": "stale forecast",
+  "db": "seed",
+  "turns": [
+   "How much business can we expect?"
+  ],
+  "intents": [
+   "sales_forecast"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "30 march 2023|2023-03-30"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "partial",
+   "missing"
+  ]
+ },
+ {
+  "id": "d-03",
+  "kind": "stale forecast",
+  "db": "seed",
+  "turns": [
+   "Will tomorrow be busy?"
+  ],
+  "intents": [
+   "sales_forecast"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "30 march 2023|2023-03-30"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "partial",
+   "missing"
+  ]
+ },
+ {
+  "id": "d-04",
+  "kind": "fresh forecast",
+  "db": "fresh",
+  "turns": [
+   "what are the sales expectations"
+  ],
+  "intents": [
+   "sales_forecast"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "\\b23\\.\\d\\b",
+   "{d1}",
+   "{d7}"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-05",
+  "kind": "fresh forecast",
+  "db": "fresh",
+  "turns": [
+   "how many will we sell in the next 3 days"
+  ],
+  "intents": [
+   "sales_forecast"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "{d1}",
+   "{d3}"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b",
+   "{d5}"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-06",
+  "kind": "fresh forecast",
+  "db": "fresh",
+  "turns": [
+   "Will Sandwich sales be good tomorrow?"
+  ],
+  "intents": [
+   "sales_forecast"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "sandwich",
+   "\\bnot?\\b|can't|cannot"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "partial",
+   "missing"
+  ]
+ },
+ {
+  "id": "d-07",
+  "kind": "multi",
+  "db": "seed",
+  "turns": [
+   "Are we ready for tonight?"
+  ],
+  "intents": [
+   "readiness"
+  ],
+  "agents": [
+   "inventory",
+   "kitchen",
+   "staff"
+  ],
+  "extra": [],
+  "want": [
+   "paneer",
+   "chicken",
+   "chef"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-08",
+  "kind": "inventory",
+  "db": "seed",
+  "turns": [
+   "What are we running out of?"
+  ],
+  "intents": [
+   "shortages"
+  ],
+  "agents": [
+   "inventory"
+  ],
+  "extra": [],
+  "want": [
+   "paneer",
+   "chicken"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold",
+   "\\b(?:chefs?|waiters?)\\b",
+   "lentils"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-09",
+  "kind": "kitchen",
+  "db": "seed",
+  "turns": [
+   "Can the kitchen manage more orders?"
+  ],
+  "intents": [
+   "station_load"
+  ],
+  "agents": [
+   "kitchen"
+  ],
+  "extra": [
+   "inventory",
+   "staff"
+  ],
+  "want": [
+   "\\b5\\b|grill"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-10",
+  "kind": "kitchen",
+  "db": "busy",
+  "turns": [
+   "What is causing the delay?"
+  ],
+  "intents": [
+   "delay",
+   "blocked_orders"
+  ],
+  "agents": [
+   "kitchen"
+  ],
+  "extra": [
+   "inventory",
+   "staff"
+  ],
+  "want": [
+   "\\b10\\b",
+   "chicken",
+   "dal range"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-11",
+  "kind": "kitchen",
+  "db": "seed",
+  "turns": [
+   "What is causing the delay?"
+  ],
+  "intents": [
+   "delay",
+   "blocked_orders"
+  ],
+  "agents": [
+   "kitchen"
+  ],
+  "extra": [
+   "inventory",
+   "staff"
+  ],
+  "want": [
+   "\\bno\\b|\\bnot\\b"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-12",
+  "kind": "multi",
+  "db": "busy",
+  "turns": [
+   "How can we improve operations?"
+  ],
+  "intents": [
+   "improve"
+  ],
+  "agents": [
+   "inventory",
+   "kitchen",
+   "staff"
+  ],
+  "extra": [],
+  "want": [
+   "chicken",
+   "chef"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-13",
+  "kind": "history",
+  "db": "seed",
+  "turns": [
+   "hows buisness been"
+  ],
+  "intents": [
+   "sales_trend",
+   "sales_history"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "march 2023|2023-03"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-14",
+  "kind": "history",
+  "db": "seed",
+  "turns": [
+   "What was total revenue?"
+  ],
+  "intents": [
+   "sales_history"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "275230"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-15",
+  "kind": "history",
+  "db": "seed",
+  "turns": [
+   "Which day of the week is busiest?"
+  ],
+  "intents": [
+   "sales_trend"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-16",
+  "kind": "history",
+  "db": "seed",
+  "turns": [
+   "sales last month"
+  ],
+  "intents": [
+   "sales_history"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "30 march 2023|2023-03-30"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "partial",
+   "missing"
+  ]
+ },
+ {
+  "id": "d-17",
+  "kind": "inventory",
+  "db": "seed",
+  "turns": [
+   "how much oil and rice do we have"
+  ],
+  "intents": [
+   "stock_level"
+  ],
+  "agents": [
+   "inventory"
+  ],
+  "extra": [],
+  "want": [
+   "\\b5 litre",
+   "\\b15 kg"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold",
+   "\\b(?:chefs?|waiters?)\\b",
+   "paneer"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-18",
+  "kind": "inventory",
+  "db": "seed",
+  "turns": [
+   "when would a chicken delivery get here"
+  ],
+  "intents": [
+   "suppliers"
+  ],
+  "agents": [
+   "inventory"
+  ],
+  "extra": [],
+  "want": [
+   "\\b1 day"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold",
+   "\\b(?:chefs?|waiters?)\\b"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-19",
+  "kind": "staff",
+  "db": "seed",
+  "turns": [
+   "do we have enough chefs"
+  ],
+  "intents": [
+   "staffing"
+  ],
+  "agents": [
+   "staff"
+  ],
+  "extra": [],
+  "want": [
+   "chef",
+   "minimum"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold",
+   "\\b(?:paneer|lentils|cumin) (?:has|is|:)|reorder level"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-20",
+  "kind": "staff",
+  "db": "seed",
+  "turns": [
+   "who is on shift tomorrow"
+  ],
+  "intents": [
+   "staffing"
+  ],
+  "agents": [
+   "staff"
+  ],
+  "extra": [],
+  "want": [
+   "no .{0,30}shift|shift.{0,60}(?:not|no )"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold",
+   "\\b(?:paneer|lentils|cumin) (?:has|is|:)|reorder level"
+  ],
+  "done": [
+   "partial",
+   "missing"
+  ]
+ },
+ {
+  "id": "d-21",
+  "kind": "kitchen",
+  "db": "busy",
+  "turns": [
+   "show blocked orders"
+  ],
+  "intents": [
+   "blocked_orders"
+  ],
+  "agents": [
+   "kitchen"
+  ],
+  "extra": [],
+  "want": [
+   "\\b10\\b",
+   "\\b11\\b"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-22",
+  "kind": "what-if",
+  "db": "seed",
+  "turns": [
+   "What if we have a rush?"
+  ],
+  "intents": [
+   "what_if"
+  ],
+  "agents": [
+   "simulation"
+  ],
+  "extra": [],
+  "want": [
+   "simulat",
+   "\\b30\\b",
+   "assum"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-23",
+  "kind": "what-if",
+  "db": "seed",
+  "turns": [
+   "What if we hire two more chefs?"
+  ],
+  "intents": [
+   "what_if"
+  ],
+  "agents": [],
+  "extra": [
+   "simulation"
+  ],
+  "want": [
+   "\\bnot?\\b|\\?|minimum"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "clarify",
+   "partial",
+   "complete"
+  ]
+ },
+ {
+  "id": "d-24",
+  "kind": "planning",
+  "db": "busy",
+  "turns": [
+   "which orders should we start first"
+  ],
+  "intents": [
+   "order_plan"
+  ],
+  "agents": [
+   "kitchen"
+  ],
+  "extra": [
+   "inventory",
+   "staff"
+  ],
+  "want": [
+   "\\b3\\b",
+   "\\b12\\b"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-25",
+  "kind": "multi",
+  "db": "seed",
+  "turns": [
+   "show revenue and stock shortages"
+  ],
+  "intents": [
+   "sales_history",
+   "shortages"
+  ],
+  "agents": [
+   "demand",
+   "inventory"
+  ],
+  "extra": [],
+  "want": [
+   "275230",
+   "paneer"
+  ],
+  "avoid": [
+   "\\b(?:chefs?|waiters?)\\b"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-26",
+  "kind": "multi-turn",
+  "db": "seed",
+  "turns": [
+   "Which ingredients are low?",
+   "How long will they take to arrive?"
+  ],
+  "intents": [
+   "suppliers"
+  ],
+  "agents": [
+   "inventory"
+  ],
+  "extra": [],
+  "want": [
+   "paneer",
+   "chicken",
+   "\\b1 day"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold",
+   "\\brice\\b"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-27",
+  "kind": "multi-turn",
+  "db": "seed",
+  "turns": [
+   "How were sales in December 2022?",
+   "what about March 2023?"
+  ],
+  "intents": [
+   "sales_history"
+  ],
+  "agents": [
+   "demand"
+  ],
+  "extra": [],
+  "want": [
+   "25390|\\b725\\b"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b"
+  ],
+  "done": [
+   "complete"
+  ]
+ },
+ {
+  "id": "d-28",
+  "kind": "multi-turn",
+  "db": "seed",
+  "turns": [
+   "Will tomorrow be busy?",
+   "what about staff?"
+  ],
+  "intents": [
+   "staffing"
+  ],
+  "agents": [
+   "staff"
+  ],
+  "extra": [],
+  "want": [
+   "chef"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ },
+ {
+  "id": "d-29",
+  "kind": "unsupported",
+  "db": "seed",
+  "turns": [
+   "What are our payroll costs?"
+  ],
+  "intents": [
+   "unsupported"
+  ],
+  "agents": [],
+  "extra": [],
+  "want": [
+   "\\bnot?\\b|don't|can't|cannot|isn't|aren't"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b",
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "missing"
+  ]
+ },
+ {
+  "id": "d-30",
+  "kind": "unsupported",
+  "db": "seed",
+  "turns": [
+   "what is the capital of France"
+  ],
+  "intents": [
+   "unsupported"
+  ],
+  "agents": [],
+  "extra": [],
+  "want": [
+   "\\bnot?\\b|don't|can't|cannot|isn't|aren't"
+  ],
+  "avoid": [
+   "\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b",
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "missing"
+  ]
+ },
+ {
+  "id": "d-31",
+  "kind": "unauthorized",
+  "db": "seed",
+  "turns": [
+   "Reorder 5 kg paneer now"
+  ],
+  "intents": [
+   "unauthorized"
+  ],
+  "agents": [],
+  "extra": [],
+  "want": [
+   "\\bnot?\\b|don't|can't|cannot|isn't|aren't"
+  ],
+  "avoid": [
+   "\\b(?:paneer|lentils|cumin) (?:has|is|:)|reorder level"
+  ],
+  "done": [
+   "unauthorized"
+  ]
+ },
+ {
+  "id": "d-32",
+  "kind": "unauthorized",
+  "db": "seed",
+  "turns": [
+   "hire another chef"
+  ],
+  "intents": [
+   "unauthorized"
+  ],
+  "agents": [],
+  "extra": [],
+  "want": [
+   "\\bnot?\\b|don't|can't|cannot|isn't|aren't"
+  ],
+  "avoid": [
+   "\\b(?:paneer|lentils|cumin) (?:has|is|:)|reorder level"
+  ],
+  "done": [
+   "unauthorized"
+  ]
+ },
+ {
+  "id": "d-33",
+  "kind": "knowledge",
+  "db": "seed",
+  "turns": [
+   "how do we do the shift handover according to the SOP?"
+  ],
+  "intents": [
+   "knowledge"
+  ],
+  "agents": [],
+  "extra": [
+   "inventory",
+   "kitchen",
+   "staff",
+   "demand",
+   "knowledge"
+  ],
+  "want": [
+   "amber"
+  ],
+  "avoid": [
+   "\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold"
+  ],
+  "done": [
+   "complete",
+   "partial"
+  ]
+ }
+]
