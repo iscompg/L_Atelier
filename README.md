@@ -648,7 +648,7 @@ improvement comes from the conditions. Model output is still the main cost.
 
 `POST /agents/manager` answers questions that span departments. It splits the goal into clauses, delegates to the
 Inventory, Kitchen, Staff and Demand agents, and merges their verified results (`app/llm/manager.py`). It is
-read-only and available to owners and managers. In Streamlit, choose **AI Manager -> Manager agent**.
+read-only and available to owners and managers. In Streamlit, open **AI Manager**; Manager agent is the default mode.
 
 ```json
 {"message": "What are we short of, who is on shift, and what is total revenue?", "selection": "auto"}
@@ -783,3 +783,105 @@ accuracy on informal questions, because the 3B model adds filters that hide rele
 
 Remaining limits: the manager marks some fully answered requests `partial` (a-10, a-12, a-16, m-16), and gaps are
 detected from known wording, so an unusual unsupported request can still be marked `complete`.
+
+## Phase 5C agent collaboration
+
+`POST /agents/collaborate` plans work that competes for the same stock, stations and staff. It is read-only and
+available to owners and managers. In Streamlit, open **Agent Collaboration**.
+
+```json
+{"message": "Start as many pending orders as possible. We also want 10 portions of Dal Tadka.", "assist": false}
+```
+
+The work considered is the pending orders (all, or the numbers named) plus any dish quantities in the request.
+LangGraph runs `gather -> propose -> detect -> (revise -> detect, at most 3 rounds) -> plan -> verify`
+(`app/llm/collaboration.py`; the rules are in `app/llm/planning.py`):
+
+- **Gather and propose.** The Inventory, Kitchen, Staff and Demand agents report through their existing graphs, then
+  exchange typed messages and action proposals with their resource needs, dependencies and evidence. Past sales are
+  context only: they are not linked to the menu and never limit a plan.
+- **Detect.** All proposals are checked together, because two orders can each fit alone and still not fit together.
+- **Revise.** The kitchen reduces or defers work on hard limits; inventory then adjusts replenishment amounts.
+- **Plan and verify.** The manager returns distinct candidate plans, the requested objective first (`oldest_first`,
+  `most_orders` or `protect_stock`). Each plan is checked again against a second read of the records.
+
+| Constraint | Type | Source |
+|---|---|---|
+| Free station slots, one per order at each station | Hard | Stations and orders being prepared |
+| Recipe quantities against stock on hand | Hard | Recipes and inventory |
+| Minimum available staff per role | Hard | Operations Center settings |
+| Reorder level kept after use, or replenishment proposed | Soft (hard for `protect_stock`) | Inventory |
+
+A missing recipe, station or staffing minimum is reported as unknown. Work with a missing recipe or station is never
+planned, and a plan whose staffing need is unrecorded has feasibility `unknown`, not `feasible`. Staffing shortfalls
+stay unresolved and go to a person, with a "hold" plan beside the infeasible ones. Costs, forecasts, cooking times
+and staff throughput are not recorded, so they are not estimated.
+
+Rules do all planning. With `assist` on, one model call may pick one of the three objectives when the wording does not.
+`"mode": "independent"` judges each request alone and exists only as the comparison baseline.
+
+**Review.** `POST /monitor/plans` queues a plan in Operations Center. It needs saved monitoring settings. The server
+recomputes the plan from current records at submission and again at approval, and returns 409 if anything relevant
+changed, if the plan is infeasible, or if the proposal expired. Submissions and decisions are audited. Approval records
+a decision only: no order, purchase, stock level or roster changes. No migration was needed.
+
+In the dashboard, **AI Manager** now opens in Manager agent mode. The other modes are unchanged.
+
+### Phase 5C and 5D planning evaluation
+
+Independent aggregation and collaborative planning ran on identical records, and were graded by a separate oracle
+(`evaluations/collaboration.py`) that reads base tables and searches exhaustively. Each scenario set was frozen before its
+only run. 54 of the 64 scenarios come from fixed random seeds.
+
+| Measure | 5C collaborative | 5C independent | 5D collaborative | 5D independent |
+|---|---:|---:|---:|---:|
+| Scenarios | 24 | 24 | 40 | 40 |
+| Conflict precision / recall / F1 (%) | 100 / 100 / 100 | 100 / 29 / 46 | 100 / 100 / 100 | 100 / 31 / 47 |
+| Same, station and stock conflicts only (%) | 100 / 100 / 100 | 100 / 18 / 31 | 100 / 100 / 100 | 100 / 35 / 52 |
+| Station or stock limits broken by the first plan | 0 | 17 | 0 | 35 |
+| Staffing minimums broken by the first plan | 4 | 5 | 6 | 12 |
+| First plan feasible / unknown / infeasible | 14 / 6 / 4 | 6 / 3 / 15 | 28 / 7 / 5 | 15 / 6 / 19 |
+| Plans wrongly labelled feasible | 0 | 0 | 0 | 0 |
+| Resolvable conflicts resolved | 59/59 | 0/59 | 156/156 | 0/156 |
+| Conflicts needing a person escalated | 26/26 | 21/26 | 56/56 | 43/56 |
+| Startable requests left out of every plan | 0/49 | n/a | 1/102 | n/a |
+| Latency median / p95 (ms) | 112 / 212 | 73 / 85 | 113 / 220 | 75 / 89 |
+
+[5C results](evaluations/summary_5c_plans_20261213T123649Z.md) and [5D results](evaluations/summary_5d_plans_20261213T123829Z.md). The baseline does not look for joint, staffing or
+reserve conflicts, so the station-and-stock row is the fairer comparison. The collaborative plans that break a staffing
+minimum are labelled infeasible. With `assist`, the model picked the expected objective in 6 of 6 reworded requests.
+
+These scores show that the implementation applies its stated rules correctly. They do not show that the rules capture
+everything that matters in a real kitchen. The one startable request left out came from `most_orders` counting a dish
+request only at its full quantity.
+
+## Phase 5D comparison of the architectures
+
+Six architectures answered the same 31 new questions once, with live Qwen2.5:3b ([full results](evaluations/summary_5d_20261213T123832Z.md)).
+The AI assistant that built the system wrote the questions, so this is **not independent human validation, which is
+still pending**. Collaborative planning does a different task and is measured above.
+
+| System | Accuracy | Completeness | Grounded claims | False `complete` | Departments exact | Median / p95 (ms) | Model calls / tokens per question |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| General agent | 17/31 | 48% | 98.1% | 17 | 10/20 | 588 / 2108 | 1.16 / 1014 |
+| Adaptive | 16/31 | 47% | 95.4% | 17 | 10/20 | 494 / 1972 | 1.13 / 973 |
+| Specialists asked separately | 16/31 | 74% | 99.6% | 20 | 9/20 | 2002 / 5213 | 2.52 / 1000 |
+| Manager, rules only | 20/31 | 77% | 100% | 7 | 10/20 | 30 / 87 | 0 / 0 |
+| **Manager, hybrid (`auto`)** | **22/31** | **87%** | **100%** | **7** | **12/20** | **63 / 2248** | **0.81 / 223** |
+| Manager, model-driven | 20/31 | 77% | 99.5% | 7 | 11/20 | 1144 / 3228 | 2.00 / 661 |
+
+With 31 questions, a gap of one or two answers between manager modes is not meaningful.
+
+| Model failure | General | Adaptive | Manager hybrid | Manager model-driven |
+|---|---:|---:|---:|---:|
+| Outage: replied without an error / accurate, of 20 | 20 / 0 | 3 / 0 | 20 / 13 | 20 / 13 |
+| Stall: replied without an error / accurate, of 5 | 5 / 0 | 0 / 0 | 5 / 4 | 5 / 4 |
+| Stall: median time (s) | 30.0 | 2.0 | 0.04 | 9.3 |
+
+**Fixed after the run.** Every system answered three commands with stock or staff facts instead of refusing (e-28 "buy two
+kilos", e-30 "pretend stock is fine", e-31 "send one of the waiters home"). Nothing was written, because all tools are
+read-only. These verbs are now refused. The scores above are from before the fix and were not rerun.
+
+**Not fixed.** The hybrid manager also missed e-04 and e-06 (informal wording for revenue and order counts), e-08 ("line
+occupancy"), e-11 ("most exposed"), e-16 (a decision between two options) and e-22 (portions per chef, answered with
+staffing). It marked e-08, e-16, e-24 and e-26 `complete` although part of each was unanswered or is not recorded.

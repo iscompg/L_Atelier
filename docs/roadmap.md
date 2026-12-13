@@ -11,4 +11,8 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
+Status on 2026-12-13: V4 is complete (manager orchestration, agent collaboration, conflict checks and human approval;
+Phases 5A to 5D). The candidate action proposals planned for V5 are also in place. Not started: forecasting (planned for
+V2), simulation, reinforcement learning and deployment. Evaluation by independent people is still pending.
+
 MARL is a stretch goal after a validated simulator and single-agent RL. No real-world effectiveness claim without real-world calibration and evaluation.

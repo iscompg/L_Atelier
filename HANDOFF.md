@@ -1,7 +1,7 @@
 # L'Atelier Arora: development handoff
 
-State as of 2026-12-13, branch `phase-5b-manager`. Phase 5A.1 is merged into `master` and tagged `v0.6.0`.
-Phases 5B to 5B.2 are implemented and evaluated at commit `1317c5d`, and are not merged.
+State as of 2026-12-13, branch `phase-5c-collaboration`. Phases 5B to 5B.2 are merged into `master` (`7bed507`) and
+tagged `v0.7.0`. Phases 5C and 5D are complete on this branch and wait for the project owner's approval to merge.
 
 Read this file first, then the matching phase section of [README.md](README.md) before changing a feature.
 The README has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
@@ -41,11 +41,13 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 4C | `44cd369` (tag `v0.5.0`) | Monitoring worker, alerts, proposals, human review, audit log |
 | 5A | `976a524` to `0f9374f` | Four specialist agents: inventory, kitchen, staff, demand |
 | 5A.1 | to `1d3f1d4` (tag `v0.6.0`, `master`) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
-| 5B | `b590ff4`, `472a58f` (this branch, not merged) | Manager Agent that delegates to the four specialists and merges their evidence |
-| 5B.1 | `6bde0ba` to `8d492b3` (this branch, not merged) | Clauses graded on evidence, order counts in the Kitchen Agent, rule-first delegation |
-| 5B.2 | `1317c5d` (this branch, not merged) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
+| 5B | `b590ff4`, `472a58f` | Manager Agent that delegates to the four specialists and merges their evidence |
+| 5B.1 | `6bde0ba` to `8d492b3` | Clauses graded on evidence, order counts in the Kitchen Agent, rule-first delegation |
+| 5B.2 | `1317c5d` (tag `v0.7.0`, `master` at `7bed507`) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
+| 5C | `e126c28` (this branch, not merged) | Agents exchange proposals, conflicts are checked across the whole plan, candidate plans go to human review |
+| 5D | `cbf284b` onwards (this branch, not merged) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
 
-Not built: forecasting, agent negotiation, applying approved proposals, simulation,
+Not built: forecasting, open-ended agent negotiation, applying approved proposals, simulation,
 reinforcement learning, CI, containers and deployment.
 
 ## 3. Code map
@@ -65,12 +67,15 @@ reinforcement learning, CI, containers and deployment.
 | `app/llm/agent.py`, `app/llm/routing.py`, `app/llm/coverage.py` | General agent graph, adaptive routing, unavailable-topic and department patterns |
 | `app/llm/specialists.py` | Specialist `REGISTRY`, findings, graph, `/agents` endpoints |
 | `app/llm/manager.py` | Manager Agent: clause splitting, department placement, delegation loop, verification, `/agents/manager` |
+| `app/llm/planning.py` | Phase 5C rules: records, allocation, constraint checks, feasibility, plan fingerprint. No model, no writes |
+| `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
 | `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
-| `evaluations/` | Runners, frozen cases, oracle and recorded results |
+| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D), frozen cases, oracles and recorded results |
 
-AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive` (dashboard default), `/ai/with-memory`,
-`/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}` and `/agents/manager`.
+AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
+`/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}` `/agents/manager` (dashboard default)
+and `/agents/collaborate`. `POST /monitor/plans` queues a collaboration plan for review.
 
 How a specialist request runs: `authorize` opens a read-only transaction bound to the restaurant, then
 `plan` (at most one selection step) -> `run_tools` -> `analyse` (typed findings) -> `verify`. The model only chooses
@@ -127,50 +132,56 @@ that call the real model.
 
 ## 6. Verified state
 
-Checked on 2026-12-13 at `1317c5d`:
+Checked on 2026-12-13 with the code in the final Phase 5 commit:
 
-- Full suite with `RUN_LIVE_OLLAMA=1`: 220 passed, none skipped, in about 6 minutes.
+- Full suite with `RUN_LIVE_OLLAMA=1`: 253 passed, none skipped, in under 7 minutes.
+- End to end over HTTP in a throwaway schema: login, restaurant switch (through the API), every dashboard page, all six AI
+  modes, a cited document answer, a plan submitted and approved, and a monitoring scan. Operational tables were unchanged.
 - No migration was added; the configured database stays at 0008, the head.
 
-Evaluations, all from a clean working tree at `1317c5d`. Every set has guided fixes, so all are **regression only**:
+Evaluations. Each new set was frozen, then run once from a clean tree; the README has the full tables.
 
-| Set | Manager `auto` | Deterministic | Manager `model` | Specialist | General |
-|---|---:|---:|---:|---:|---:|
-| Phase 5B.1, 24 cases | 24 (first run 19) | 23 (19) | 14 | n/a | 8 |
-| Phase 5B, 24 cases | 24 (first run 20) | 24 (19) | 24 | n/a | 10 |
-| Phase 5A unseen, 20 cases | n/a | n/a | n/a | 20 | 16 |
-| Phase 5A held-out, 14 cases | n/a | n/a | n/a | 14 | 10 |
-| Phase 5A tuned, 27 cases | n/a | n/a | n/a | 27 | 25 |
+| Set | Commit | Result |
+|---|---|---|
+| 5C planning, 24 scenarios | `cbf284b` | Conflict F1 100% against 46% for independent aggregation; no plan wrongly labelled feasible |
+| 5D planning, 40 scenarios | `33d88b6` | Conflict F1 100% against 47%; no plan wrongly labelled feasible; 1 of 102 startable requests left out |
+| 5D questions, 31 | `0a42da4` | Hybrid manager 22, rules 20, model-driven 20, general 17, adaptive 16, separate specialists 16 |
+| Phase 5B.2 regression sets | `1317c5d` | Manager 24/24 on both; not rerun since |
 
-The manager gave no false `complete` on either manager set (the general agent gave 15 and 12). The last score on
-unseen questions is 19/24, from Phase 5B.1. There is no unseen measure of the 5B.2 code.
+The refusal fix came after the 5D run and has tests, but no new evaluation score.
 
 ## 7. Known issues, in suggested order
 
-**1. No unseen score for the current code.**
-Collect about 20 questions from real users, with expected answers agreed before the run, and evaluate once.
+**1. No independent human evaluation.**
+The AI assistant that built the system wrote the 5C and 5D scenarios (54 of the 64 planning ones are seeded random).
+Collect about 20 questions from real restaurant staff, agree the expected answers first, and run them once.
 
-**2. Completion errs towards `partial` and depends on known wording (a-10, a-12, a-16, m-16).**
-Some fully answered requests are marked `partial`. `unrecorded` in `app/llm/manager.py` lists the unsupported
-requirements it can recognise; an unusual one can still be marked `complete`.
+**2. Wording still decides what the manager understands.**
+On new questions it scored 22/31 and wrongly marked 4 answerable or unsupported questions `complete` (e-08, e-16, e-24, e-26).
+`unrecorded` in `app/llm/manager.py` lists the unsupported requirements it can recognise. Refusal patterns in
+`app/llm/api.py` are also word lists; an unlisted command gets facts instead of a refusal, but cannot write.
 
 **3. Completion checks apply to the manager only.**
-`/agents/{name}`, `/ai/agent` and `/ai/adaptive` still report `complete` when a report ran, even if it did not answer.
-The dashboard defaults to adaptive mode, which scored far below the manager on multi-department questions.
+`/agents/{name}`, `/ai/agent` and `/ai/adaptive` report `complete` when a report ran, even if it did not answer.
 
-**4. Model selection lowers accuracy.**
-`"selection": "model"` scored 14/24 on informal questions because the 3B model adds filters that hide relevant rows.
-Keep it for comparison only.
+**4. Adaptive mode fails when the model is down.**
+It returned an error for 17 of 20 questions in an outage. The manager keeps answering from rules.
 
-**5. Before any deployment.**
+**5. Planning limits.**
+Staffing is checked only as a minimum headcount from Operations Center; nothing links staff skills to stations. With more
+than 12 requests, `most_orders` uses a heuristic. It also counts a dish request only at its full quantity.
+
+**6. "How many units make up sales?" is refused.**
+"Make up" is on the refusal list as a request to invent figures (benchmark case sales-07).
+
+**7. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
 `requirements.txt` are version ranges with no lock file.
 
 ## 8. What comes next
 
-1. Project owner reviews Phases 5B to 5B.2 and approves the merge into `master`.
-2. Agree on the Phase 5C scope before building. [docs/roadmap.md](docs/roadmap.md) lists candidate action proposals
-   and simulation after manager orchestration. Forecasting appears earlier in the roadmap and was not built.
+1. Project owner reviews Phases 5C and 5D and approves the merge into `master`.
+2. Agree the Phase 6 scope before building. [docs/roadmap.md](docs/roadmap.md) lists forecasting and simulation next.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.
