@@ -8,9 +8,9 @@ import re
 from datetime import date, timedelta
 from difflib import get_close_matches
 from time import monotonic
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator
 
 from app.llm.manager import BROAD, FILLER, NOT_INGREDIENTS, PER, SHORT_OF, stems
 from app.llm.ollama import Ollama, ProviderError, model_window
@@ -56,6 +56,13 @@ class When(BaseModel):
     start: date | None = None
     end: date | None = None
 
+    @field_validator("start", "end")
+    @classmethod
+    def plausible(cls, value):  # a client may send this back, and date arithmetic must not overflow
+        if value and not 1900 <= value.year <= 2200:
+            raise ValueError("Date out of range.")
+        return value
+
 
 class Records(BaseModel):
     """Names that exist in this restaurant's own records."""
@@ -87,6 +94,10 @@ class Intent(BaseModel):
     corrected: dict[str, str] = Field(default_factory=dict)  # spelling changes applied before reading
 
 
+DETAIL = {"order": TypeAdapter(Literal["top", "bottom"]), "by": TypeAdapter(Literal["units", "revenue"]),
+          "size": TypeAdapter(Annotated[int, Field(ge=1, le=20)]), "period": TypeAdapter(Literal["day", "week", "month", "weekday"])}
+
+
 class Context(BaseModel):
     """What the previous turn was about. It holds no figures: every answer is read again from current records."""
     model_config = ConfigDict(extra="forbid")
@@ -96,6 +107,11 @@ class Context(BaseModel):
     metrics: list[Metric] = Field(default_factory=list, max_length=3)
     records: Records = Field(default_factory=Records)
     detail: dict[Literal["order", "by", "size", "period"], str | int] = Field(default_factory=dict)
+
+    @field_validator("detail")
+    @classmethod
+    def known(cls, value):
+        return {k: DETAIL[k].validate_python(v) for k, v in value.items()}
 
 
 # Wording

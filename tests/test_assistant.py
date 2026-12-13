@@ -235,6 +235,13 @@ def test_follow_ups_use_the_previous_topic_and_read_records_again(db_engine, ask
     assert worst["reply"].startswith("The weakest month on record was June 2022")
 
 
+@pytest.mark.parametrize("change", [{"detail": {"by": "quantity; DROP TABLE"}}, {"detail": {"size": 9999}}, {"topics": ["everything"]}, {"note": "x"},
+                                    {"when": {"label": "x", "direction": "future", "start": "9999-12-31", "end": "9999-12-31"}}])
+def test_altered_context_is_rejected_cleanly(ask, change):
+    context = {**ask("What are our best sellers?")["context"], **change}
+    assert ask.client.post("/agents/assistant", json={"message": "and the worst?", "context": context}).status_code == 422
+
+
 def test_context_from_another_user_or_restaurant_is_ignored(ask):
     context = ask("What are we running out of?")["context"]
     for scope in ("999:1", "1:2"):
