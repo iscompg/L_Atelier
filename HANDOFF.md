@@ -144,6 +144,7 @@ that call the real model.
 Checked on 2026-12-13 with the code at `8d83875`, unchanged in `v0.8.0`:
 
 - Full suite with `RUN_LIVE_OLLAMA=1`: 253 passed, none skipped, in under 7 minutes.
+- After the rename to L'Atelier: 254 passed, none skipped (one new test checks the API title). Database records unchanged.
 - End to end over HTTP in a throwaway schema: login, restaurant switch (through the API), every dashboard page, all six AI
   modes, a cited document answer, a plan submitted and approved, and a monitoring scan. Operational tables were unchanged.
 - No migration was added; the configured database stays at 0008, the head.
