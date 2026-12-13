@@ -1,7 +1,7 @@
 # L'Atelier Arora: development handoff
 
 State as of 2026-12-13, branch `phase-5b-manager`. Phase 5A.1 is merged into `master` and tagged `v0.6.0`.
-Phase 5B is implemented and evaluated at commit `472a58f`, and is not merged.
+Phases 5B and 5B.1 are implemented and evaluated at commit `8d492b3`, and are not merged.
 
 Read this file first, then the matching phase section of [README.md](README.md) before changing a feature.
 The README has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
@@ -42,6 +42,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 5A | `976a524` to `0f9374f` | Four specialist agents: inventory, kitchen, staff, demand |
 | 5A.1 | to `1d3f1d4` (tag `v0.6.0`, `master`) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
 | 5B | `b590ff4`, `472a58f` (this branch, not merged) | Manager Agent that delegates to the four specialists and merges their evidence |
+| 5B.1 | `6bde0ba` to `8d492b3` (this branch, not merged) | Clauses graded on evidence, order counts in the Kitchen Agent, rule-first delegation |
 
 Not built: forecasting, agent negotiation, applying approved proposals, simulation,
 reinforcement learning, CI, containers and deployment.
@@ -125,43 +126,42 @@ that call the real model.
 
 ## 6. Verified state
 
-Checked on 2026-12-13 at `b590ff4` (`472a58f` adds only the scenario file):
+Checked on 2026-12-13 at `8d492b3`:
 
-- Full suite with `RUN_LIVE_OLLAMA=1`: 169 passed, none skipped, in under 5 minutes.
+- Full suite with `RUN_LIVE_OLLAMA=1`: 177 passed, none skipped, in under 5 minutes.
 - No migration was added; the configured database stays at 0008, the head.
 
-Evaluations, all from a clean working tree at `472a58f`:
+Evaluations, all from a clean working tree at `8d492b3`:
 
 | Set | Manager | Deterministic | Specialist | General | Use |
 |---|---:|---:|---:|---:|---|
-| Phase 5B unseen, 24 multi-department cases | 20/24 | 19/24 | n/a | 9/24 | Quality of the current code |
-| Phase 5A unseen, 20 cases | n/a | n/a | 20/20 (first run 15/20) | 16/20 | Regression only; guided 5B fixes |
+| Phase 5B.1, 24 cases from a blind writer | 19/24 | 19/24 | n/a | 8/24 | Quality of the current code |
+| Phase 5B, 24 cases | 24/24 (first run 20/24) | 24/24 (19/24) | n/a | 10/24 | Regression only; guided 5B.1 |
+| Phase 5A unseen, 20 cases | n/a | n/a | 20/20 | 16/20 | Regression only |
 | Phase 5A held-out, 14 cases | n/a | n/a | 14/14 | 10/14 | Regression only |
 | Phase 5A tuned, 27 cases | n/a | n/a | 27/27 | 25/27 | Regression only |
 
-Adaptive mode also scored 9/24 on the Phase 5B set. Median latency there: manager 1418 ms, deterministic 56 ms,
-general 971 ms, adaptive 939 ms. The Phase 5B scenarios share an author with the department rules.
+Adaptive mode scored 8/24 and 11/24 on the two manager sets. The 5B.1 questions were written by qwen2.5:3b without
+sight of the rules; the developer labelled them before any run. Questions from real users would be a stronger test.
 
 Every one of these sets has now been run. Once a failure guides a fix, a new quality claim needs new cases.
 
 ## 7. Known issues, in suggested order
 
-**1. The manager can mark a misplaced clause `complete` (m-24).**
-When no rule places a clause, the model chooses the department. If that department cannot answer it, its default
-report still counts as coverage. Such clauses have `parts[].selection == "model"`. A fix should grade them from what
-the evidence covers, or as `partial`, in `verify` in `app/llm/manager.py`.
+**1. The write filter refuses some read-only questions (a-12, a-32).**
+"Please update me on..." and "...to adjust our staff distribution" match `WRITE` in `app/llm/api.py`. This affects
+every AI mode. Narrow it without allowing the commands in `tests/test_phase5a1.py` and `tests/test_specialists.py`.
 
-**2. No specialist covers order status counts (m-24).**
-Only `/ai/chat`, `/ai/agent` and `/ai/adaptive` have the `orders` report. Giving it to the Kitchen Agent is the
-simplest option.
+**2. `complete` can still be wrong for needs the rules do not recognise (a-06, a-34, a-36, a-42).**
+`needs` and `PROOF` in `app/llm/manager.py` check recognised topics and record names. They do not notice requests for
+history, advice or a breakdown that no report has. On the new scenarios 4 of 24 answers were wrongly `complete`.
 
-**3. Implied needs get too few departments (m-12, m-13, m-14).**
-Questions such as "What's stopping us from serving more food?" name no department, and the 3B model picks one or two.
-Deterministic delegation returns `missing` for m-12 and m-14.
+**3. Demand returns one period and drops a ranking asked for alongside a trend (a-18, a-42).**
+See `demand_refine` in `app/llm/specialists.py`. "Order volume" (a-24) is also not recognised as an order count.
 
-**4. The model adds little to planning.**
-Deterministic delegation is one case behind the manager and about 25 times faster. Consider it as the default, with
-the model only for unplaced clauses, before adding more model calls.
+**4. The model does not improve accuracy.**
+Manager and deterministic delegation score the same on both sets. The model now runs only for clauses the rules
+cannot place, which adds tail latency (p95 1172 ms against 60 ms).
 
 **5. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
@@ -169,7 +169,7 @@ The configured database role is the `postgres` superuser; use a restricted role.
 
 ## 8. What comes next
 
-1. Project owner reviews Phase 5B and decides whether to fix issues 1 and 2 before merging into `master`.
+1. Project owner reviews Phase 5B and 5B.1, and decides whether to fix issue 1 before merging into `master`.
 2. Agree on the Phase 5C scope before building. [docs/roadmap.md](docs/roadmap.md) lists candidate action proposals
    and simulation after manager orchestration. Forecasting appears earlier in the roadmap and was not built.
 

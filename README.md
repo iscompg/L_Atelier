@@ -694,7 +694,7 @@ before their only run ([summary](evaluations/summary_5b_manager_20261213T112051Z
 - The scenarios were written by the same author as the department rules, so their wording may favour both manager
   variants. Scenarios written by someone else would be a stronger test.
 
-Manager failures, all open:
+Manager failures in this run (addressed in Phase 5B.1 below):
 - m-12, m-13, m-14 (implied needs such as "What's stopping us from serving more food?"): too few departments chosen.
 - m-24: no specialist reports order status counts. The model assigned that clause to a department that cannot answer
   it, and the answer was marked `complete`. A `complete` state is therefore unreliable for model-placed clauses
@@ -709,3 +709,48 @@ agent scored 16/20, 10/14 and 25/27.
 ```powershell
 .\.venv\Scripts\python -m evaluations.manager --cases evaluations/unseen_5b.json
 ```
+
+### Phase 5B.1 evidence coverage and rule-first delegation
+
+- **Completion follows evidence.** Each clause records what it `needs` (for example `order status`, `stations`,
+  `revenue_inr`) and the stations, ingredients or roles it names. It is `complete` only when the specialist's evidence
+  contains all of them; gaps are listed in `parts[].uncovered`. When the model chose the department, the clause is
+  at most `partial`, because nothing in its wording confirms the choice.
+- **Order counts.** The Kitchen Agent can run the existing `orders` report. A rule selects it and the model is never
+  offered it: offering it made the model decline "Is the rice cooker in use?". Owners and managers only; the monitor
+  role can use the Kitchen Agent but not this report.
+- **Implied goals.** Wording about readiness, coping or problems ("Are we prepared for a large group?") goes to
+  Inventory, Kitchen and Staff without a model call.
+- **Model only when needed.** The manager calls it to place a clause that no rule can, and a specialist calls it only
+  for such clauses or vague sales wording. `"selection": "deterministic"` still makes no model call.
+
+**New scenarios.** [24 questions](evaluations/unseen_5b1.json) came from a writer that never saw the rules: the local
+Qwen2.5:3b, given only a plain description of the reports ([script](evaluations/author_5b1.py),
+[all 48 drafts](evaluations/drafts_5b1.json)). The first draft per writer and question type was used, unedited. The
+labels were added by the developer and committed before any run, so the wording is independent but the labels are not.
+
+| Metric, commit `8d492b3` | Manager | Deterministic | General | Adaptive |
+|---|---:|---:|---:|---:|
+| New scenarios: accuracy | 19/24 (79.2%) | 19/24 (79.2%) | 8/24 (33.3%) | 8/24 (33.3%) |
+| New scenarios: completeness | 86.7% | 86.7% | 46.0% | 46.6% |
+| New scenarios: grounded claims | 312/312 | 299/299 | 146/154 | 148/155 |
+| New scenarios: correct completion state | 16/24 | 16/24 | 14/24 | 14/24 |
+| New scenarios: false `complete` | 4 | 4 | 13 | 13 |
+| New scenarios: latency median / p95 (ms) | 47 / 1172 | 38 / 60 | 880 / 2802 | 955 / 2749 |
+| Phase 5B set (regression only): accuracy | 24/24 | 24/24 | 10/24 | 11/24 |
+| Phase 5B set: false `complete` | 0 (was 4) | 0 (was 3) | 11 | 10 |
+
+This is the second run of the new scenarios. The [first](evaluations/summary_5b_manager_20261213T113703Z.md), at
+`dfc1019`, gave the same manager and deterministic accuracy and failures. Between them only the Kitchen Agent's
+tool offer changed, to fix regression case n-07. Summaries of the final runs:
+[new scenarios](evaluations/summary_5b_manager_20261213T114528Z.md),
+[Phase 5B set](evaluations/summary_5b_manager_20261213T114640Z.md). The Phase 5A sets stayed at 20/20, 14/14 and 27/27.
+
+Open failures on the new scenarios, the same for manager and deterministic:
+- a-12 "please update me on any staff..." and a-32 "...to adjust our staff distribution": read-only questions refused
+  by the write filter, which affects every AI mode.
+- a-18 asks for daily and weekly sales, but only one period is returned. a-24 "order volume" is not recognised as an
+  order count; the answer is marked `partial`.
+- a-42 compares the top dish with the previous month, but only the monthly trend is returned, marked `complete`.
+- a-06, a-34 and a-36 have the right facts but are marked `complete` although part of the request (changes since last
+  visit, advice, orders per station) is not recorded. The evidence check knows only the needs it can recognise.
