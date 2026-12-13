@@ -120,6 +120,22 @@ def read_records(conn, restaurant_id):
         available=pairs("SELECT role,count(*) FILTER(WHERE available=1) FROM staff GROUP BY role"))
 
 
+def work_item(records, key, subject, lines, quantity=1, divisible=False):
+    """What {menu id: count} needs in station slots and ingredients. Missing records are listed, never guessed."""
+    item = Item(id=key, subject=subject, quantity=quantity, divisible=divisible)
+    for menu, count in lines.items():
+        name, station = records["menu"].get(menu, f"dish {menu}"), records["dish_station"].get(menu)
+        if station is None:
+            item.unknown.append(f"the station for {name}")
+        elif station not in item.stations:
+            item.stations.append(station)
+        if menu not in records["recipes"]:
+            item.unknown.append(f"the recipe for {name}")
+        for ingredient, each in records["recipes"].get(menu, {}).items():
+            item.uses[ingredient] = item.uses.get(ingredient, Decimal(0)) + each * count
+    return item
+
+
 def usage(items, chosen):
     """Slots and ingredients that the chosen quantities consume together."""
     slots, stock = defaultdict(int), defaultdict(Decimal)
@@ -151,7 +167,9 @@ def allocate(records, items, objective):
     chosen, order = {}, known
     if objective == "most_orders":
         if len(known) <= EXACT:
-            for size in range(len(known), 0, -1):
+            # Every known item needs a slot, so no larger set can fit.
+            most = min(len(known), sum(max(free, 0) for free in room(records, False)[0].values()))
+            for size in range(most, 0, -1):
                 best = next((c for c in combinations(known, size) if fits(records, items, {i.id: i.quantity for i in c})), None)
                 if best:
                     chosen = {i.id: i.quantity for i in best}

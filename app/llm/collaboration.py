@@ -22,7 +22,7 @@ from app.llm.api import refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
 from app.llm.planning import (MAX_WORK, OBJECTIVES, CandidatePlan, Dish, Item, Work, allocate, blockers, build_plan, describe,
-                              fits, number, read_records, replenishments, usage, validate)
+                              fits, number, read_records, replenishments, usage, validate, work_item)
 from app.llm.specialists import REGISTRY, TimedEvent
 
 TIMEOUT = 20
@@ -232,17 +232,7 @@ def collaborate(scope, work, *, authorize, deadline, unknowns=(), independent=Fa
         if len(todo) > MAX_WORK:
             s["unknowns"].append(f"{len(todo) - MAX_WORK} further requests beyond the {MAX_WORK} considered")
         for key, subject, lines, quantity, divisible in todo[:MAX_WORK]:
-            item = Item(id=key, subject=subject, quantity=quantity, divisible=divisible)
-            for menu, count in lines.items():
-                name, station = r["menu"].get(menu, f"dish {menu}"), r["dish_station"].get(menu)
-                if station is None:
-                    item.unknown.append(f"the station for {name}")
-                elif station not in item.stations:
-                    item.stations.append(station)
-                if menu not in r["recipes"]:
-                    item.unknown.append(f"the recipe for {name}")
-                for ingredient, each in r["recipes"].get(menu, {}).items():
-                    item.uses[ingredient] = item.uses.get(ingredient, Decimal(0)) + each * count
+            item = work_item(r, key, subject, lines, quantity, divisible)
             needs = [(g, number(a * quantity), r["stock"][g][2]) for g, a in item.uses.items()]
             item.evidence = [fact(s, "kitchen", ("request" if divisible else "orders") + ", recipe_quantities, menu_stations",
                 f"{subject}{f' x {quantity}' if divisible else ''} needs {', '.join(f'{a} {u} {g}' for g, a, u in needs) or 'no recorded ingredients'} "
