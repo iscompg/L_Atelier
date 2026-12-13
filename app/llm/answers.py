@@ -34,6 +34,7 @@ class Recommendation(BaseModel):
 class Trace(BaseModel):
     tool: str
     arguments: dict
+    resolved: list[str] | None = None  # restaurant records the entity filter matched
     mode: Literal["native", "structured", "coverage"]
     status: Status
     outcome: Literal["records", "empty", "unavailable"] = "records"
@@ -50,6 +51,7 @@ class Answer(BaseModel):
     traces: list[Trace] = Field(default_factory=list)
     prompt_version: str = VERSION
     empty: bool = False
+    resolved: list[str] | None = Field(default=None, exclude=True)  # tool-internal; published in Trace
 
 
 def render(conn, keys, restaurant_id=1, only=None):
@@ -65,8 +67,9 @@ def render(conn, keys, restaurant_id=1, only=None):
             source = 'Restaurant operations' if source == DEMO else 'Restaurant sales (all dates)'
         evidence.append(Evidence(source=source, detail=detail))
 
+    # `only` holds restaurant record names already resolved by the tool; None means no filter.
     def subset(rows, field):
-        return [r for r in rows if not only or only.strip().casefold() == r[field].casefold()]
+        return [r for r in rows if only is None or r[field] in only]
 
     dates = {"start_date": None, "end_date": None}
     totals = None
@@ -76,7 +79,7 @@ def render(conn, keys, restaurant_id=1, only=None):
             available = True
             if not rows:
                 empty = True
-                add("No matching ingredient appears in the shortage report." if only else "No ingredients are below their reorder level.")
+                add("No matching ingredient appears in the shortage report." if only is not None else "No ingredients are below their reorder level.")
             for row in rows:
                 name, unit = row["ingredient"], row["unit"]
                 add(f"{name} has {row['quantity']} {unit} on hand against a reorder level of {row['reorder_level']} {unit}.",
@@ -84,9 +87,9 @@ def render(conn, keys, restaurant_id=1, only=None):
         elif key == "kitchen":
             stations = subset(reports.kitchen(conn), "name")
             blocked = reports.blocked_orders(conn)
-            if only:
-                blocked = [r for r in blocked if r["reason"] == "station_full" and r["resource"].casefold() == only.strip().casefold()]
-            if not stations and only:
+            if only is not None:
+                blocked = [r for r in blocked if r["reason"] == "station_full" and r["resource"] in only]
+            if not stations and only is not None:
                 empty = available = True
                 add("No matching kitchen station appears in the report.")
                 continue
@@ -97,14 +100,14 @@ def render(conn, keys, restaurant_id=1, only=None):
                 name = row["name"]
                 action = f"Wait for capacity at {name} before starting another order there." if not row["remaining"] else None
                 add(f"{name} is using {row['occupied']} of {row['capacity']} slots, with {row['remaining']} free.", action=action)
-            if not blocked and not only:
+            if not blocked and only is None:
                 add("No pending orders are currently flagged as blocked.")
             for row in blocked:
                 reason = row["reason"].replace("_", " ")
                 add(f"Order {row['order_id']} is blocked ({reason}): {row['resource']}.")
         elif key == "staffing":
             rows = subset(reports.staffing(conn), "role")
-            if not rows and only:
+            if not rows and only is not None:
                 empty = available = True
                 add("No matching role appears in the staffing report.")
                 continue

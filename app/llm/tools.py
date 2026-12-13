@@ -5,6 +5,7 @@ from model arguments, and every tool reads through the request's read-only, rest
 transaction. There is no SQL, shell or write tool.
 """
 import json
+import re
 from dataclasses import dataclass
 from time import perf_counter
 from typing import Callable, Literal
@@ -92,10 +93,37 @@ def restaurant_health(state, args):
     return Answer(status="answered", reply="", evidence=[*base.evidence, *(Evidence(source=ops, detail=d) for d in facts)])
 
 
+# Read through the restaurant-scoped views, so names can only resolve to the session's restaurant.
+RECORDS = {"shortages": "SELECT ingredient FROM inventory ORDER BY id", "kitchen": "SELECT name FROM kitchen_stations ORDER BY id",
+           "staffing": "SELECT DISTINCT role FROM staff ORDER BY role"}
+GENERIC = {"the", "station", "ingredient", "role", "staff", "stock"}
+
+
+def resolve(conn, key, value):
+    """Match a model-supplied name to the restaurant's own records.
+
+    An exact name wins. Otherwise every record containing all the supplied words matches, so a
+    shortened name finds its record and an ambiguous one returns each candidate. No match gives [].
+    """
+    def words(text):
+        found = [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+                 for w in re.findall(r"\w+", text.casefold())]
+        return [w for w in found if w not in GENERIC] or found
+    names = conn.exec_driver_sql(RECORDS[key]).scalars().all()
+    folded = " ".join(value.split()).casefold()
+    wanted = words(value)
+    return ([n for n in names if " ".join(n.split()).casefold() == folded]
+            or [n for n in names if words(n) == wanted]
+            or [n for n in names if set(wanted) <= set(words(n))])
+
+
 def report(key):
     def run(state, args):
-        only = next(iter(args.model_dump().values()), None)
-        return render(state.conn, [key], state.restaurant_id, only)
+        value = next(iter(args.model_dump().values()), None)
+        only = resolve(state.conn, key, value) if value else None
+        answer = render(state.conn, [key], state.restaurant_id, only)
+        answer.resolved = only
+        return answer
     return run
 
 
@@ -257,7 +285,7 @@ def execute(state, mode, calls, selected=None, remaining_ms=None):
                     linked_actions.add((index, rec.action))
                     recommendations.append(rec.model_copy(update={"evidence_index": index}))
         selection_mode = mode if selected is None or (name, args) in selected else "coverage"
-        traces.append(Trace(tool=name, arguments=args.model_dump(), mode=selection_mode, status=result.status,
+        traces.append(Trace(tool=name, arguments=args.model_dump(), resolved=result.resolved, mode=selection_mode, status=result.status,
                             outcome="empty" if result.empty else "unavailable" if result.status == "missing_data" else "records",
                             evidence_count=len(kept), truncated=len(result.evidence) > len(kept),
                             latency_ms=round((perf_counter() - started) * 1000, 2)))
