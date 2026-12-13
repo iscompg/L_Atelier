@@ -1,7 +1,7 @@
 # L'Atelier Arora: development handoff
 
-State as of 2026-12-13, branch `phase-5c-collaboration`. Phases 5B to 5B.2 are merged into `master` (`7bed507`) and
-tagged `v0.7.0`. Phases 5C and 5D are complete on this branch and wait for the project owner's approval to merge.
+State as of 2026-12-13. Phases 5A to 5D are merged into `master` and tagged `v0.8.0`. Phase 6 work belongs on
+branch `phase-6-predictive-intelligence`, created from that tag; nothing of it is built yet.
 
 Read this file first, then the matching phase section of [README.md](README.md) before changing a feature.
 The README has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
@@ -43,9 +43,9 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 5A.1 | to `1d3f1d4` (tag `v0.6.0`, `master`) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
 | 5B | `b590ff4`, `472a58f` | Manager Agent that delegates to the four specialists and merges their evidence |
 | 5B.1 | `6bde0ba` to `8d492b3` | Clauses graded on evidence, order counts in the Kitchen Agent, rule-first delegation |
-| 5B.2 | `1317c5d` (tag `v0.7.0`, `master` at `7bed507`) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
-| 5C | `e126c28` (this branch, not merged) | Agents exchange proposals, conflicts are checked across the whole plan, candidate plans go to human review |
-| 5D | `cbf284b` onwards (this branch, not merged) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
+| 5B.2 | `1317c5d` (tag `v0.7.0`) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
+| 5C | `e126c28` | Agents exchange proposals, conflicts are checked across the whole plan, candidate plans go to human review |
+| 5D | `cbf284b` to `e4c0e60` (tag `v0.8.0`, `master`) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
 
 Not built: forecasting, open-ended agent negotiation, applying approved proposals, simulation,
 reinforcement learning, CI, containers and deployment.
@@ -132,7 +132,7 @@ that call the real model.
 
 ## 6. Verified state
 
-Checked on 2026-12-13 with the code in the final Phase 5 commit:
+Checked on 2026-12-13 with the code at `959f73e`, unchanged in `v0.8.0`:
 
 - Full suite with `RUN_LIVE_OLLAMA=1`: 253 passed, none skipped, in under 7 minutes.
 - End to end over HTTP in a throwaway schema: login, restaurant switch (through the API), every dashboard page, all six AI
@@ -180,7 +180,7 @@ The configured database role is the `postgres` superuser; use a restricted role.
 
 ## 8. What comes next
 
-1. Project owner reviews Phases 5C and 5D and approves the merge into `master`.
+1. Collect the independent human evaluation described in section 7, item 1.
 2. Agree the Phase 6 scope before building. [docs/roadmap.md](docs/roadmap.md) lists forecasting and simulation next.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
