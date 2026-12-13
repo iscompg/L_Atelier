@@ -10,10 +10,27 @@ SIGNALS = {**DEPARTMENTS,
     "inventory": r"\b(?:inventory|stock|shortages?|ingredients?|replenish\w*|reorder\w*)\b",
     "staff": r"\b(?:staff(?:ing)?|roster|shifts?|headcount)\b",
     "kitchen": r"\b(?:kitchen|stations?|slots?)\b",
-    "sales": r"\b(?:sales|revenue|transactions?|units sold|top.selling)\b",
+    "sales": r"\b(?:sales|revenue|turnover|takings|transactions?|units sold|top.selling)\b",
 }
-METRICS = {"revenue_inr":r"\brevenue\b","transactions":r"\btransactions?\b",
+METRICS = {"revenue_inr":r"\b(?:revenue|turnover|takings|income|earnings)\b|\b(?:money|how much)\b.*\b(?:taken?|took|ma[dk]e|earn(?:ed)?|brought in)\b",
+           "transactions":r"\btransactions?\b",
            "units":r"\bunits?\b","popular":r"\b(?:popular|best.selling|top.selling)\b"}
+
+_ITEM = r"(?:items?|dish(?:es)?|products?|meals?|drinks?|sellers?)"
+_BEST = r"(?:most|best|top|popular|number one|leading|favou?rite|highest)"
+RANKING = re.compile(rf"\b{_ITEM}\b.*\b{_BEST}\b|\b{_BEST}\b.*\b{_ITEM}\b", re.I)
+PERIODIC = re.compile(r"\b(?:demand|trends?|daily|weekly|monthly|days?|weeks?|months?|periods?|over time|recent(?:ly)?)\b", re.I)
+TOTAL = re.compile(r"\b(?:totals?|overall|all.time|altogether|so far|since|ever|to date)\b", re.I)
+
+def sales_metrics(text):
+    """All-time metrics named in the text. Each clause is read alone, so a ranking by units is not also a units total."""
+    found = []
+    for clause in BOUNDARY.split(text):
+        named = ["popular"] if RANKING.search(clause) else [m for m,p in METRICS.items() if re.search(p,clause,re.I)]
+        if not named and TOTAL.search(clause) and re.search(r"\bsales\b",clause,re.I):
+            named = ["revenue_inr","transactions","units"]
+        found += [m for m in named if m not in found]
+    return [m for m in METRICS if m in found]
 
 def domains(text):
     if DOC.search(text):
@@ -49,6 +66,9 @@ def needs_plan(goal):
 def refine(part, calls, registry):
     """Keep validated filters and replace general summaries only for explicit report requests."""
     required = domains(part)
+    if (required <= {"sales"} and not PERIODIC.search(part) and sales_metrics(part)
+            and all(args is not None and name in ("sales","demand") for name,args in calls)):
+        return [("sales",registry["sales"].arguments(metrics=sales_metrics(part)))]
     if not required or required & {"knowledge","missing"} or calls[0][1] is None:
         return calls
     if re.search(r"\b(?:health|overall)\b",part,re.I):
@@ -61,8 +81,6 @@ def refine(part, calls, registry):
         if re.search(r"\b(?:named|only|specifically|role of)\b",part,re.I):
             return calls
         chosen.append((name,registry[name].arguments()))
-    if required == {"sales"}:
-        metrics = [m for m,p in METRICS.items() if re.search(p,part,re.I)]
-        if len(metrics) > 1:
-            return [("sales",registry["sales"].arguments(metrics=metrics))]
+    if required == {"sales"} and len(sales_metrics(part)) > 1:
+        return [("sales",registry["sales"].arguments(metrics=sales_metrics(part)))]
     return chosen or calls

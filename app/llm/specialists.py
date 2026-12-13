@@ -1,4 +1,4 @@
-"""Independent read-only department agents (Phase 5A). No supervisor, writes or forecasts.
+"""Independent read-only department agents (Phase 5A). No writes or forecasts.
 
 Each agent owns a goal, prompt, permitted tools and analyser. Facts come only from the shared
 read-only report tools; findings are typed views over that evidence and must cite it.
@@ -21,7 +21,7 @@ from app.llm.answers import Answer, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import DOC, METRICS
+from app.llm.routing import BOUNDARY, DOC, PERIODIC, RANKING, TOTAL, sales_metrics
 from app.llm.tools import Knowledge, SelectionError, TOOLS, execute, select
 
 TIMEOUT = 30
@@ -31,6 +31,7 @@ MAX_TOOL_CALLS = 3
 # Only specialist planner calls in this process take this lock. App-wide serialisation of model
 # calls (chat, agent, monitor, embeddings, worker process) relies on OLLAMA_NUM_PARALLEL=1.
 MODEL_LOCK = Lock()
+FALLBACK = "Model selection was unavailable; the agent used its default report."
 READ_ONLY = "Read-only: the agent cannot purchase, reassign, reschedule or modify restaurant records."
 
 
@@ -150,9 +151,6 @@ class Spec:
                     constraints=[READ_ONLY, *self.constraints], limitations=list(self.limitations))
 
 
-PERIODIC = re.compile(r"\b(?:demand|trends?|daily|weekly|monthly|days?|weeks?|months?|periods?|over time|recent(?:ly)?)\b", re.I)
-RANKING = re.compile(r"\b(?:items?|dish(?:es)?|products?)\b.*\b(?:most|best|top|popular)\b|"
-                     r"\b(?:most|best|top|popular)\b.*\b(?:items?|dish(?:es)?|products?)\b", re.I)
 PERIOD = {"day": r"\b(?:daily|days?)\b", "week": r"\b(?:weekly|weeks?)\b", "month": r"\b(?:monthly|months?)\b"}
 
 
@@ -161,9 +159,16 @@ def demand_refine(goal, calls):
     if PERIODIC.search(goal):
         named = [p for p, pattern in PERIOD.items() if re.search(pattern, goal, re.I)]
         if len(named) == 1:
-            return [(n, TOOLS[n].arguments(period=named[0])) if n == "demand" else (n, a) for n, a in calls]
+            calls = [(n, TOOLS[n].arguments(period=named[0])) if n == "demand" else (n, a) for n, a in calls]
+        # "Total revenue and the weekly trend" asks for both reports.
+        totals = [c for c in BOUNDARY.split(goal) if not PERIODIC.search(c) and (TOTAL.search(c) or RANKING.search(c))]
+        metrics = sales_metrics(" and ".join(totals))
+        if metrics:
+            trend = [c for c in calls if c[0] == "demand"] or [
+                ("demand", TOOLS["demand"].arguments(**({"period": named[0]} if len(named) == 1 else {})))]
+            return [("sales", TOOLS["sales"].arguments(metrics=metrics)), *trend]
         return calls
-    metrics = ["popular"] if RANKING.search(goal) else [m for m, p in METRICS.items() if re.search(p, goal, re.I)]
+    metrics = sales_metrics(goal)
     return [("sales", TOOLS["sales"].arguments(metrics=metrics))] if metrics else calls
 
 
@@ -193,7 +198,8 @@ REGISTRY = {s.name: s for s in (
     spec("demand", "Demand Agent", "Describe historical sales demand by day, week or month.",
          "Use demand for trends over periods and sales for all-time totals or the top-selling item.", ("demand", "sales"),
          ("owner", "manager"), r"\b(?:demand|trends?|sales|revenue|transactions?|units|busiest|period|daily|weekly|monthly|"
-         r"months?|weeks?|days?|popular|top.selling|best.selling)\b",
+         r"months?|weeks?|days?|popular|top.selling|best.sell(?:ing|ers?)|sell(?:s|ing|ers?)?|sold|turnover|takings|earn(?:ed|ings)?|money)\b|"
+         + RANKING.pattern,
          demand_findings, ("Historical sales only; no predictive model is used.",),
          ("No forecast is produced; trends describe past periods only.",
           "The most recent period bucket may be partial."), demand_refine),
@@ -211,8 +217,12 @@ class State(TypedDict):
     events: list[Event]
 
 
-def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, denied=False):
-    """Run one agent graph: scope -> plan -> execute -> analyse -> verify. Read-only and bounded."""
+def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, denied=False,
+                reserve=RESERVE, assigned=False):
+    """Run one agent graph: scope -> plan -> execute -> analyse -> verify. Read-only and bounded.
+
+    assigned: the Manager Agent already matched the goal to this department, so the boundary check is skipped.
+    """
     def guard():
         authorize()
         if scope.role not in agent.roles:
@@ -230,7 +240,8 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
             limits.append("The request needs data or predictions outside the historical reports.")
             return dict(outcome="missing", limitations=limits, events=[*events, TimedEvent(node="plan", outcome="unavailable")])
         # A question that names another department but not this one is out of scope, whatever the model picks.
-        foreign = [] if agent.domain.search(goal) else [
+        own = assigned or agent.domain.search(goal)
+        foreign = [] if own else [
             n for n, other in REGISTRY.items() if n != agent.name and other.domain.search(goal)]
         if foreign:
             limits.append(f"The question belongs to the {', '.join(foreign)} department; ask that agent instead.")
@@ -239,7 +250,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         calls, mode = primary, "coverage"
         if use_model:
             messages = [{"role": "system", "content": agent.prompt}, {"role": "user", "content": goal}]
-            until = deadline - RESERVE
+            until = deadline - reserve
             waiting = perf_counter()
             locked = MODEL_LOCK.acquire(timeout=max(0, until - monotonic()))
             calling = perf_counter()
@@ -250,7 +261,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                     mode, chosen = select(Ollama(), messages, allowed=agent.tools, drop_null_unknown=True)
             except (ProviderError, SelectionError):
                 chosen, mode = None, "coverage"
-                limits.append("Model selection was unavailable; the agent used its default report.")
+                limits.append(FALLBACK)
             finally:
                 if locked:
                     MODEL_LOCK.release()
@@ -259,7 +270,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
             if chosen and chosen[0][1] is None:
                 if chosen[0][0] == "unauthorized":
                     return dict(outcome="unauthorized", events=[*events, TimedEvent(node="plan", outcome="declined unauthorized")])
-                if not agent.domain.search(goal):
+                if not own:
                     return dict(outcome="missing", events=[*events, TimedEvent(node="plan", outcome="outside department")])
                 chosen, mode = None, "coverage"
             if chosen:
@@ -285,7 +296,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         def attempt(calls):
             try:
                 with (scope.conn.begin_nested(), bound_queries(scope.conn, deadline),
-                      model_window(min(monotonic() + DOC_SECONDS, deadline - RESERVE / 2))):
+                      model_window(min(monotonic() + DOC_SECONDS, deadline - reserve / 2))):
                     return execute(scope, s["mode"], calls, remaining_ms=int((deadline - monotonic()) * 1000))
             except (HTTPException, SQLAlchemyError) as exc:
                 if isinstance(exc, HTTPException) and exc.status_code in (401, 403):

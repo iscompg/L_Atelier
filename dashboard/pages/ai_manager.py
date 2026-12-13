@@ -9,11 +9,20 @@ def display(turn):
         if answer.get('route'):
             st.caption('Selected mode: ' + answer['route'])
         if answer.get('agent'):
-            st.caption(f"Specialist: {answer['agent']} | Goal: {answer['goal']}")
+            label = "Agent" if answer['agent'] == 'manager' else "Specialist"
+            st.caption(f"{label}: {answer['agent']} | Goal: {answer['goal']}")
         if answer.get('agent_trace'):
             st.caption('Completion: ' + answer['completion'])
             with st.expander('Agent execution trace'):
                 st.dataframe(answer['agent_trace'], hide_index=True)
+        if answer.get("delegations"):
+            with st.expander(f"Delegation trace ({len(answer['delegations'])} specialists)", expanded=True):
+                st.dataframe([{"Department": d["department"], "Task": d["instruction"], "Result": d["completion"],
+                               "Tools": ", ".join(d["tools"]), "Evidence": len(d["evidence"]), "Findings": d["findings"],
+                               "Time (ms)": d["elapsed_ms"]} for d in answer["delegations"]], hide_index=True)
+        open_parts = [p for p in answer.get("parts", []) if p["status"] != "complete"]
+        if answer.get("evidence") and open_parts:
+            st.warning("Not fully answered: " + "; ".join(f"{p['text']} ({p['status']})" for p in open_parts))
         if not answer.get("evidence"):
             st.write(turn["content"])
             return
@@ -45,7 +54,7 @@ def display(turn):
 
 st.title("AI Manager")
 st.caption("Ask about this restaurant's historical sales, inventory, orders, kitchen capacity and staffing.")
-mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory", "Specialized agent"], horizontal=True)
+mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory", "Specialized agent", "Manager agent"], horizontal=True)
 specialist = None
 if mode == "Specialized agent":
     try:
@@ -68,7 +77,8 @@ if question := st.chat_input("Ask about restaurant analytics", max_chars=1500):
         with st.spinner("Checking restaurant analytics..."):
             context = [{"role": t["role"], "content": t["content"][:400]} for t in history[-12:] if not any(e.get("citation") for e in t.get("answer", {}).get("evidence", []))]
             endpoint = {"Adaptive with memory":"/ai/with-memory","Adaptive":"/ai/adaptive","Stateful agent":"/ai/agent",
-                        "Tool calling":"/ai/chat","Specialized agent":f"/agents/{specialist}"}[mode]
+                        "Tool calling":"/ai/chat","Specialized agent":f"/agents/{specialist}",
+                        "Manager agent":"/agents/manager"}[mode]
             if mode == "Specialized agent" and not specialist:
                 raise APIError("No specialist agent is available for this role.")
             answer = request(endpoint, method="POST", timeout=180,

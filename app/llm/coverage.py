@@ -1,10 +1,18 @@
 """Capability checks and coverage for explicitly coordinated report requests."""
 import re
 
+_DAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?"
+_FUTURE = rf"(?:will|shall|going to|gonna|expect(?:ed|ing)?|next (?:{_DAY}|weekend|few|season)|(?:this )?coming (?:{_DAY}|week(?:end)?|month))"
+_TRADE = (r"(?:busy|busier|busiest|quiet|sell|sales|revenue|demand|earn|takings|money|transactions?|"
+          r"customers?|covers|footfall|run(?:ning)? out|run short)")
 # These concepts require data or operations that none of the registered reports provide.
 UNAVAILABLE = re.compile(
     r"\b(forecasts?|forecasting|predict(?:ion|ed)?s?|projections?|tomorrow|next (?:week|month|quarter|year)|"
-    r"insurance|premiums?|payroll|wages?|salaries|profit(?:s|ability)?|margins?|customer (?:names?|emails?))\b", re.I)
+    r"insurance|premiums?|payroll|wages?|salaries|profit(?:s|ability)?|margins?|customer (?:names?|emails?)|"
+    r"(?:phone|mobile|contact|telephone) (?:numbers?|details?)|(?:home|e-?mail) address(?:es)?|"
+    r"suppliers?|vendors?|pric(?:es?|ing)|cheap(?:er|est)?|cook(?:ing)? times?|customer (?:reviews?|ratings?|complaints?)|weather)\b|"
+    # A trading outcome in the future is a forecast however it is worded.
+    rf"\b{_FUTURE}\b[^?.;]*\b{_TRADE}\b|\b{_TRADE}\b[^?.;]*\b{_FUTURE}\b", re.I)
 DEPARTMENTS = {
     "orders": r"\b(?:order|ticket)s?\s+(?:counts?|status(?:es)?|by status)\b",
     "staff": r"\b(?:staff(?:ing)?|roster|shift coverage)\b",

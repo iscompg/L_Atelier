@@ -6,6 +6,8 @@ from dashboard import api
 
 
 def test_dashboard_pages_and_orders(db_engine, monkeypatch, owner_credentials, owner_client):
+    from app.llm.ollama import Ollama
+    monkeypatch.setattr(Ollama, "native", lambda self, messages, tools: [{"name": "inventory", "arguments": {}}])
     with db_engine.begin() as conn:
         load_sales(conn)
     with owner_client() as client:
@@ -21,6 +23,11 @@ def test_dashboard_pages_and_orders(db_engine, monkeypatch, owner_credentials, o
         app.radio[0].set_value("Specialized agent").run()
         assert not app.exception and not app.error
         assert app.selectbox[0].options == ["Inventory Agent", "Kitchen Agent", "Staff Agent", "Demand Agent"]
+        app.radio[0].set_value("Manager agent").run()
+        app.chat_input[0].set_value("Show stock shortages and forecast sales for next month").run()
+        assert not app.exception and not app.error
+        assert any("Delegation trace" in e.label for e in app.expander)
+        assert "forecast sales for next month" in app.warning[0].value
         for page in ("sales", "inventory", "kitchen", "staff", "ai_manager", "agent_memory", "operations_center", "orders"):
             app.switch_page(f"pages/{page}.py").run()
             assert not app.exception and not app.error
