@@ -1,0 +1,274 @@
+"""Phase 6.1: the conversational Manager. No test here needs a running model."""
+import json
+from datetime import date, timedelta
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from app import forecasting
+from app.db import ROOT
+from app.ingest import load_sales
+from app.llm import assistant, compose, intent
+from app.llm.answers import Evidence
+from app.llm.ollama import Ollama, ProviderError
+from dashboard import api
+
+KNOWN = intent.Records(ingredients=["Paneer", "Chicken", "Rice", "Lentils", "Oil", "Cumin"], stations=["Grill", "Curry range", "Rice cooker", "Dal range"],
+                       roles=["chef", "manager", "waiter"], dishes=["Paneer Tikka", "Chicken Curry", "Jeera Rice", "Dal Tadka"], products=["Frankie", "Panipuri", "Sandwich"])
+TODAY, LAST = date(2026, 12, 14), date(2023, 3, 30)
+REPORTED = "what are the sales expectations"
+
+
+@pytest.fixture(autouse=True)
+def no_model(monkeypatch):
+    """Any model call fails, so a passing test proves that rules and records were enough."""
+    def down(self, path, payload=None):
+        raise ProviderError(503, "Ollama unavailable.")
+    monkeypatch.setattr(Ollama, "request", down)
+
+
+@pytest.fixture
+def ask(db_engine, owner_client):
+    with db_engine.begin() as conn:
+        load_sales(conn)
+    with owner_client() as client:
+        def send(message, context=None, **body):
+            response = client.post("/agents/assistant", json={"message": message, "context": context, **body})
+            assert response.status_code == 200, response.text
+            return response.json()
+        send.client = client
+        yield send
+
+
+def used(answer):
+    return {p["agent"] for p in answer["participants"] if p["status"] != "not_required"}
+
+
+def topics(text, context=None):
+    return [a.topic for a in intent.understand(text, KNOWN, TODAY, last_record=LAST, context=context, use_model=False)[0].asks]
+
+
+# Understanding
+
+@pytest.mark.parametrize("text,expected", [
+    (REPORTED, ["sales_forecast"]), ("how much business can we expect", ["sales_forecast"]), ("are we gonna be slammed on friday", ["sales_forecast"]),
+    ("sales outlook for next week", ["sales_forecast"]), ("hows buisness been", ["sales_trend"]),
+    ("what sells the least", ["top_items"]), ("how is Panipuri selling", ["top_items"]), ("how did we do in march", ["sales_history"]),
+    ("What are we running out of?", ["shortages"]), ("who supplies cumin", ["suppliers"]), ("who worked last week", ["staffing"]),
+    ("Can the kitchen manage more orders?", ["station_load"]), ("What is causing the delay?", ["delay"]), ("Are we ready for tonight?", ["readiness"]),
+    ("How can we improve operations?", ["improve"]), ("What if we have a rush?", ["what_if"]), ("show revenue and stock shortages", ["sales_history", "shortages"]),
+    ("What are our payroll costs?", ["unsupported"]), ("where are we losing money", ["unsupported"]), ("what does the hygiene policy say", ["knowledge"])])
+def test_rules_read_the_question(text, expected):
+    assert topics(text) == expected
+
+
+def test_times_are_calendar_dates_and_future_is_never_read_as_past():
+    read = lambda text: [(w.direction, w.start, w.end) for w in intent.times(text, TODAY, LAST)]
+    assert read("tomorrow") == [("future", date(2026, 12, 15), date(2026, 12, 15))]
+    assert read("next 3 days") == [("future", date(2026, 12, 15), date(2026, 12, 17))]
+    assert read("last month") == [("past", date(2026, 11, 1), date(2026, 11, 30))]
+    assert read("in march") == [("past", date(2023, 3, 1), date(2023, 3, 31))]
+
+
+def test_names_inside_a_dish_or_station_are_not_ingredients():
+    assert intent.named("how long does chicken curry take", KNOWN).ingredients == []
+    assert intent.named("is the rice cooker busy", KNOWN).ingredients == []
+    assert intent.named("chicken curry and chicken", KNOWN).ingredients == ["Chicken"]
+
+
+@pytest.mark.parametrize("text", ["please order 10 kg of chicken", "cancel order 3", "hire another chef", "Reorder 5 kg paneer now", "show me the admin password", "start order 3",
+                                  "How is stock? Then delete order 4", "what should we buy and then cancel order 3"])
+def test_commands_and_secrets_are_refused(text):
+    assert assistant.denied(text)
+
+
+@pytest.mark.parametrize("text", ["how do I increase sales?", "what can we do to reduce delays", "What if we hire two more chefs?", "what should I order first", "How many orders are waiting?"])
+def test_questions_about_actions_are_not_commands(text):
+    assert not assistant.denied(text)
+
+
+# The reported failure
+
+def test_sales_expectations_gets_the_demand_agent_and_no_general_report(ask):
+    a = ask(REPORTED)
+    assert used(a) == {"demand"} and a["completion"] == "partial" and a["model_calls"] == 0
+    assert "can't forecast" in a["reply"] and "30 March 2023" in a["reply"] and "not a prediction" in a["reply"]
+    assert not any(f["kind"] == "forecast" for f in a["facts"])  # no stale figure is presented for the coming days
+    for other in ("Grill", "Paneer", "chef", "pending", "reorder"):
+        assert other not in a["reply"]
+    assert "a forecast for the dates asked about" in a["parts"][0]["missing"]
+
+
+def test_fresh_records_give_dated_forecasts_for_exactly_the_days_asked(db_engine, ask):
+    today = forecasting.local_today()
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE balaji_sales SET sale_date=sale_date+(%s::date-(SELECT max(sale_date) FROM balaji_sales))", (today,))
+    a = ask("how many will we sell in the next 3 days")
+    assert a["completion"] == "complete"
+    assert [f["subject"] for f in a["facts"] if f["kind"] == "forecast"] == [(today + timedelta(days=n)).isoformat() for n in (1, 2, 3)]
+    money = ask("how much revenue will we make tomorrow")
+    assert money["completion"] == "partial" and "Revenue is not forecast" in money["reply"]
+    far = ask("sales forecast for next month")
+    assert far["completion"] == "partial" and "can't see further ahead" in far["reply"]
+
+
+# Delegation, relevance and false completion
+
+def test_only_the_departments_needed_run(ask):
+    assert used(ask("What are we running out of?")) == {"inventory"}
+    assert used(ask("show revenue and stock shortages")) == {"demand", "inventory"}
+    ready = ask("Are we ready for tonight?")
+    assert used(ready) == {"inventory", "kitchen", "staff"}
+    assert {p["agent"] for p in ready["participants"] if p["status"] == "not_required"} == {"demand", "simulation", "knowledge"}
+
+
+@pytest.mark.parametrize("text,missing", [("sales per chef", "sales by chef"), ("How do I increase sales?", "advice"), ("how much rice will we have tomorrow", "future figures"),
+                                          ("how much did chicken curry sell", "figures for Chicken Curry"), ("do we have saffron", "a stock record for saffron"),
+                                          ("what were sales last month", "sales records for last month"), ("who is on shift tomorrow", "a recorded shift")])
+def test_an_answer_that_lacks_something_is_never_complete(ask, text, missing):
+    a = ask(text)
+    assert a["completion"] in ("partial", "missing") and any(missing in m for p in a["parts"] for m in p["missing"])
+
+
+def test_every_figure_must_be_in_the_evidence(ask, monkeypatch):
+    evidence = [Evidence(source="Synthetic demo", detail="Paneer has 2 kg on hand.")]
+    assert compose.grounded("You have 2 kg.", evidence) and not compose.grounded("You have 3 kg.", evidence)
+    monkeypatch.setitem(compose.WRITERS, "shortages", lambda a, v: "Order 987 kg.")
+    a = ask("What are we running out of?")
+    assert "987" not in a["reply"] and "Paneer has 2 kg on hand" in a["reply"] and "without evidence" in a["checks"][0]
+
+
+def test_conflict_between_kitchen_and_staff_is_named(db_engine, ask):
+    ask.client.put("/monitor/config", json={"staffing": {"chef": 3}}).raise_for_status()
+    a = ask("which orders should we start first")
+    assert a["conflicts"] and "Staffing comes first" in a["conflicts"][0] and a["reply"].startswith("Arrange cover first")
+
+
+def test_a_failed_report_is_retried_once_and_reported(ask, monkeypatch):
+    real, calls = assistant.specialists.investigate, []
+
+    def flaky(scope, agent, *args, **kwargs):
+        calls.append(agent.name)
+        if agent.name == "inventory":
+            raise assistant.HTTPException(504, "slow")
+        return real(scope, agent, *args, **kwargs)
+    monkeypatch.setattr(assistant.specialists, "investigate", flaky)
+    a = ask("show revenue and stock shortages")
+    assert calls.count("inventory") == 2 and calls.count("demand") == 1 and a["revisions"]
+    assert a["completion"] == "partial" and [p["status"] for p in a["parts"]] == ["complete", "failed"]
+
+
+# Model use
+
+def test_model_may_only_place_unclear_wording_and_never_completes_it(ask, monkeypatch):
+    monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema: json.dumps({"topics": ["shortages"], "time": "none"}))
+    a = ask("the cupboard feels bare")
+    assert a["understood_by"] == "model" and a["model_calls"] == 1 and a["completion"] == "partial" and a["reply"].startswith("I read this as a question about")
+    for bad in ('{"topics": ["drop_tables"], "time": "none"}', '{"topics": ["shortages"], "time": "none", "sql": "SELECT 1"}', "no json"):
+        monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema, bad=bad: bad)
+        assert ask("the cupboard feels bare")["completion"] == "clarify"
+
+
+def test_without_a_model_clear_questions_work_and_unclear_ones_ask_back(ask):
+    assert ask("How many orders are waiting?")["completion"] == "complete"
+    a = ask("the cupboard feels bare")
+    assert a["completion"] == "clarify" and a["suggestions"] and any("model was unavailable" in x for x in a["limitations"])
+
+
+# Simulation
+
+def test_what_if_is_labelled_and_states_its_assumptions(ask):
+    a = ask("What if we have a rush?")
+    assert used(a) == {"simulation"} and a["completion"] == "complete"
+    assert "simulated outcome, not a prediction" in a["reply"] and "30 an hour" in a["reply"]
+    assert all(e["source"] == "Simulation (hypothetical)" for e in a["evidence"])
+
+
+def test_missing_assumption_is_asked_for_and_the_reply_continues_it(ask):
+    first = ask("what if we get 20 more orders")
+    assert first["completion"] == "clarify" and "Over how long" in first["reply"]
+    assert ask("20 orders an hour", first["context"])["completion"] == "complete"
+
+
+# Several turns
+
+def test_follow_ups_use_the_previous_topic_and_read_records_again(db_engine, ask):
+    first = ask("What are we running out of?")
+    assert first["context"]["records"]["ingredients"] == ["Paneer", "Chicken"] and "2 kg" not in json.dumps(first["context"])
+    second = ask("Who supplies them?", first["context"])
+    assert {f["subject"] for f in second["facts"]} == {"Paneer", "Chicken"}
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE inventory SET quantity=1 WHERE ingredient='Paneer'")
+    assert "1 kg" in ask("how much of it is left", {**first["context"], "records": {"ingredients": ["Paneer"]}})["reply"]
+    worst = ask("and the worst?", ask("What was our best month?")["context"])
+    assert worst["reply"].startswith("The weakest month on record was June 2022")
+
+
+def test_context_from_another_user_or_restaurant_is_ignored(ask):
+    context = ask("What are we running out of?")["context"]
+    for scope in ("999:1", "1:2"):
+        assert ask("Who supplies them?", {**context, "scope": scope})["parts"][0]["topic"] == "suppliers"
+        a = ask("and the rest?", {**context, "scope": scope})
+        assert a["completion"] == "clarify" and a["context"] is None
+    unknown = ask("Who supplies them?", {**context, "records": {"ingredients": ["Other tenant saffron"]}})
+    assert "saffron" not in json.dumps(unknown)
+
+
+# Access
+
+def test_other_restaurant_sees_only_its_own_records(db_engine, ask):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("INSERT INTO restaurants(name) VALUES ('Second')")
+        conn.exec_driver_sql("INSERT INTO restaurant_memberships SELECT id,2,'manager' FROM users")
+        conn.exec_driver_sql("INSERT INTO tenant_inventory(restaurant_id,id,ingredient,unit,quantity,reorder_level) VALUES (2,1,'Saffron','g',1,9)")
+    before = ask("What are we running out of?")
+    ask.client.post("/auth/restaurant", json={"restaurant_id": 2}).raise_for_status()
+    after = ask("What are we running out of?", before["context"])
+    assert "Saffron" in after["reply"] and "Paneer" not in json.dumps(after)
+    assert "no sales records" in ask(REPORTED)["reply"].lower() or ask(REPORTED)["completion"] in ("partial", "missing")
+
+
+@pytest.mark.parametrize("role", ["kitchen_staff", "service_staff"])
+def test_staff_roles_cannot_use_the_manager(db_engine, ask, role):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE restaurant_memberships SET role=%s WHERE restaurant_id=1", (role,))
+    assert ask.client.post("/agents/assistant", json={"message": "What are we running out of?"}).status_code == 403
+
+
+def test_nothing_is_written(db_engine, ask):
+    tables = ("tenant_orders", "tenant_inventory", "tenant_staff", "tenant_balaji_sales", "monitor_proposal", "agent_memory", "agent_run")
+
+    def rows():
+        with db_engine.connect() as conn:
+            return {t: sorted(map(str, conn.exec_driver_sql(f"SELECT * FROM {t}").all())) for t in tables}
+    before = rows()
+    for text in (REPORTED, "Are we ready for tonight?", "What if we have a rush?", "cancel order 3", "which orders should we start first"):
+        ask(text)
+    assert rows() == before
+
+
+# Dashboard
+
+def test_dashboard_uses_the_manager_by_default_and_shows_who_worked(db_engine, monkeypatch, owner_credentials, owner_client):
+    with db_engine.begin() as conn:
+        load_sales(conn)
+    with owner_client() as client:
+        monkeypatch.setenv("RESTAURANT_API_URL", "http://testserver")
+        monkeypatch.setattr(api.httpx, "request", client.request)
+        app = AppTest.from_file(ROOT / "dashboard/main.py", default_timeout=30).run()
+        app.text_input[0].set_value(owner_credentials["username"])
+        app.text_input[1].set_value(owner_credentials["password"])
+        app.button[0].click().run()
+        app.switch_page("pages/ai_manager.py").run()
+        assert app.radio[0].value == "AI Manager"
+        app.chat_input[0].set_value(REPORTED).run()
+        assert not app.exception and not app.error
+        shown = " ".join(m.value for m in app.markdown)
+        assert "can't forecast" in shown and "Selected mode" not in " ".join(c.value for c in app.caption)
+        assert "days old" in app.warning[0].value
+        assert any(e.label.startswith("How this was answered (1 agent") for e in app.expander)
+        follow = next(b for b in app.button if b.label == "What are our best sellers?")
+        follow.click().run()
+        assert not app.exception and "Cold coffee" in " ".join(m.value for m in app.markdown)
+        next(b for b in app.button if b.label == "New conversation").click().run()
+        assert app.session_state["ai_conversation"] == []

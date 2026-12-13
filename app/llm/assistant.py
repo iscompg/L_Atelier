@@ -1,0 +1,532 @@
+"""Conversational Manager (Phase 6.1): understand -> delegate -> verify -> word the answer. Read-only and bounded.
+
+The question becomes typed asks (intent.py). Each ask names the departments and typed reports it needs (facts.py); the department
+agents check and run them. An ask counts as complete only when the facts it needs are present for the names and dates it named, so a
+report about something else can never complete it. The text is written from those facts (compose.py) and every figure is checked.
+"""
+import re
+from datetime import timedelta
+from time import monotonic, perf_counter
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+
+from app import forecasting, knowledge, memory, what_if
+from app.llm import compose, intent as reading, specialists
+from app.llm.agent import authority, bound_queries
+from app.llm.answers import Answer, Evidence, Fact, synthesize
+from app.llm.api import ASKING, DENIED, WRITE
+from app.llm.facts import REPORTS
+from app.llm.intent import AGENTS, Ask, Context, Intent, MAX_HORIZON, Records, SALES_TOPICS, STOCK_TOPICS
+from app.llm.manager import stems
+from app.llm.ollama import ProviderError, model_window
+from app.llm.specialists import REGISTRY, TimedEvent
+from app.simulation import LimitReached, ScenarioError
+from app.simulation_api import read_snapshot
+
+TIMEOUT = 40
+MODEL_SECONDS = 8  # longest wait for the one model call that places unclear wording
+SIMULATION_SECONDS = 15
+RESERVE = 2  # seconds kept for checking and wording
+ROLES = ("owner", "manager")
+SEEDS = [1, 2, 3, 4, 5]
+Completion = Literal["complete", "partial", "missing", "failed", "unauthorized", "clarify"]
+SIMULATED = "Simulation (hypothetical)"
+
+# Commands that the shared write check does not know, and questions about how to do something, which are not commands.
+COMMAND = re.compile(r"(?:^|[.!?;]\s*|\b(?:please|and then|can you|could you|will you|go ahead and)\s+)(?:order (?:\d|some|more|another|us|me|in\b)|"
+                     r"(?:start|begin) (?:cooking |preparing )?orders? \d|reschedule|reassign|promote|roster \w+|put in an order|call (?:the )?suppliers?|"
+                     r"email|text (?:the|my)|pay (?:the|my))", re.I)
+HOW = re.compile(r"\b(?:how (?:to|do|can|could|should|would|might|will|did)|what (?:should|can|could|do|would|is the best way)|which \w+ (?:should|can|could|do)|"
+                 r"where (?:should|can)|should|(?:best|good|any|some) (?:ways?|ideas?)|need|help (?:me|us))\b(?:(?!\band (?:then )?)[^.?!;])*", re.I)
+
+
+def denied(message):
+    if DENIED.search(message):
+        return True
+    if what_if.HYPOTHETICAL.search(message) or reading.WHAT_IF.search(message):
+        return False
+    text = HOW.sub("asking", ASKING.sub("asking", message))
+    return bool(WRITE.search(text) or COMMAND.search(text))
+
+
+class Part(BaseModel):
+    """One thing the question asked for, and how far it was answered."""
+    text: str
+    topic: str
+    agents: list[str] = Field(default_factory=list)
+    when: str | None = None
+    status: Completion
+    missing: list[str] = Field(default_factory=list)
+
+
+class Participant(BaseModel):
+    """What one agent did. Every registered agent is listed, so it is clear who was not needed."""
+    agent: str
+    status: Literal["executed", "not_required", "failed", "data_unavailable"]
+    tasks: list[str] = Field(default_factory=list)
+    tools: list[str] = Field(default_factory=list)
+    evidence: list[int] = Field(default_factory=list)
+    findings: list[str] = Field(default_factory=list)
+    attempts: int = 0
+    elapsed_ms: float = 0
+
+
+class AssistantAnswer(Answer):
+    agent: str = "manager"
+    completion: Completion
+    intent: Intent | None = None
+    understood_by: Literal["rules", "model", "none"] = "none"
+    parts: list[Part] = Field(default_factory=list)
+    participants: list[Participant] = Field(default_factory=list)
+    facts: list[Fact] = Field(default_factory=list)  # published here: dashboards draw tables and charts from them
+    conflicts: list[str] = Field(default_factory=list)
+    revisions: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    checks: list[str] = Field(default_factory=list)
+    suggestions: list[str] = Field(default_factory=list)
+    approved_context: list[dict] = Field(default_factory=list)
+    context: Context | None = None
+    model_calls: int = 0
+    elapsed_ms: float = 0
+    agent_trace: list[TimedEvent] = Field(default_factory=list)
+
+
+class AssistantRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=1500, pattern=r"\S")
+    context: Context | None = None  # returned by the previous answer; ignored for another user or restaurant
+    use_model: bool = True
+    use_memory: bool = False
+
+
+# Choosing reports
+
+def reports(ask, department, today):
+    """[(report, arguments)] one department runs for one ask."""
+    r, when = ask.records, ask.when
+    past = [w for w in (ask.compare or ([when] if when else [])) if w.start and w.direction != "future"]
+    future = when if when and when.direction == "future" else None
+    if department == "inventory":
+        chosen = {"suppliers": [("suppliers", dict(names=r.ingredients))], "recipes": [("recipes", dict(names=r.dishes))],
+                  "reorder": [("stock", dict(names=r.ingredients)), ("suppliers", dict(names=r.ingredients))]}.get(ask.topic, [("stock", dict(names=r.ingredients))])
+    elif department == "kitchen":
+        chosen = [("stations", dict(names=r.stations))] if ask.topic == "station_load" else []
+        if ask.topic != "station_load" or not r.stations:
+            chosen.append(("order_queue", {}))
+        if ask.topic in ("delay", "readiness", "improve", "overview"):
+            chosen.insert(0, ("stations", {}))
+    elif department == "staff":
+        chosen = [("staff_cover", dict(names=r.roles if ask.topic == "staffing" else [], day=when.start if when else None, end=when.end if when else None))]
+    elif ask.topic == "sales_forecast":
+        start = when.start if when and when.start else today + timedelta(days=1)
+        end = when.end if when and when.end else start + timedelta(days=MAX_HORIZON - 1)
+        chosen = [("sales_outlook", dict(start=start, end=end, item=r.products[0] if len(r.products) == 1 else None))]
+    elif ask.topic in ("sales_trend", "top_items"):
+        window = dict(label=past[0].label, start=past[0].start, end=past[0].end) if past and not future else {}
+        chosen = ([("sales_trend", dict(period=ask.detail.get("period", "month"), **window))] if ask.topic == "sales_trend" else
+                  [("product_ranking", dict(by=ask.detail.get("by", "units"), order=ask.detail.get("order", "top"), size=ask.detail.get("size", 3), names=r.products, **window))])
+    else:
+        chosen = [("period_sales", dict(label=w.label, start=w.start, end=w.end)) for w in past] or [("period_sales", {})]
+    return [(name, REPORTS[name][1](**args)) for name, args in chosen]
+
+
+def departments(ask):
+    """Order planning also needs the staffing minimum, which the Staff Agent owns."""
+    return ["kitchen", "staff"] if ask.topic == "order_plan" else AGENTS.get(ask.topic, [])
+
+
+# Checking
+
+NEEDS = {"stock_level": ("stock",), "shortages": ("stock_summary", "stock"), "reorder": ("stock",), "suppliers": ("supplier",), "recipes": ("recipe",),
+         "station_load": ("station",), "order_queue": ("orders",), "blocked_orders": ("orders",), "order_plan": ("orders",), "staffing": ("role",),
+         "sales_history": ("period", "no_period", "no_sales"), "sales_trend": ("trend", "weekday", "no_period", "no_sales"),
+         "top_items": ("product", "no_period", "no_sales"), "sales_forecast": ("forecast", "no_forecast"), "knowledge": ("passage",), "what_if": ("simulation",)}
+PROOF = {"inventory": "stock", "kitchen": "orders", "staff": "role", "demand": "period"}  # what a department adds to a cross-department answer
+# Names each topic's reports can filter by; any other name in the question would otherwise be ignored without saying so.
+USES = {**{t: ("ingredients",) for t in ("stock_level", "shortages", "reorder", "suppliers")}, "recipes": ("dishes", "ingredients"), "station_load": ("stations",),
+        "staffing": ("roles",), "top_items": ("products",), "sales_forecast": ("products",), "sales_history": (), "sales_trend": ()}
+NAMED = {"stock": "ingredients", "supplier": "ingredients", "recipe": "dishes", "station": "stations", "role": "roles", "product": "products"}
+
+
+def judge(ask, facts, failed, inferred):
+    """(status, what is missing) for one ask, from the facts alone."""
+    if ask.topic == "help":
+        return "complete", []
+    if ask.topic == "unsupported":
+        return "missing", ["any record of this"]
+    kinds, missing = {f.kind for f in facts}, list(ask.gaps)
+    needed = departments(ask)
+    missing += [f"the {d} report, which failed" for d in needed if d in failed]
+    if ask.topic in ("readiness", "improve", "delay", "overview"):
+        found = [d for d in needed if PROOF[d] in kinds]
+        missing += [f"{d} records" for d in needed if d not in failed and d not in found]
+    else:
+        found = [k for k in NEEDS[ask.topic] if k in kinds]
+        if not found and not any(d in failed for d in needed):
+            missing.append({"knowledge": "a matching document passage", "what_if": "a simulated result"}.get(ask.topic, "a matching record"))
+    for kind, field in NAMED.items():
+        if kind in found:
+            missing += [f"a record of {n}" for n in getattr(ask.records, field) if n not in {f.subject for f in facts if f.kind == kind}]
+    if ask.topic in USES:
+        missing += [f"figures for {n}" for f in Records.model_fields if f not in USES[ask.topic] for n in getattr(ask.records, f)]
+    nothing = not found or any(m.startswith("a stock record") for m in ask.gaps) or bool(ask.topic in SALES_TOPICS and ask.records.dishes)
+    if "no_period" in kinds:
+        missing.append("sales records for " + ", ".join(f.subject for f in facts if f.kind == "no_period"))
+    if "no_sales" in kinds:
+        nothing = True
+    if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and ask.topic in SALES_TOPICS:
+        missing.append("sales records for the whole period")
+    if ask.topic == "sales_forecast":
+        if "no_forecast" in kinds:
+            missing.append("a forecast for the dates asked about")
+        if "forecast_limit" in kinds:
+            missing.append("a forecast for the later dates")
+        if "revenue" in ask.metrics:
+            missing.append("revenue expectations")
+    if ask.topic == "staffing" and "no_shift" in kinds and compose.wants_shift(ask):
+        missing.append("a recorded shift for that date")
+    if ask.topic == "delay" and not kinds & {"blocked", "deferred"} and not any(f.kind == "minimum" and not f.values["met"] for f in facts):
+        missing.append("a recorded cause")
+    if ask.when and ask.topic not in (*SALES_TOPICS, "staffing", "what_if", "knowledge") and ask.when.direction != "now":
+        missing.append(("past" if ask.when.direction == "past" else "future") + " figures, so these are the current records")
+    if nothing:
+        return "failed" if any(d in failed for d in needed) else "missing", missing
+    if inferred:
+        missing.append("certainty that this is what you meant")
+    return "partial" if missing else "complete", missing
+
+
+def conflicts(facts):
+    """Departments whose facts point in different directions."""
+    v, out = compose.View(facts), []
+    start, short = v.one("startable"), compose.gaps_in_cover(v)
+    if start and start.values["count"] and short:
+        out.append(f"Kitchen could start {start.values['count']} pending orders, but Staff reports cover below the minimum ({'; '.join(short)}). Staffing comes first.")
+    slots, out_of = v.one("slots"), [f for f in v.all("blocked") if "ingredient" in f.values["reason"] or "stock" in f.values["reason"]]
+    if slots and slots.values["free"] and out_of:
+        out.append(f"Kitchen has {slots.values['free']} free slots, but stock holds back order {', '.join(dict.fromkeys(f.subject for f in out_of))}.")
+    return out
+
+
+# Simulation
+
+def scenario(message, snapshot, known):
+    """Changes read from the wording, or a question to ask. Extends the What-If wording with named stock, stations and extra orders."""
+    found, changes, notes = what_if.interpret(message, snapshot)
+    names = reading.named(message, known)
+    if names.ingredients and not names.dishes and re.search(r"\b(?:run(?:s|ning)? out|no|without|out of|gone|finish\w*)\b", message, re.I):
+        changes["stock"] = {g: 0 for g in names.ingredients}
+        found.pop("preset", None) if found.get("preset") == "inventory_shortage" else None
+        notes = [n for n in notes if "wording" not in n or found.get("preset")] + [f"Stock of {', '.join(names.ingredients)} is set to zero."]
+    if names.stations and re.search(r"\b(?:breaks?|broke|broken|down|fails?|out of (?:order|action)|clos\w+|lose|without)\b", message, re.I):
+        changes["capacity"] = {s: 0 for s in names.stations}
+        found.pop("preset", None) if found.get("preset") == "kitchen_bottleneck" else None
+        notes = [n for n in notes if "wording" not in n or found.get("preset")] + [f"Slots at {', '.join(names.stations)} are set to zero."]
+    if ("stock" in changes or "capacity" in changes) and not found.get("preset"):
+        found["preset"] = "normal"
+        notes.append("New orders arrive at an assumed 10 an hour.")
+    if not changes.get("arrivals_per_hour") and (more := re.search(r"\b(\d{1,3}) (?:more|extra|additional|new)? ?(?:orders?|tickets?)\b", message, re.I)):
+        rate = re.search(r"\b(?:an?|per|each|every) hour\b|\bhourly\b", message, re.I)
+        if not rate:
+            return None, None, [], (f"Over how long would those {more.group(1)} orders arrive? For example: \"What if we get {more.group(1)} orders an hour?\" "
+                                    "The simulation needs a rate, and no arrival rate is recorded.")
+        changes["arrivals_per_hour"] = min(int(more.group(1)), 240)
+        notes.append(f"{changes['arrivals_per_hour']} new orders an hour read from the wording.")
+    if not found and not changes:
+        if re.search(r"\b(?:chefs?|cooks?|staff|waiters?|servers?|hire|people)\b", message, re.I):
+            return None, None, [], ("The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, "
+                                    "because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?")
+        return None, None, [], ("Which change should I simulate? I can simulate a rush, a number of orders an hour, an ingredient running out, a station breaking down, a staff shortage "
+                                "or extra slots at a station.")
+    return found, changes, notes, ""
+
+
+def simulate(scope, message, known, deadline):
+    """(facts, evidence, text when there is no result, whether the user must clarify)."""
+    snapshot = read_snapshot(scope.conn, scope.restaurant_id)
+    found, changes, notes, unclear = scenario(message, snapshot, known)
+    if unclear:
+        return [], [], unclear, True
+    try:
+        q = what_if.Question(**found, scenario=what_if.Scenario(**changes), seeds=SEEDS)
+        result = what_if.analyse(snapshot, q, deadline)
+    except (ScenarioError, LimitReached, ValueError) as exc:
+        return [], [], f"I can't simulate that: {exc}" if isinstance(exc, (ScenarioError, LimitReached)) else "I can't simulate that with the figures given.", False
+    facts, evidence = [], []
+
+    def add(kind, detail, **values):
+        evidence.append(Evidence(source=SIMULATED, detail=detail))
+        facts.append(Fact(kind=kind, subject="scenario", evidence=len(evidence) - 1, values=values or {"text": detail}))
+    base, minutes = result.candidates[0].summary, next((a.value for a in result.assumptions if a.name == "Simulated period"), "120").split()[0]
+    mean = {k: round(base[k].mean) if base.get(k) else None for k in ("completed", "orders", "mean_wait", "blocked_at_end")}
+    add("simulation", f"Simulated with no change in working practice over {len(SEEDS)} random runs: {mean['completed']:g} of {mean['orders']:g} orders completed in {minutes} minutes, "
+        f"mean wait {'not measured' if mean['mean_wait'] is None else format(mean['mean_wait'], 'g') + ' minutes'}, {mean['blocked_at_end'] or 0:g} blocked at the end.",
+        completed=mean["completed"], orders=mean["orders"], wait=mean["mean_wait"], blocked=mean["blocked_at_end"] or 0, minutes=float(minutes))
+    if changes.get("stock") or changes.get("capacity") or q.preset in ("inventory_shortage", "kitchen_bottleneck", "staffing_shortage"):
+        # The same orders without the change show what the change itself does.
+        rate = what_if.apply_preset(snapshot, q.preset, q.scenario)
+        plain = what_if.Scenario(arrivals_per_hour=rate.arrivals_per_hour, max_quantity=rate.max_quantity)
+        usual = what_if.summary([what_if.simulate(snapshot, plain, q.current_policy, seed, deadline) for seed in SEEDS])
+        done, wait = round(usual["completed"].mean), round(usual["mean_wait"].mean) if usual["mean_wait"] else None
+        add("simulation_usual", f"The same orders without this change: {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."), completed=done, wait=wait)
+    add("simulation_advice", result.recommendation.reason, text=result.recommendation.reason, status=result.recommendation.status)
+    for note in notes:
+        add("assumption", note)
+    for a in result.assumptions:
+        if a.origin == "assumed" and not (a.name == "New orders" and a.value == "none"):
+            add("assumption", f"{a.name}: {a.value}.")
+    for text in result.limitations:
+        if "minimum" in text or "Costs" in text:
+            add("simulation_limit", text)
+    return facts, evidence, "", False
+
+
+# The pipeline
+
+def remember(scope, asks, facts):
+    """Topics, dates and names for the next turn. Names the answer singled out become what "them" refers to; figures are never kept."""
+    asks = [a for a in asks if a.topic not in ("help", "unsupported", "unauthorized")]
+    if not asks:
+        return None
+    first, v = asks[0], compose.View(facts)
+    records = first.records.model_copy(deep=True)
+    if any(a.topic in ("shortages", "reorder", "improve", "readiness", "overview") for a in asks) and not records.ingredients:
+        records.ingredients = [f.subject for f in v.low()]
+    if first.topic == "top_items" and not records.products:
+        records.products = [f.subject for f in v.all("product")]
+    return Context(scope=f"{scope.user_id}:{scope.restaurant_id}", topics=list(dict.fromkeys(a.topic for a in asks)), when=first.when,
+                   metrics=list(dict.fromkeys(first.metrics)), records=records, detail={k: v for k, v in first.detail.items() if k in ("order", "by", "size", "period")})
+
+
+def trusted(scope, context, known):
+    """The context only when this user and restaurant produced it, with names that still exist."""
+    if not context or context.scope != f"{scope.user_id}:{scope.restaurant_id}":
+        return None
+    names = {f: [n for n in getattr(context.records, f) if n in getattr(known, f)] for f in Records.model_fields}
+    return context.model_copy(update={"records": Records(**names)})
+
+
+def run(request, body):
+    scope, started = request.state, monotonic()
+    clock, deadline, authorize = perf_counter(), started + TIMEOUT, authority(request, ROLES)
+    authorize()
+    events, limits, revisions, checks = [], [], [], []
+
+    def mark(node, outcome, since=None, **extra):
+        events.append(TimedEvent(node=node, outcome=outcome, elapsed_ms=round((perf_counter() - since) * 1000, 2) if since else 0, **extra))
+
+    def finish(base, completion, **values):
+        mark("synthesise", completion, clock)
+        # Unused agents are listed too, so the answer shows who was not needed.
+        seen = {p.agent for p in values.get("participants", [])}
+        people = [*values.pop("participants", []), *(Participant(agent=n, status="not_required") for n in (*REGISTRY, "simulation", "knowledge") if n not in seen)]
+        return AssistantAnswer(**base.model_dump(exclude={"facts"}), completion=completion, participants=people, agent_trace=events, limitations=list(dict.fromkeys(limits)),
+                               revisions=revisions, checks=checks, elapsed_ms=round((perf_counter() - clock) * 1000, 1), **values)
+
+    if denied(body.message):
+        mark("understand", "unauthorized")
+        return finish(Answer(status="unauthorized", reply=compose.REFUSED), "unauthorized", suggestions=["What should I reorder first?", "Are any orders blocked?"],
+                      parts=[Part(text=body.message, topic="unauthorized", status="unauthorized")])
+
+    began = perf_counter()
+    with bound_queries(scope.conn, deadline):
+        known = reading.catalogue(scope.conn)
+        last = scope.conn.exec_driver_sql("SELECT max(sale_date) FROM balaji_sales").scalar()
+    today = forecasting.local_today()
+    context = trusted(scope, body.context, known)
+    intent, model_failed = reading.understand(body.message, known, today, last_record=last, context=context,
+                                              until=min(monotonic() + MODEL_SECONDS, deadline - RESERVE), use_model=body.use_model)
+    model_calls = int(intent.source == "model" or model_failed)
+    mark("understand", f"{intent.source}: {', '.join(a.topic for a in intent.asks) or 'nothing recognised'}", began)
+    if model_failed:
+        limits.append("The local model was unavailable, so only clear wording could be understood.")
+    if intent.corrected:
+        limits.append("Read with corrected spelling: " + ", ".join(f"{a} as {b}" for a, b in intent.corrected.items()) + ".")
+    if not intent.asks:
+        base = Answer(status="missing_data", reply="I'm not sure what you need. Do you want to know about stock, the kitchen and orders, staff, or sales?")
+        return finish(base, "clarify", intent=intent, suggestions=compose.suggestions([], []), model_calls=model_calls)
+    inferred = intent.source == "model"
+
+    # Delegate: one task per department, whatever number of asks share it.
+    tasks, outcome, people = {}, {}, {}
+    for ask in intent.asks:
+        for d in departments(ask):
+            for call in reports(ask, d, today):
+                if call not in tasks.setdefault(d, []):
+                    tasks[d].append(call)
+            mark("delegate", "assigned", subtask=ask.text, tool=d)
+
+    def investigate(name):
+        authorize()
+        since, left = perf_counter(), deadline - RESERVE - monotonic()
+        person = people.setdefault(name, Participant(agent=name, status="failed", tasks=[a.text for a in intent.asks if name in departments(a)]))
+        person.attempts += 1
+        answer = None
+        if left > 0.5:
+            try:
+                with scope.conn.begin_nested():
+                    answer = specialists.investigate(scope, REGISTRY[name], intent.goal, authorize=authorize, deadline=monotonic() + left, reserve=0,
+                                                     use_model=False, assigned=True, planned=tasks[name])
+            except (HTTPException, SQLAlchemyError) as exc:
+                if isinstance(exc, HTTPException) and exc.status_code in (401, 403):
+                    raise
+        person.elapsed_ms += round((perf_counter() - since) * 1000, 1)
+        if answer is None or answer.completion == "failed":
+            mark("execute", "failed", since, tool=name)
+            return
+        if any(t.tool not in REGISTRY[name].reports for t in answer.traces) or any(f.evidence >= len(answer.evidence) for f in answer.facts):
+            raise HTTPException(502, "Delegated result failed verification.")
+        person.status = "executed" if answer.status == "answered" else "data_unavailable"
+        person.tools = [t.tool for t in answer.traces]
+        outcome[name] = answer
+        mark("execute", person.status, since, tool=name)
+
+    for name in tasks:
+        investigate(name)
+    # One corrective round: a report that failed is read once more while time remains.
+    for name in [n for n in tasks if n not in outcome]:
+        revisions.append(f"The {name} report failed and was requested once more.")
+        investigate(name)
+
+    evidence, recommendations, facts, traces = [], [], [], []
+
+    def merge(items, found, owner):
+        """Add evidence once and point facts at the merged list."""
+        places = []
+        for item in items:
+            if item not in evidence:
+                evidence.append(item)
+            places.append(evidence.index(item))
+        moved = [f.model_copy(update={"evidence": places[f.evidence]}) for f in found]
+        facts.extend(moved)
+        people[owner].evidence = sorted({*people[owner].evidence, *places})
+        return moved, places
+
+    for name, answer in outcome.items():
+        _, places = merge(answer.evidence, answer.facts, name)
+        recommendations += [r.model_copy(update={"evidence_index": places[r.evidence_index]}) for r in answer.recommendations]
+        traces += answer.traces
+        people[name].findings = [f.statement for f in answer.findings]
+    failed = {n for n in tasks if n not in outcome}
+
+    # Simulation and documents are read per ask, because each depends on that ask's own words.
+    own, reasons, unclear = {}, {}, set()
+    for i, ask in enumerate(intent.asks):
+        if ask.topic not in ("what_if", "knowledge"):
+            continue
+        authorize()
+        since, name = perf_counter(), "simulation" if ask.topic == "what_if" else "knowledge"
+        person = people.setdefault(name, Participant(agent=name, status="data_unavailable", tasks=[]))
+        person.tasks.append(ask.text)
+        person.attempts += 1
+        try:
+            if ask.topic == "what_if":
+                with bound_queries(scope.conn, deadline):
+                    found, items, reasons[i], asking = simulate(scope, ask.text, known, min(monotonic() + SIMULATION_SECONDS, deadline - RESERVE))
+                if asking:
+                    unclear.add(i)
+                person.tools = ["what_if"] if found else []
+            else:
+                found, items = [], []
+                if knowledge.visible(scope):
+                    # Loading the embedding model can take longer than the time limit for database reports.
+                    with scope.conn.begin_nested(), bound_queries(scope.conn, deadline), model_window(deadline - RESERVE):
+                        answer = knowledge.retrieve(scope, ask.text[:500])
+                    person.tools = ["knowledge"]
+                    items = [e for e in answer.evidence if e.citation][:2]
+                    found = [Fact(kind="passage", subject=e.citation.name, evidence=n, values={"text": e.detail.split("] ", 1)[-1].replace("\n", " "), "section": e.citation.section})
+                             for n, e in enumerate(items)]
+            if found:
+                own[i], _ = merge(items, found, name)
+                person.status = "executed"
+        except (HTTPException, SQLAlchemyError, ProviderError) as exc:
+            if isinstance(exc, HTTPException) and exc.status_code in (401, 403):
+                raise
+            person.status = "failed"
+            reasons[i] = "The simulation could not finish in time." if ask.topic == "what_if" else "The restaurant documents could not be searched just now."
+            limits.append(reasons[i])
+        person.elapsed_ms += round((perf_counter() - since) * 1000, 1)
+        mark("execute", person.status, since, tool=name)
+
+    # Verify each ask against its own facts, then word it.
+    parts, sections = [], []
+    for i, ask in enumerate(intent.asks):
+        kinds = {e for d in departments(ask) if d in outcome for e in (f.kind for f in outcome[d].facts)}
+        mine = own.get(i) or [f for f in facts if f.kind in kinds and relevant(ask, f)]
+        if line := compose.comparison(mine, ask):
+            source = evidence[next(f.evidence for f in mine if f.kind == "period")].source
+            mine = mine + merge([Evidence(source=source, detail=line)], [Fact(kind="comparison", subject="periods", evidence=0, values={"text": line})], "demand")[0]
+        status, missing = judge(ask, mine, failed, inferred)
+        if i in unclear:
+            status, missing = "clarify", []
+        elif ask.topic == "knowledge" and status == "complete" and not shares_words(ask.text, mine):
+            status, missing = "partial", ["a passage that clearly answers this"]
+        if reasons.get(i) and status == "missing":
+            status = "missing" if people["simulation" if ask.topic == "what_if" else "knowledge"].status != "failed" else "failed"
+        text = compose.write(ask, mine, missing, reasons.get(i, ""))
+        parts.append(Part(text=ask.text, topic=ask.topic, agents=departments(ask) or {"what_if": ["simulation"], "knowledge": ["knowledge"]}.get(ask.topic, []),
+                          when=ask.when.label if ask.when else None, status=status, missing=missing))
+        sections.append((compose.TITLES[ask.topic], text))
+        mark("verify", status, subtask=ask.text)
+
+    states = {p.status for p in parts}
+    completion = ("clarify" if states == {"clarify"} else next(iter(states)) if len(states) == 1 else "partial" if states & {"complete", "partial"} else
+                  "failed" if "failed" in states else "missing")
+    reply = sections[0][1] if len(sections) == 1 else "\n\n".join(f"**{title}**\n\n{text}" for title, text in sections)
+    if inferred and completion in ("complete", "partial"):
+        names = {"overview": "the restaurant as a whole", "improve": "what to improve", "order_plan": "which orders to start", "top_items": "which products sell"}
+        reply = f"I read this as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.\n\n{reply}"
+    disagreements = conflicts(facts)
+    if compose.grounded(reply, evidence, body.message + " ".join(reasons.values())):
+        checks.append("Every figure in the answer is in the evidence.")
+    else:  # Never shown to the user unless wording and evidence disagree; the plain evidence is always safe.
+        checks.append("The worded answer contained a figure without evidence, so the evidence is listed instead.")
+        reply = synthesize(evidence, recommendations)
+    checks += [f"{compose.TITLES[p.topic]}: {p.status}" + (f" (missing: {', '.join(p.missing)})" if p.missing else "") for p in parts]
+    approved = []
+    if body.use_memory:
+        try:
+            with model_window(min(monotonic() + 5, deadline)):
+                approved = memory.recall(scope, body.message)
+        except (HTTPException, ProviderError):
+            limits.append("Approved memory could not be searched.")
+    base = Answer(status="answered" if completion in ("complete", "partial") else "missing_data", reply=reply, evidence=evidence,
+                  recommendations=recommendations, traces=traces)
+    return finish(base, completion, intent=intent, understood_by="model" if inferred else "rules", parts=parts, participants=list(people.values()), facts=facts,
+                  conflicts=disagreements, suggestions=compose.suggestions(intent.asks, facts), approved_context=approved,
+                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls)
+
+
+def relevant(ask: Ask, fact: Fact):
+    """Keep facts about the records and periods this ask names, so asks that share a department stay separate."""
+    if fact.kind in ("period", "no_period") and ask.topic == "sales_history":
+        return fact.subject in ([w.label for w in (ask.compare or ([ask.when] if ask.when else []))] or ["all records"])
+    field = {**NAMED, "stock_need": "ingredients", "portions": "dishes", "preparation": "dishes", "minimum": "roles", "shift": "roles"}.get(fact.kind)
+    names = getattr(ask.records, field) if field else []
+    if ask.topic not in (*STOCK_TOPICS, *SALES_TOPICS, "staffing", "station_load"):
+        return True
+    return not names or fact.subject in names
+
+
+def shares_words(question, facts):
+    asked = {w for w in stems(re.sub(r"\b(?:what|which|does|do|the|our|about|say|says|according|sops?|polic(?:y|ies)|procedures?|documents?|handbook|protocol|with|for|from|how|when|should)\b",
+                                     " ", question, flags=re.I)) if len(w) > 3}
+    return not asked or bool(asked & {w for f in facts for w in stems(str(f.values["text"]) + " " + f.subject)})
+
+
+router = APIRouter(prefix="/agents")  # Registered before the specialists, whose /{name} route would shadow it.
+
+
+@router.post("/assistant", response_model=AssistantAnswer)
+def ask(body: AssistantRequest, request: Request):
+    try:
+        return run(request, body)
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) == "57014":
+            raise HTTPException(504, "Restaurant report timed out.") from None
+        raise HTTPException(503, "Restaurant analytics unavailable.") from None
+    except SQLAlchemyError:
+        raise HTTPException(503, "Restaurant analytics unavailable.") from None
