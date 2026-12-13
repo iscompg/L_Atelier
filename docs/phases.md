@@ -1055,3 +1055,75 @@ All three dashboard pages were opened in a browser against a throwaway schema, f
 unchanged afterwards. All 321 tests passed with live Ollama, none skipped.
 
 That check found the new pages hidden behind "View 6 more" in the sidebar, so the menu now shows every page.
+
+## Phase 6.1: conversational AI Manager
+
+Work in progress: the full test suite has not yet been completed on the final code.
+
+### What was wrong
+
+"What are the sales expectations" returned past revenue, order counts, staff and stock, marked as complete. The cause was a chain, not one bug:
+
+1. The page was in Adaptive mode, which is the only mode that shows "Selected mode: chat". The default had been the Manager since `e044ccd`, so the
+   mode was chosen by hand or came from a page that was already open.
+2. Adaptive mode sends a single question to the general chat and never reaches the Manager.
+3. The rules knew "expect" and "expected" but not "expectations" or "outlook". "Will tomorrow be busy?" was refused as unavailable.
+4. Chat could not choose the forecast report, so the model picked the general health report.
+5. Completion meant "a report returned rows", not "the question was answered". The Manager failed the same way, with twelve months of history.
+
+### How it works now
+
+`POST /agents/assistant` is the dashboard default.
+
+| Step | Code | What it does |
+|---|---|---|
+| Understand | `app/llm/intent.py` | Rules turn the question into topics, dates, measures and record names, after repairing spelling. One model call places wording the rules cannot; it may only pick from listed topics |
+| Delegate | `app/llm/assistant.py` | Each topic names the agents and typed reports it needs. Only those run. A failed report is tried once more |
+| Read | `app/llm/facts.py` | Reports return evidence lines and the same figures as typed facts |
+| Verify | `judge` in `app/llm/assistant.py` | A part is complete only if the facts it needs exist for the names and dates it named. A reading by the model is never complete |
+| Word | `app/llm/compose.py` | Writes the answer from facts, direct answer first. A figure that is not in the evidence replaces the text with the plain evidence |
+
+- **Forecasts** cover only the dates asked about. With old records the answer says so and shows past averages labelled as history.
+- **What-if questions** run the simulator with stated assumptions and show the same orders without the change. If a rate is missing, it asks.
+- **Follow-ups** use a small context of topics, dates and names that the client sends back. It holds no figures, is ignored for another user or
+  restaurant, and names are checked against current records.
+- **Approved memory** is optional, shown separately, and does not affect the answer.
+- **The earlier modes are unchanged** and sit under "Developer options", so their results stay comparable. Their faults above remain.
+
+**The model does not write answers.** In a trial on eight cross-department answers, `qwen2.5:3b` was told to use only the given facts. At least four
+drafts contained false statements, such as "Paneer and Chicken supplies are sufficient" when both were below their reorder level. All eight passed the figure check,
+so checking figures is not enough to make such text safe.
+
+### Results
+
+104 questions were frozen in `50fa3f1` before any code was written and run once, at `c2f85eb`, on identical read-only copies of the records.
+
+| Measure | New Manager | Earlier Manager | Adaptive | Target |
+|---|---:|---:|---:|---:|
+| Topic understood | 103 of 104 (99%) | not reported | not reported | 90% |
+| Right agents, supported questions | 88 of 90 (98%) | 58 of 90 | 46 of 90 | 95% |
+| Correct, supported questions | 83 of 90 (92%) | 35 of 90 | 25 of 90 | 85% |
+| Correct, all questions | 97 of 104 (93%) | 39 of 104 | 28 of 104 | |
+| Figures found in the evidence | 104 of 104 | 104 of 104 | 104 of 104 | 100% |
+| Marked complete but wrong | 3 of 66 | 22 of 52 | 50 of 73 | far fewer |
+| Old forecast shown as current | 0 | 3 | 4 | 0 |
+| Follow-up questions correct | 12 of 12 | 3 of 12 | 3 of 12 | |
+| Used an agent it did not need | 2 | 18 | 22 | |
+| Median and 95th percentile time | 30 and 380 ms | 36 and 2694 ms | 619 and 1904 ms | |
+| Model calls and tokens per question | 0.02 and 7 | 0.62 and 195 | 0.96 and 873 | |
+
+With the model switched off, the new Manager answered 19 of a 22-question sample correctly. No table changed in any run.
+
+How to read this:
+
+- The same AI assistant wrote the questions and the rules. This favours the new Manager, and the 99% says little about real staff.
+- The older modes were built for different questions. The grader also rejected the wording of 8 correct refusals by the earlier Manager and 7 by Adaptive.
+  Counting those as correct gives 47 and 35 of 104.
+- The model was needed twice in 104 questions. Real wording will need it more often.
+
+The run exposed five general defects, since fixed: spelling repair turned "recorded" into "reorder", "slammed" was not read as a rush, added slots had no result of their own,
+bare "forecast" needed the model, and "what did we take" was unclear. One further miss (h-48) was a correct answer that a too strict pattern rejected. The same questions then gave 103 of 104.
+That is a regression check, not a held-out score.
+
+Driving the dashboard in a browser found more: a suggested question was read as a follow-up to the forecast before it, another suggestion needed the model, and simulated answers were labelled
+as records. All suggestions are now tested to work from rules alone.

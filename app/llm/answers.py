@@ -24,13 +24,22 @@ class Evidence(BaseModel):
     citation: Citation | None = None
     source: Literal["Synthetic demo", "Historical Balaji sales (all dates)", "Restaurant operations", "Restaurant sales (all dates)", "Restaurant document", "Knowledge base",
                     "Forecast from historical Balaji sales", "Forecast from restaurant sales history",
-                    "Forecast from synthetic demo orders", "Forecast from restaurant orders"]
+                    "Forecast from synthetic demo orders", "Forecast from restaurant orders",
+                    "Simulation (hypothetical)"]
     detail: str
 
 
 class Recommendation(BaseModel):
     action: str
     evidence_index: int = Field(ge=0)
+
+
+class Fact(BaseModel):
+    """One evidence line as typed values, so answers are worded and checked without parsing text."""
+    kind: str
+    subject: str
+    values: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
+    evidence: int
 
 
 class Trace(BaseModel):
@@ -54,6 +63,7 @@ class Answer(BaseModel):
     prompt_version: str = VERSION
     empty: bool = False
     resolved: list[str] | None = Field(default=None, exclude=True)  # tool-internal; published in Trace
+    facts: list[Fact] = Field(default_factory=list, exclude=True)  # internal; published by the conversational Manager
 
 
 def render(conn, keys, restaurant_id=1, only=None):

@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app import analytics_service as reports, forecasting
 from app.llm.answers import Answer, Evidence, Trace, render, synthesize
+from app.llm.facts import REPORTS
 
 MAX_CALLS = 4
 MAX_EVIDENCE = 64
@@ -187,6 +188,7 @@ TOOLS = {
     "forecast": Tool("Forecast of units for the next day or seven days.", Forecast, forecast, offered=False),
     "restaurant_health": Tool("Cross-department totals: revenue, transactions, order statuses, available staff, free "
                               "kitchen slots, short ingredients and blocked orders.", Arguments, restaurant_health),
+    **{name: Tool(*parts, offered=False) for name, parts in REPORTS.items()},
 }
 
 
@@ -293,7 +295,7 @@ def execute(state, mode, calls, selected=None, remaining_ms=None):
         raise HTTPException(403, "Insufficient restaurant permissions.")
     timeout = STATEMENT_TIMEOUT_MS if remaining_ms is None else max(1, min(STATEMENT_TIMEOUT_MS, remaining_ms))
     state.conn.exec_driver_sql(f"SET LOCAL statement_timeout = {int(timeout)}")
-    evidence, recommendations, traces = [], [], []
+    evidence, recommendations, traces, facts = [], [], [], []
     evidence_indices = {}
     linked_actions = set()
     answered = False
@@ -311,6 +313,8 @@ def execute(state, mode, calls, selected=None, remaining_ms=None):
             if key not in evidence_indices:
                 evidence_indices[key] = len(evidence)
                 evidence.append(item)
+        facts += [f.model_copy(update={"evidence": evidence_indices[(kept[f.evidence].source, kept[f.evidence].detail)]})
+                  for f in result.facts if f.evidence < len(kept)]
         for rec in result.recommendations:
             if rec.evidence_index >= len(result.evidence):
                 raise HTTPException(502, "Invalid restaurant report evidence.")
@@ -337,5 +341,5 @@ def execute(state, mode, calls, selected=None, remaining_ms=None):
     if reply != "\n\n".join(expected):
         raise HTTPException(502, "Invalid restaurant report evidence.")
     return Answer(status="answered" if answered else "missing_data", reply=reply,
-                  evidence=evidence, recommendations=recommendations, traces=traces,
+                  evidence=evidence, recommendations=recommendations, traces=traces, facts=facts,
                   empty=bool(traces) and all(t.outcome == "empty" for t in traces))

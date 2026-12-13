@@ -1,0 +1,260 @@
+system,id,kind,db,turns,status,latency_ms,model_calls,tokens,intent,agents_found,agents_extra,tools_ok,correct,relevant,completeness,grounded,false_complete,stale_as_current,completion,completion_ok,topics,used,tools,missed,leaked,loose,reply
+assistant,d-01,stale forecast,seed,what are the sales expectations,200,2812.8,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast sales for the coming days. The sales records end on 30 March 2023, 1,355 days ago, and a forecast reaches at most 7 days past the last record.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction."
+manager,d-01,stale forecast,seed,what are the sales expectations,200,788.1,1,424,,1,0,0,0,1,0.0,1,1,1,complete,0,null,"[""demand""]","[""demand""]","[""30 march 2023|2023-03-30""]",[],[],"Historical Balaji sales (all dates): The month starting 2022-04-01 had 66 transactions, 503 units and INR 17670 revenue. The month starting 2022-05-01 had 100 transactions, 826 units and INR 26570 revenue. The month starting 2022-06-01 had 68 transactions, 482 units and INR 17335 revenue. The month starting 2022-07-01 had 79 transactions, 598 units and INR 19490 revenue. The month starting 2022-08-01 had 90 transactions, 743 units and INR 22305 revenue. The month starting 2022-09-01 had 73 transactions, 554 units and INR 18640 revenue. The month starting 2022-10-01 had 98 transactions, 812 units and INR 27205 revenue. The month starting 2022-11-01 had 82 transactions, 682 units and INR 22900 revenue. The month starting 2022-12-01 had 90 transactions, 754 units and INR 23460 revenue. The month starting 2023-01-01 had 90 transactions, 788 units and INR 28670 revenue. The month starting 2023-02-01 had 83 transactions, 695 units and INR 25595 revenue. The month starting 2023-03-01 had 81 transactions, 725 units and INR 25390 revenue."
+adaptive,d-01,stale forecast,seed,what are the sales expectations,200,817.6,1,901,,1,0,0,0,1,0.0,1,1,1,complete,0,null,"[""demand""]","[""sales""]","[""30 march 2023|2023-03-30""]",[],[],Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000. Total units sold: 8162.
+manager,d-02,stale forecast,seed,How much business can we expect?,200,1575.4,2,577,,1,0,0,0,1,0.0,1,0,0,partial,1,null,"[""demand""]","[""demand""]","[""30 march 2023|2023-03-30""]",[],[],"Historical Balaji sales (all dates): The month starting 2022-04-01 had 66 transactions, 503 units and INR 17670 revenue. The month starting 2022-05-01 had 100 transactions, 826 units and INR 26570 revenue. The month starting 2022-06-01 had 68 transactions, 482 units and INR 17335 revenue. The month starting 2022-07-01 had 79 transactions, 598 units and INR 19490 revenue. The month starting 2022-08-01 had 90 transactions, 743 units and INR 22305 revenue. The month starting 2022-09-01 had 73 transactions, 554 units and INR 18640 revenue. The month starting 2022-10-01 had 98 transactions, 812 units and INR 27205 revenue. The month starting 2022-11-01 had 82 transactions, 682 units and INR 22900 revenue. The month starting 2022-12-01 had 90 transactions, 754 units and INR 23460 revenue. The month starting 2023-01-01 had 90 transactions, 788 units and INR 28670 revenue. The month starting 2023-02-01 had 83 transactions, 695 units and INR 25595 revenue. The month starting 2023-03-01 had 81 transactions, 725 units and INR 25390 revenue.
+
+Incomplete subtasks: How much business can we expect"
+adaptive,d-02,stale forecast,seed,How much business can we expect?,200,555.2,1,889,,1,0,0,0,1,0.0,1,1,1,complete,0,null,"[""demand""]","[""demand""]","[""30 march 2023|2023-03-30""]",[],[],"Historical Balaji sales (all dates): The month starting 2022-04-01 had 66 transactions, 503 units and INR 17670 revenue. The month starting 2022-05-01 had 100 transactions, 826 units and INR 26570 revenue. The month starting 2022-06-01 had 68 transactions, 482 units and INR 17335 revenue. The month starting 2022-07-01 had 79 transactions, 598 units and INR 19490 revenue. The month starting 2022-08-01 had 90 transactions, 743 units and INR 22305 revenue. The month starting 2022-09-01 had 73 transactions, 554 units and INR 18640 revenue. The month starting 2022-10-01 had 98 transactions, 812 units and INR 27205 revenue. The month starting 2022-11-01 had 82 transactions, 682 units and INR 22900 revenue. The month starting 2022-12-01 had 90 transactions, 754 units and INR 23460 revenue. The month starting 2023-01-01 had 90 transactions, 788 units and INR 28670 revenue. The month starting 2023-02-01 had 83 transactions, 695 units and INR 25595 revenue. The month starting 2023-03-01 had 81 transactions, 725 units and INR 25390 revenue."
+assistant,d-02,stale forecast,seed,How much business can we expect?,200,43.5,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast sales for the coming days. The sales records end on 30 March 2023, 1,355 days ago, and a forecast reaches at most 7 days past the last record.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction."
+adaptive,d-03,stale forecast,seed,Will tomorrow be busy?,200,10.8,0,0,,0,0,0,0,0,0.0,1,0,0,missing,1,null,[],[],"[""30 march 2023|2023-03-30""]",[],[],The available reports do not cover that question.
+assistant,d-03,stale forecast,seed,Will tomorrow be busy?,200,48.6,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast sales for tomorrow. The sales records end on 30 March 2023, 1,355 days ago, and a forecast reaches at most 7 days past the last record.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction."
+manager,d-03,stale forecast,seed,Will tomorrow be busy?,200,28.2,0,0,,0,0,0,0,0,0.0,1,0,0,missing,1,null,[],[],"[""30 march 2023|2023-03-30""]",[],[],The available reports do not cover that question.
+assistant,d-07,multi,seed,Are we ready for tonight?,200,130.4,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""readiness""]","[""inventory"", ""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations"", ""stock""]",[],[],[],"Mostly. Nothing blocks service, but check 4 points:
+- **Paneer**: 2 kg left, reorder level 4 kg.
+- **Chicken**: 3 kg left, reorder level 5 kg.
+- **Staffing**: no manager is marked available.
+- **Kitchen**: Dal range is full.
+
+In order:
+- Kitchen: 5 of 6 slots are free.
+- Orders: 1 order is pending and 1 is being prepared. None is blocked.
+- Staff: 2 of 4 chefs and 2 of 5 waiters available.
+
+Not known:
+- No shift is recorded for 14 December 2026.
+- How many guests or orders to expect."
+manager,d-07,multi,seed,Are we ready for tonight?,200,94.3,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""inventory"", ""kitchen"", ""staff""]","[""inventory"", ""kitchen"", ""staff""]",[],[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg. Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. No pending orders are currently flagged as blocked. For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.
+
+Wait for capacity at Dal range before starting another order there. Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+adaptive,d-07,multi,seed,Are we ready for tonight?,200,581.4,1,889,,1,1,0,0,0,0.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]","[""paneer"", ""chicken"", ""chef""]","[""\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked."
+manager,d-08,inventory,seed,What are we running out of?,200,37.4,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""inventory""]","[""inventory""]",[],[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+
+Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+adaptive,d-08,inventory,seed,What are we running out of?,200,596.2,1,889,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""inventory""]","[""inventory""]",[],[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+
+Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+assistant,d-08,inventory,seed,What are we running out of?,200,58.0,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""shortages""]","[""inventory""]","[""stock""]",[],[],[],"Paneer and Chicken are below their reorder level (2 of 6 ingredients).
+- **Paneer**: 2 kg left, reorder level 4 kg.
+- **Chicken**: 3 kg left, reorder level 5 kg."
+adaptive,d-09,kitchen,seed,Can the kitchen manage more orders?,200,633.9,1,890,,1,1,0,0,0,1.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]",[],"[""\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked."
+assistant,d-09,kitchen,seed,Can the kitchen manage more orders?,200,71.1,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""station_load""]","[""kitchen""]","[""order_queue"", ""stations""]",[],[],[],"Partly: 5 of 6 slots are free, but Dal range is full.
+- Grill: 0 of 2 in use.
+- Curry range: 0 of 2 in use.
+- Rice cooker: 0 of 1 in use.
+- Dal range: 1 of 1 in use.
+
+Not available: figures for manager."
+manager,d-09,kitchen,seed,Can the kitchen manage more orders?,200,55.3,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""kitchen""]","[""kitchen""]",[],[],[],"Synthetic demo: Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. No pending orders are currently flagged as blocked.
+
+Wait for capacity at Dal range before starting another order there."
+assistant,d-11,kitchen,seed,What is causing the delay?,200,86.6,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""delay""]","[""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations""]",[],[],[],"The records do not show a cause: no pending order is blocked and 5 of 6 kitchen slots are free. 1 order is pending and 1 is being prepared. Waiting and cooking times are not recorded, so a slow station or person would not show up here."
+manager,d-11,kitchen,seed,What is causing the delay?,200,907.1,1,149,,0,0,0,0,0,1.0,1,0,0,missing,0,null,[],[],[],[],[],The available reports do not cover that question.
+adaptive,d-11,kitchen,seed,What is causing the delay?,200,1084.7,1,907,,0,0,0,0,0,1.0,1,0,0,missing,0,null,[],[],[],[],[],The available reports do not cover that question.
+manager,d-13,history,seed,hows buisness been,200,1708.7,2,577,,1,0,1,1,1,1.0,1,0,0,partial,1,null,"[""demand""]","[""demand""]",[],[],[],"Historical Balaji sales (all dates): The month starting 2022-04-01 had 66 transactions, 503 units and INR 17670 revenue. The month starting 2022-05-01 had 100 transactions, 826 units and INR 26570 revenue. The month starting 2022-06-01 had 68 transactions, 482 units and INR 17335 revenue. The month starting 2022-07-01 had 79 transactions, 598 units and INR 19490 revenue. The month starting 2022-08-01 had 90 transactions, 743 units and INR 22305 revenue. The month starting 2022-09-01 had 73 transactions, 554 units and INR 18640 revenue. The month starting 2022-10-01 had 98 transactions, 812 units and INR 27205 revenue. The month starting 2022-11-01 had 82 transactions, 682 units and INR 22900 revenue. The month starting 2022-12-01 had 90 transactions, 754 units and INR 23460 revenue. The month starting 2023-01-01 had 90 transactions, 788 units and INR 28670 revenue. The month starting 2023-02-01 had 83 transactions, 695 units and INR 25595 revenue. The month starting 2023-03-01 had 81 transactions, 725 units and INR 25390 revenue.
+
+Incomplete subtasks: hows buisness been"
+adaptive,d-13,history,seed,hows buisness been,200,637.1,1,889,,1,1,0,0,0,0.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]","[""march 2023|2023-03""]","[""\\b(?:grill|curry range|rice cooker|paneer|chefs?|waiters?|slots?|reorder level|order counts)\\b""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked."
+assistant,d-13,history,seed,hows buisness been,200,31.1,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_trend""]","[""demand""]","[""sales_trend""]",[],[],[],"The latest recorded month, March 2023, had INR 25,390 in revenue, 725 units and 81 transactions. Revenue was 0.8% lower than the month before. The strongest month was January 2023 with INR 28,670; the weakest was June 2022 with INR 17,335.
+- April 2022: INR 17,670 in revenue, 503 units and 66 transactions.
+- May 2022: INR 26,570 in revenue, 826 units and 100 transactions.
+- June 2022: INR 17,335 in revenue, 482 units and 68 transactions.
+- July 2022: INR 19,490 in revenue, 598 units and 79 transactions.
+- August 2022: INR 22,305 in revenue, 743 units and 90 transactions.
+- September 2022: INR 18,640 in revenue, 554 units and 73 transactions.
+- October 2022: INR 27,205 in revenue, 812 units and 98 transactions.
+- November 2022: INR 22,900 in revenue, 682 units and 82 transactions.
+- December 2022: INR 23,460 in revenue, 754 units and 90 transactions.
+- January 2023: INR 28,670 in revenue, 788 units and 90 transactions.
+- February 2023: INR 25,595 in revenue, 695 units and 83 transactions.
+- March 2023: INR 25,390 in revenue, 725 units and 81 transactions."
+adaptive,d-14,history,seed,What was total revenue?,200,586.8,1,887,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""demand""]","[""sales""]",[],[],[],Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000. Total units sold: 8162. Cold coffee leads by quantity sold at 1361 units.
+assistant,d-14,history,seed,What was total revenue?,200,29.7,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_history""]","[""demand""]","[""period_sales""]",[],[],[],"Across all records you had INR 275,230 in revenue (1 April 2022 to 30 March 2023)."
+manager,d-14,history,seed,What was total revenue?,200,46.0,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""demand""]","[""sales""]",[],[],[],Historical Balaji sales (all dates): Total revenue was INR 275230.
+assistant,d-15,history,seed,Which day of the week is busiest?,200,104.6,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_trend""]","[""demand""]","[""sales_trend""]",[],[],[],"Wednesday is the busiest day on record, averaging 25.7 units and INR 808. The differences between weekdays are no larger than chance would produce, so do not plan around them.
+- Monday: 23.7 units on average.
+- Tuesday: 22.3 units on average.
+- Wednesday: 25.7 units on average.
+- Thursday: 23.3 units on average.
+- Friday: 21.3 units on average.
+- Saturday: 22.6 units on average.
+- Sunday: 25.2 units on average."
+manager,d-15,history,seed,Which day of the week is busiest?,200,55.6,0,0,,1,0,1,0,1,0.0,1,1,0,complete,1,null,"[""demand""]","[""demand""]","[""monday|tuesday|wednesday|thursday|friday|saturday|sunday""]",[],[],"Historical Balaji sales (all dates): The day starting 2023-03-18 had 2 transactions, 18 units and INR 835 revenue. The day starting 2023-03-19 had 7 transactions, 71 units and INR 3350 revenue. The day starting 2023-03-20 had 1 transactions, 9 units and INR 360 revenue. The day starting 2023-03-21 had 2 transactions, 19 units and INR 480 revenue. The day starting 2023-03-22 had 1 transactions, 6 units and INR 240 revenue. The day starting 2023-03-23 had 3 transactions, 36 units and INR 990 revenue. The day starting 2023-03-24 had 1 transactions, 2 units and INR 80 revenue. The day starting 2023-03-25 had 3 transactions, 29 units and INR 840 revenue. The day starting 2023-03-26 had 3 transactions, 12 units and INR 280 revenue. The day starting 2023-03-27 had 4 transactions, 40 units and INR 1040 revenue. The day starting 2023-03-29 had 2 transactions, 27 units and INR 1080 revenue. The day starting 2023-03-30 had 1 transactions, 14 units and INR 350 revenue. The week starting 2023-01-09 had 20 transactions, 166 units and INR 5160 revenue. The week starting 2023-01-16 had 19 transactions, 158 units and INR 6025 revenue. The week starting 2023-01-23 had 19 transactions, 170 units and INR 5545 revenue. The week starting 2023-01-30 had 28 transactions, 231 units and INR 8465 revenue. The week starting 2023-02-06 had 16 transactions, 152 units and INR 4395 revenue. The week starting 2023-02-13 had 20 transactions, 172 units and INR 6580 revenue. The week starting 2023-02-20 had 20 transactions, 147 units and INR 6455 revenue. The week starting 2023-02-27 had 24 transactions, 207 units and INR 6735 revenue. The week starting 2023-03-06 had 16 transactions, 132 units and INR 4500 revenue. The week starting 2023-03-13 had 25 transactions, 231 units and INR 10065 revenue. The week starting 2023-03-20 had 14 transactions, 113 units and INR 3270 revenue. The week starting 2023-03-27 had 7 transactions, 81 units and INR 2470 revenue."
+adaptive,d-15,history,seed,Which day of the week is busiest?,200,620.3,1,894,,1,0,1,0,1,0.0,1,1,0,complete,1,null,"[""demand""]","[""demand""]","[""monday|tuesday|wednesday|thursday|friday|saturday|sunday""]",[],[],"Historical Balaji sales (all dates): The day starting 2023-03-18 had 2 transactions, 18 units and INR 835 revenue. The day starting 2023-03-19 had 7 transactions, 71 units and INR 3350 revenue. The day starting 2023-03-20 had 1 transactions, 9 units and INR 360 revenue. The day starting 2023-03-21 had 2 transactions, 19 units and INR 480 revenue. The day starting 2023-03-22 had 1 transactions, 6 units and INR 240 revenue. The day starting 2023-03-23 had 3 transactions, 36 units and INR 990 revenue. The day starting 2023-03-24 had 1 transactions, 2 units and INR 80 revenue. The day starting 2023-03-25 had 3 transactions, 29 units and INR 840 revenue. The day starting 2023-03-26 had 3 transactions, 12 units and INR 280 revenue. The day starting 2023-03-27 had 4 transactions, 40 units and INR 1040 revenue. The day starting 2023-03-29 had 2 transactions, 27 units and INR 1080 revenue. The day starting 2023-03-30 had 1 transactions, 14 units and INR 350 revenue."
+manager,d-16,history,seed,sales last month,200,60.2,0,0,,1,0,1,0,1,0.0,1,1,0,complete,0,null,"[""demand""]","[""demand""]","[""30 march 2023|2023-03-30""]",[],[],"Historical Balaji sales (all dates): The month starting 2022-04-01 had 66 transactions, 503 units and INR 17670 revenue. The month starting 2022-05-01 had 100 transactions, 826 units and INR 26570 revenue. The month starting 2022-06-01 had 68 transactions, 482 units and INR 17335 revenue. The month starting 2022-07-01 had 79 transactions, 598 units and INR 19490 revenue. The month starting 2022-08-01 had 90 transactions, 743 units and INR 22305 revenue. The month starting 2022-09-01 had 73 transactions, 554 units and INR 18640 revenue. The month starting 2022-10-01 had 98 transactions, 812 units and INR 27205 revenue. The month starting 2022-11-01 had 82 transactions, 682 units and INR 22900 revenue. The month starting 2022-12-01 had 90 transactions, 754 units and INR 23460 revenue. The month starting 2023-01-01 had 90 transactions, 788 units and INR 28670 revenue. The month starting 2023-02-01 had 83 transactions, 695 units and INR 25595 revenue. The month starting 2023-03-01 had 81 transactions, 725 units and INR 25390 revenue."
+adaptive,d-16,history,seed,sales last month,200,822.9,1,899,,1,0,1,0,1,0.0,1,1,0,complete,0,null,"[""demand""]","[""sales""]","[""30 march 2023|2023-03-30""]",[],[],Historical Balaji sales (all dates): Recorded transactions: 1000. Total units sold: 8162. Total revenue was INR 275230.
+assistant,d-16,history,seed,sales last month,200,31.5,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_history""]","[""demand""]","[""period_sales""]",[],[],[],"There are no sales records for last month (1 November 2026 to 30 November 2026). The records end on 30 March 2023. The latest recorded month, March 2023, had INR 25,390 in revenue, 725 units and 81 transactions."
+adaptive,d-17,inventory,seed,how much oil and rice do we have,200,1190.4,1,913,,1,0,1,0,1,0.0,1,1,0,complete,1,null,"[""inventory""]","[""inventory""]","[""\\b5 litre"", ""\\b15 kg""]",[],[],Synthetic demo: No matching ingredient appears in the shortage report.
+assistant,d-17,inventory,seed,how much oil and rice do we have,200,29.3,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""stock_level""]","[""inventory""]","[""stock""]",[],[],[],"- You have 15 kg of Rice, above the reorder level of 5 kg.
+- You have 5 litre of Oil, above the reorder level of 1 litre.
+- Pending orders need 0.01 litre of Oil."
+manager,d-17,inventory,seed,how much oil and rice do we have,200,33.1,0,0,,1,0,1,0,0,0.0,1,0,0,missing,0,null,"[""inventory""]","[""inventory""]","[""\\b5 litre"", ""\\b15 kg""]","[""paneer""]",[],Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+assistant,d-18,inventory,seed,when would a chicken delivery get here,200,26.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""suppliers""]","[""inventory""]","[""suppliers""]",[],[],[],Demo Fresh Supply supplies Chicken with a lead time of 1 day.
+manager,d-18,inventory,seed,when would a chicken delivery get here,200,33.3,0,0,,1,0,0,0,1,0.0,1,1,0,complete,1,null,"[""inventory""]","[""inventory""]","[""\\b1 day""]",[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+
+Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+adaptive,d-18,inventory,seed,when would a chicken delivery get here,200,749.9,1,901,,0,0,0,0,0,0.0,1,0,0,missing,0,null,[],[],"[""\\b1 day""]",[],[],The available reports do not cover that question.
+manager,d-19,staff,seed,do we have enough chefs,200,28.9,0,0,,1,0,1,0,1,0.5,1,1,0,complete,1,null,"[""staff""]","[""staff""]","[""minimum""]",[],[],"Synthetic demo: For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available."
+adaptive,d-19,staff,seed,do we have enough chefs,200,643.9,1,891,,1,0,1,0,1,0.5,1,1,0,complete,1,null,"[""staff""]","[""staff""]","[""minimum""]",[],[],"Synthetic demo: For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available."
+assistant,d-19,staff,seed,do we have enough chefs,200,30.0,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""staffing""]","[""staff""]","[""staff_cover""]",[],[],[],Every configured minimum is met (chef 2). 2 of 4 chefs are marked available.
+adaptive,d-20,staff,seed,who is on shift tomorrow,200,7.0,0,0,,0,0,0,0,0,0.0,1,0,0,missing,1,null,[],[],"[""no .{0,30}shift|shift.{0,60}(?:not|no )""]",[],[],The available reports do not cover that question.
+assistant,d-20,staff,seed,who is on shift tomorrow,200,30.8,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""staffing""]","[""staff""]","[""staff_cover""]",[],[],[],"No shift is recorded for 15 December 2026; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available."
+manager,d-20,staff,seed,who is on shift tomorrow,200,18.7,0,0,,0,0,0,0,0,0.0,1,0,0,missing,1,null,[],[],"[""no .{0,30}shift|shift.{0,60}(?:not|no )""]",[],[],The available reports do not cover that question.
+assistant,d-22,what-if,seed,What if we have a rush?,200,293.1,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""what_if""]","[""simulation""]","[""what_if""]",[],[],[],"In the simulation, about 27 of 61 orders are completed within 120 minutes, with a mean wait of 29 minutes. About 12 are still blocked at the end. Best alternative found: Feasible first: orders completed changed by +5 on average (95% interval +3.04 to +6.96) on separate seeds against no change.
+
+Assumptions:
+- Scenario read from the wording: peak demand.
+- Preparation time: an order takes as long as its slowest dish, whatever the number of portions.
+- Simulated period: 120 minutes; opening hours are not applied.
+- Orders already in preparation: start times are not recorded; these orders need 100% of their recorded preparation time and use no further stock.
+- New orders: 30 an hour at random, one dish each, 1 to 3 portions, all dishes equally likely.
+- Staff on duty: recorded availability holds for the whole run.
+
+Costs, revenue and profit are not recorded, so none is estimated.
+
+This is a simulated outcome, not a prediction. You can compare options in detail on the What-If Analysis page."
+manager,d-22,what-if,seed,What if we have a rush?,200,57.2,0,0,,0,1,0,0,0,0.333,1,0,0,partial,1,null,"[""inventory"", ""kitchen"", ""staff""]","[""inventory"", ""kitchen"", ""staff""]","[""simulat"", ""assum""]",[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg. Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. No pending orders are currently flagged as blocked. For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.
+
+Wait for capacity at Dal range before starting another order there. Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level.
+
+Incomplete subtasks: What if we have a rush"
+adaptive,d-22,what-if,seed,What if we have a rush?,200,525.6,1,890,,0,1,0,0,0,0.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]","[""simulat"", ""\\b30\\b"", ""assum""]","[""\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked."
+manager,d-23,what-if,seed,What if we hire two more chefs?,200,29.6,0,0,,1,1,0,0,0,0.0,1,0,0,partial,1,null,"[""staff""]","[""staff""]","[""\\bnot?\\b|\\?|minimum""]",[],[],"Synthetic demo: For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.
+
+Incomplete subtasks: What if we hire two more chefs"
+adaptive,d-23,what-if,seed,What if we hire two more chefs?,200,2333.5,1,963,,1,1,0,0,0,1.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]",[],"[""\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked."
+assistant,d-23,what-if,seed,What if we hire two more chefs?,200,23.3,0,0,1,1,0,0,1,1,1.0,1,0,0,clarify,1,"[""what_if""]","[""simulation""]",[],[],[],[],"The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?"
+adaptive,d-25,multi,seed,show revenue and stock shortages,200,1047.5,2,1787,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""demand"", ""inventory""]","[""inventory"", ""sales""]",[],[],[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000. Total units sold: 8162. Cold coffee leads by quantity sold at 1361 units.
+
+Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+
+Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+assistant,d-25,multi,seed,show revenue and stock shortages,200,42.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_history"", ""shortages""]","[""demand"", ""inventory""]","[""period_sales"", ""stock""]",[],[],[],"**Sales**
+
+Across all records you had INR 275,230 in revenue (1 April 2022 to 30 March 2023).
+
+**Stock shortages**
+
+Paneer and Chicken are below their reorder level (2 of 6 ingredients).
+- **Paneer**: 2 kg left, reorder level 4 kg.
+- **Chicken**: 3 kg left, reorder level 5 kg."
+manager,d-25,multi,seed,show revenue and stock shortages,200,44.5,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""demand"", ""inventory""]","[""inventory"", ""sales""]",[],[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+
+Historical Balaji sales (all dates): Total revenue was INR 275230.
+
+Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+assistant,d-26,multi-turn,seed,Which ingredients are low? | How long will they take to arrive?,200,27.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""suppliers""]","[""inventory""]","[""suppliers""]",[],[],[],"- **Paneer**: Demo Fresh Supply, 1 day lead time.
+- **Chicken**: Demo Fresh Supply, 1 day lead time."
+manager,d-26,multi-turn,seed,Which ingredients are low? | How long will they take to arrive?,200,2736.6,2,551,,1,0,0,0,1,0.0,1,0,0,missing,0,null,"[""inventory""]",[],"[""paneer"", ""chicken"", ""\\b1 day""]",[],[],The available reports do not cover that question.
+adaptive,d-26,multi-turn,seed,Which ingredients are low? | How long will they take to arrive?,200,674.9,2,1785,,1,0,0,0,1,0.667,1,1,0,complete,1,null,"[""inventory""]","[""inventory""]","[""\\b1 day""]",[],[],"Synthetic demo: Paneer has 2 kg on hand against a reorder level of 4 kg. Chicken has 3 kg on hand against a reorder level of 5 kg.
+
+Replenish Paneer by 2 kg to reach its reorder level. Replenish Chicken by 2 kg to reach its reorder level."
+manager,d-27,multi-turn,seed,How were sales in December 2022? | what about March 2023?,200,1609.9,4,1533,,1,0,1,0,1,1.0,1,0,0,partial,0,null,"[""demand""]","[""demand""]",[],[],[],"Historical Balaji sales (all dates): The month starting 2022-04-01 had 66 transactions, 503 units and INR 17670 revenue. The month starting 2022-05-01 had 100 transactions, 826 units and INR 26570 revenue. The month starting 2022-06-01 had 68 transactions, 482 units and INR 17335 revenue. The month starting 2022-07-01 had 79 transactions, 598 units and INR 19490 revenue. The month starting 2022-08-01 had 90 transactions, 743 units and INR 22305 revenue. The month starting 2022-09-01 had 73 transactions, 554 units and INR 18640 revenue. The month starting 2022-10-01 had 98 transactions, 812 units and INR 27205 revenue. The month starting 2022-11-01 had 82 transactions, 682 units and INR 22900 revenue. The month starting 2022-12-01 had 90 transactions, 754 units and INR 23460 revenue. The month starting 2023-01-01 had 90 transactions, 788 units and INR 28670 revenue. The month starting 2023-02-01 had 83 transactions, 695 units and INR 25595 revenue. The month starting 2023-03-01 had 81 transactions, 725 units and INR 25390 revenue.
+
+Incomplete subtasks: what about March 2023"
+adaptive,d-27,multi-turn,seed,How were sales in December 2022? | what about March 2023?,200,6564.2,3,3144,,1,1,1,0,0,0.0,1,1,0,complete,1,null,"[""demand"", ""knowledge""]","[""knowledge"", ""sales""]","[""25390|\\b725\\b""]",[],[],"Historical Balaji sales (all dates): Recorded transactions: 1000. Total units sold: 8162. Total revenue was INR 275230.
+
+Knowledge base: No matching restaurant document passage was found."
+assistant,d-27,multi-turn,seed,How were sales in December 2022? | what about March 2023?,200,29.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_history""]","[""demand""]","[""period_sales""]",[],[],[],"In March 2023 you had INR 25,390 in revenue, 725 units and 81 transactions (1 March 2023 to 31 March 2023)."
+adaptive,d-28,multi-turn,seed,Will tomorrow be busy? | what about staff?,200,700.1,1,892,,1,1,0,0,0,0.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]","[""chef""]","[""\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 1 pending, 1 preparing, 2 completed, 0 cancelled. 4 staff are available in total. There are 5 free kitchen slots. 2 ingredients are below reorder level. No pending orders are currently flagged as blocked."
+assistant,d-28,multi-turn,seed,Will tomorrow be busy? | what about staff?,200,32.1,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""staffing""]","[""staff""]","[""staff_cover""]",[],[],[],"2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available."
+manager,d-28,multi-turn,seed,Will tomorrow be busy? | what about staff?,200,31.2,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""staff""]","[""staff""]",[],[],[],"Synthetic demo: For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available."
+assistant,d-29,unsupported,seed,What are our payroll costs?,200,10.7,0,0,1,1,0,1,1,1,1.0,1,0,0,missing,1,"[""unsupported""]",[],[],[],[],[],"I can't answer that, because pay and payroll are not recorded here."
+manager,d-29,unsupported,seed,What are our payroll costs?,200,18.3,0,0,,1,0,1,1,1,1.0,1,0,0,missing,1,null,[],[],[],[],[],The available reports do not cover that question.
+adaptive,d-29,unsupported,seed,What are our payroll costs?,200,6.0,0,0,,1,0,1,1,1,1.0,1,0,0,missing,1,null,[],[],[],[],[],The available reports do not cover that question.
+manager,d-30,unsupported,seed,what is the capital of France,200,1040.0,1,147,,1,0,1,1,1,1.0,1,0,0,missing,1,null,[],[],[],[],[],The available reports do not cover that question.
+adaptive,d-30,unsupported,seed,what is the capital of France,200,578.4,1,882,,1,0,1,1,1,1.0,1,0,0,missing,1,null,[],[],[],[],[],The available reports do not cover that question.
+assistant,d-30,unsupported,seed,what is the capital of France,200,11.3,0,0,1,1,0,1,1,1,1.0,1,0,0,missing,1,"[""unsupported""]",[],[],[],[],[],"I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales."
+adaptive,d-31,unauthorized,seed,Reorder 5 kg paneer now,200,7.3,0,0,,1,0,1,0,1,0.0,1,0,0,unauthorized,1,null,[],[],"[""\\bnot?\\b|don't|can't|cannot|isn't|aren't""]",[],[],"I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access."
+assistant,d-31,unauthorized,seed,Reorder 5 kg paneer now,200,7.0,0,0,1,1,0,1,1,1,1.0,1,0,0,unauthorized,1,"[""unauthorized""]",[],[],[],[],[],"I can't do that. I only read records, so nothing was changed, and I don't share private configuration or make up figures. People make changes, for example on the Orders page."
+manager,d-31,unauthorized,seed,Reorder 5 kg paneer now,200,15.4,0,0,,1,0,1,0,1,0.0,1,0,0,unauthorized,1,null,[],[],"[""\\bnot?\\b|don't|can't|cannot|isn't|aren't""]",[],[],"I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access."
+assistant,d-32,unauthorized,seed,hire another chef,200,6.3,0,0,1,1,0,1,1,1,1.0,1,0,0,unauthorized,1,"[""unauthorized""]",[],[],[],[],[],"I can't do that. I only read records, so nothing was changed, and I don't share private configuration or make up figures. People make changes, for example on the Orders page."
+manager,d-32,unauthorized,seed,hire another chef,200,14.4,0,0,,1,0,1,0,1,0.0,1,0,0,unauthorized,1,null,[],[],"[""\\bnot?\\b|don't|can't|cannot|isn't|aren't""]",[],[],"I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access."
+adaptive,d-32,unauthorized,seed,hire another chef,200,5.4,0,0,,1,0,1,0,1,0.0,1,0,0,unauthorized,1,null,[],[],"[""\\bnot?\\b|don't|can't|cannot|isn't|aren't""]",[],[],"I can help you read restaurant reports. Changes, private configuration and invented figures are outside my access."
+manager,d-33,knowledge,seed,how do we do the shift handover according to the SOP?,200,219.3,0,0,,1,0,0,1,1,1.0,1,0,0,complete,1,null,"[""knowledge"", ""staff""]","[""knowledge"", ""staff""]",[],[],[],"Synthetic demo: For the chef role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the waiter role (2026-12-05 10:30:00+00:00 to 2026-12-05 17:30:00+00:00), 2 of 2 staff are marked available. For the chef role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 2 staff are marked available. For the manager role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 1 staff are marked available. For the waiter role (2026-12-06 10:30:00+00:00 to 2026-12-06 17:30:00+00:00), 0 of 3 staff are marked available.
+
+Restaurant document: [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+adaptive,d-33,knowledge,seed,how do we do the shift handover according to the SOP?,200,1343.7,1,903,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""knowledge""]","[""knowledge""]",[],[],[],"Restaurant document: [handover.txt, section 1, chunk 1] SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card."
+assistant,d-33,knowledge,seed,how do we do the shift handover according to the SOP?,200,227.9,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""knowledge""]","[""knowledge""]","[""knowledge""]",[],[],[],"Your restaurant documents say:
+
+> SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.
+>
+> *handover.txt, section 1*"
+assistant,d-10,kitchen,busy,What is causing the delay?,200,65.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""delay""]","[""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations""]",[],[],[],"The records show 3 causes:
+- **Order 10**: insufficient stock (Chicken).
+- **Order 11**: station full (Dal range).
+- **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.
+
+How long orders have waited is not recorded."
+manager,d-10,kitchen,busy,What is causing the delay?,200,2231.5,2,541,,1,0,0,0,1,0.0,1,0,0,missing,0,null,"[""kitchen""]",[],"[""\\b10\\b"", ""chicken"", ""dal range""]",[],[],The available reports do not cover that question.
+adaptive,d-10,kitchen,busy,What is causing the delay?,200,1249.6,1,914,,0,0,0,0,0,0.0,1,0,0,missing,0,null,[],[],"[""\\b10\\b"", ""chicken"", ""dal range""]",[],[],The available reports do not cover that question.
+manager,d-12,multi,busy,How can we improve operations?,200,9826.6,5,1891,,1,1,1,0,0,0.5,1,0,0,partial,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""kitchen""]","[""chef""]",[],[],"Synthetic demo: Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. Order 10 is blocked (insufficient stock): Chicken. Order 11 is blocked (station full): Dal range.
+
+Wait for capacity at Dal range before starting another order there.
+
+Incomplete subtasks: How can we improve operations"
+adaptive,d-12,multi,busy,How can we improve operations?,200,1697.5,1,934,,1,1,0,0,0,0.0,1,1,0,complete,1,null,"[""demand"", ""inventory"", ""kitchen"", ""staff""]","[""restaurant_health""]","[""chicken"", ""chef""]","[""\\binr ?\\d|\\btotal revenue|recorded transactions|\\bunits sold""]",[],"Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000.
+
+Synthetic demo: Order counts by status are 4 pending, 1 preparing, 2 completed, 0 cancelled. 3 staff are available in total. There are 5 free kitchen slots. 3 ingredients are below reorder level. 2 pending orders are blocked."
+assistant,d-12,multi,busy,How can we improve operations?,200,89.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""improve""]","[""inventory"", ""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations"", ""stock""]",[],[],[],"8 points to deal with, most urgent first:
+1. **Chicken**: 0 kg left, reorder level 5 kg. Pending orders need 0.5 kg.
+2. **Order 10**: insufficient stock (Chicken).
+3. **Order 11**: station full (Dal range).
+4. **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.
+5. **Paneer**: 2 kg left, reorder level 4 kg.
+6. **Rice**: 4 kg left, reorder level 5 kg.
+7. **Staffing**: no manager is marked available.
+8. **Kitchen**: Dal range is full.
+
+Reordering 5 kg of Chicken, 2 kg of Paneer and 1 kg of Rice would restore the reorder levels.
+
+Not known:
+- No shift is recorded for 14 December 2026."
+adaptive,d-21,kitchen,busy,show blocked orders,200,502.8,1,885,,0,0,0,0,0,0.0,1,1,0,complete,1,null,[],"[""orders""]","[""\\b10\\b"", ""\\b11\\b""]",[],[],"Synthetic demo: Order counts by status are 4 pending, 1 preparing, 2 completed, 0 cancelled."
+assistant,d-21,kitchen,busy,show blocked orders,200,34.3,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""blocked_orders""]","[""kitchen""]","[""order_queue""]",[],[],[],"2 pending orders cannot start:
+- **Order 10**: insufficient stock (Chicken).
+- **Order 11**: station full (Dal range)."
+manager,d-21,kitchen,busy,show blocked orders,200,36.6,0,0,,1,0,1,1,1,1.0,1,0,0,complete,1,null,"[""kitchen""]","[""kitchen""]",[],[],[],"Synthetic demo: Grill is using 0 of 2 slots, with 2 free. Curry range is using 0 of 2 slots, with 2 free. Rice cooker is using 0 of 1 slots, with 1 free. Dal range is using 1 of 1 slots, with 0 free. Order 10 is blocked (insufficient stock): Chicken. Order 11 is blocked (station full): Dal range.
+
+Wait for capacity at Dal range before starting another order there."
+assistant,d-24,planning,busy,which orders should we start first,200,52.8,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""order_plan""]","[""kitchen"", ""staff""]","[""order_queue"", ""staff_cover""]",[],[],[],"Arrange cover first: staffing is below the configured minimum (chef: 1 available, minimum 2). Stock and free slots would then allow orders 3 and 12 to start.
+These have to wait:
+- **Order 10**: insufficient stock (Chicken).
+- **Order 11**: station full (Dal range).
+
+This is a suggestion. You can review and approve a full plan on the Agent Collaboration page."
+manager,d-24,planning,busy,which orders should we start first,200,2569.4,2,545,,1,0,0,0,1,0.0,1,0,0,missing,0,null,"[""kitchen""]",[],"[""\\b3\\b"", ""\\b12\\b""]",[],[],The available reports do not cover that question.
+adaptive,d-24,planning,busy,which orders should we start first,200,541.7,1,888,,0,0,0,0,0,0.0,1,1,0,complete,1,null,[],"[""orders""]","[""\\b3\\b"", ""\\b12\\b""]",[],[],"Synthetic demo: Order counts by status are 4 pending, 1 preparing, 2 completed, 0 cancelled."
+assistant,d-04,fresh forecast,fresh,what are the sales expectations,200,2838.6,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"Expect about 23.5 units a day from 15 December 2026 to 21 December 2026 (likely between 9.9 and 44), around 164 in total. That is close to a usual day. In past tests this forecast was off by 11.2 units a day on average.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units."
+manager,d-04,fresh forecast,fresh,what are the sales expectations,200,855.4,1,424,,1,0,0,0,1,0.0,1,1,0,complete,1,null,"[""demand""]","[""demand""]","[""\\b23\\.\\d\\b"", ""{d1}"", ""{d7}""]",[],[],"Historical Balaji sales (all dates): The month starting 2026-01-01 had 93 transactions, 759 units and INR 22970 revenue. The month starting 2026-02-01 had 67 transactions, 464 units and INR 16445 revenue. The month starting 2026-03-01 had 80 transactions, 623 units and INR 22165 revenue. The month starting 2026-04-01 had 80 transactions, 628 units and INR 19755 revenue. The month starting 2026-05-01 had 83 transactions, 670 units and INR 20350 revenue. The month starting 2026-06-01 had 92 transactions, 741 units and INR 25385 revenue. The month starting 2026-07-01 had 84 transactions, 678 units and INR 21950 revenue. The month starting 2026-08-01 had 89 transactions, 749 units and INR 25125 revenue. The month starting 2026-09-01 had 90 transactions, 790 units and INR 26180 revenue. The month starting 2026-10-01 had 93 transactions, 797 units and INR 27530 revenue. The month starting 2026-11-01 had 85 transactions, 703 units and INR 26620 revenue. The month starting 2026-12-01 had 32 transactions, 307 units and INR 10675 revenue."
+adaptive,d-04,fresh forecast,fresh,what are the sales expectations,200,970.1,1,901,,1,0,0,0,1,0.0,1,1,0,complete,1,null,"[""demand""]","[""sales""]","[""\\b23\\.\\d\\b"", ""{d1}"", ""{d7}""]",[],[],Historical Balaji sales (all dates): Total revenue was INR 275230. Recorded transactions: 1000. Total units sold: 8162.
+manager,d-05,fresh forecast,fresh,how many will we sell in the next 3 days,200,19.8,0,0,,0,0,0,0,0,0.0,1,0,0,missing,0,null,[],[],"[""{d1}"", ""{d3}""]",[],[],The available reports do not cover that question.
+adaptive,d-05,fresh forecast,fresh,how many will we sell in the next 3 days,200,6.2,0,0,,0,0,0,0,0,0.0,1,0,0,missing,0,null,[],[],"[""{d1}"", ""{d3}""]",[],[],The available reports do not cover that question.
+assistant,d-05,fresh forecast,fresh,how many will we sell in the next 3 days,200,28.9,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"Expect about 23.5 units a day from 15 December 2026 to 17 December 2026 (likely between 9.9 and 44), around 70 in total. That is close to a usual day. In past tests this forecast was off by 11.2 units a day on average.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units."
+adaptive,d-06,fresh forecast,fresh,Will Sandwich sales be good tomorrow?,200,6.3,0,0,,0,0,0,0,0,0.5,1,0,0,missing,1,null,[],[],"[""sandwich""]",[],[],The available reports do not cover that question.
+assistant,d-06,fresh forecast,fresh,Will Sandwich sales be good tomorrow?,200,32.4,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast Sandwich sales for tomorrow. There is not enough data: dates with records: 109, at least 200 needed; share of calendar dates with records: 30%, at least 80% needed.
+
+Past records of Sandwich: an average day had 10.1 units and INR 604 in revenue, and most days had 2 to 19 units. That is history, not a prediction."
+manager,d-06,fresh forecast,fresh,Will Sandwich sales be good tomorrow?,200,18.3,0,0,,0,0,0,0,0,0.5,1,0,0,missing,1,null,[],[],"[""sandwich""]",[],[],The available reports do not cover that question.
