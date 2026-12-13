@@ -191,6 +191,7 @@ def main(argv=None):
     parser.add_argument("--systems", nargs="+", default=list(SYSTEMS), choices=list(SYSTEMS))
     parser.add_argument("--outage", action="store_true", help="also run every fifth question with the model failing")
     parser.add_argument("--no-write", action="store_true")
+    parser.add_argument("--label", help="name for the output files, for example regression when the questions were already used once")
     args = parser.parse_args(argv)
     cases, digest = load(args.cases)
     started, origin, rows, unchanged = datetime.now(timezone.utc), provenance(cases), [], True
@@ -228,7 +229,7 @@ def main(argv=None):
              if r["system"].startswith("assistant") and not r["correct"]] or ["- none"]
     print("\n".join(text))
     if not args.no_write:
-        name = f"_61_{'development' if 'development' in args.cases else 'heldout'}_{started:%Y%m%dT%H%M%SZ}"
+        name = f"_61_{args.label or ('development' if 'development' in args.cases else 'heldout')}_{started:%Y%m%dT%H%M%SZ}"
         with (DIR / f"results{name}.csv").open("w", newline="", encoding="utf-8") as out:
             writer = csv.DictWriter(out, fieldnames=list(rows[0]))
             writer.writeheader()

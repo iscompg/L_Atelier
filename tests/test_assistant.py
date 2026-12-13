@@ -57,6 +57,7 @@ def topics(text, context=None):
     ("What are we running out of?", ["shortages"]), ("who supplies cumin", ["suppliers"]), ("who worked last week", ["staffing"]),
     ("Can the kitchen manage more orders?", ["station_load"]), ("What is causing the delay?", ["delay"]), ("Are we ready for tonight?", ["readiness"]),
     ("How can we improve operations?", ["improve"]), ("What if we have a rush?", ["what_if"]), ("show revenue and stock shortages", ["sales_history", "shortages"]),
+    ("How many transactions were recorded in total", ["sales_history"]), ("give me a forecast", ["sales_forecast"]), ("what did we make overall", ["sales_history"]),
     ("What are our payroll costs?", ["unsupported"]), ("where are we losing money", ["unsupported"]), ("what does the hygiene policy say", ["knowledge"])])
 def test_rules_read_the_question(text, expected):
     assert topics(text) == expected
@@ -182,6 +183,12 @@ def test_what_if_is_labelled_and_states_its_assumptions(ask):
     assert used(a) == {"simulation"} and a["completion"] == "complete"
     assert "simulated outcome, not a prediction" in a["reply"] and "30 an hour" in a["reply"]
     assert all(e["source"] == "Simulation (hypothetical)" for e in a["evidence"])
+
+
+def test_proposed_slots_get_their_own_result(ask):
+    a = ask("what if we are slammed and add two slots at the Grill")
+    option = next(f for f in a["facts"] if f["kind"] == "simulation_option")
+    assert option["values"]["added"] == "2 extra slots at Grill" and "With 2 extra slots at Grill" in a["reply"]
 
 
 def test_missing_assumption_is_asked_for_and_the_reply_continues_it(ask):

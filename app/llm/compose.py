@@ -447,7 +447,7 @@ def sales_forecast(ask, v):
         if err := v.one("forecast_error"):
             text.append(f"In past tests this forecast was off by {num(err.values['mae'])} units a day on average.")
         if limit := v.one("forecast_limit"):
-            text.append(f"I can't see further ahead than {day(limit.values['end'])}.")
+            text.append(f"I can't see further ahead than {day(limit.values['end'])}, because a forecast reaches at most 7 days past the last record.")
     if "revenue" in ask.metrics and rows:
         text.append("Revenue is not forecast, because future prices and the product mix are not known.")
     if usual:
@@ -471,8 +471,11 @@ def what_if(ask, v):
         u = usual.values
         text += (f" Without this change, the same simulated orders gave about {num(u['completed'])} completed"
                  + (f" and a mean wait of {num(u['wait'])} minutes." if u["wait"] is not None else "."))
+    for f in v.all("simulation_option"):
+        o = f.values
+        text += f" With {o['added']}, about {num(o['completed'])} are completed" + (f" and the mean wait is {num(o['wait'])} minutes." if o["wait"] is not None else ".")
     advice = v.one("simulation_advice").values
-    text += " Cooking the orders in a different sequence does not clearly improve this." if advice["status"] == "keep_current" else " " + advice["text"]
+    text += " Cooking the orders in a different sequence does not clearly improve this." if advice["status"] == "keep_current" else " Best alternative found: " + advice["text"]
     parts = [text, "Assumptions:\n" + bullets(f.values["text"] for f in v.all("assumption"))]
     if limits := v.all("simulation_limit"):
         parts.append(" ".join(f.values["text"] for f in limits))

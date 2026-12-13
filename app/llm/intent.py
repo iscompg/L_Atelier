@@ -159,7 +159,7 @@ OPENER = re.compile(r"^\W*(?:and|what about|how about|also|then|so)\b", re.I)
 VOCABULARY = set("""forecast demand sales revenue inventory ingredient ingredients station stations kitchen orders pending waiting blocked supplier suppliers delivery
     reorder replenish shortage shortages available availability staffing tomorrow yesterday tonight business transactions busiest popular selling expected expect
     expectations prediction improve operations recipe portions capacity shifts waiters weekend simulate""".split())
-COMMON = set("""whether where there their these those which while would could should think thing things other under order other older offer after about below being selling
+COMMON = set("""record records recorded recording recorder border whether where there their these those which while would could should think thing things other under order other older offer after about below being selling
     station stations sale deliver delivers delivered available shift short shorts recipes portion supplies supplied supply expects tomorrows operation improved improves
     forecasts forecasted forecasting predictions predict predicted popularity sells seller sellers kitchens waiter ordered ordering blocks block waits wait demands demanding
     simulated simulation simulating capacities weekends businesses transaction reorders inventories staffed staff pendings expecting expectation expectancy spending sending
@@ -185,7 +185,7 @@ def correct(text, known):
         low = word.lower()
         if len(low) < 5 or low in words or low in COMMON or low.rstrip("s") in words or low + "s" in words:
             return word
-        near = [w for w in get_close_matches(low, words, n=3, cutoff=0.8) if w[0] == low[0]]
+        near = [w for w in get_close_matches(low, words, n=3, cutoff=0.83) if w[0] == low[0]]
         if not near:
             return word
         changed[word] = near[0]
@@ -334,6 +334,9 @@ def gaps(text, topic, records, known):
     return list(dict.fromkeys(out))
 
 
+MADE = re.compile(r"\b(?:did|have|has) (?:we|the \w+) (?:take|taken|make|made|bring|brought|earn|earned)\b", re.I)
+
+
 def topics_of(text, when, records):
     """Topics one clause asks for. Order matters: the more specific reading comes first."""
     future = bool(FUTURE.search(text)) or any(w.direction == "future" for w in when)
@@ -364,6 +367,9 @@ def topics_of(text, when, records):
         return ["sales_forecast"]
     if ahead and records.products:
         return ["sales_forecast"]
+    if re.search(r"\b(?:forecast|prediction|outlook|projection)s?\b", text, re.I) and not any(getattr(records, f) for f in Records.model_fields) and not any(
+            p.search(text) for _, p in DEPARTMENT_RULES):
+        return ["sales_forecast"]  # units sold are the only thing forecast here
     if BUSY.search(text) and not records.stations and not re.search(r"\b(?:kitchen|stations?|line)\b", text, re.I) and (when or PAST.search(text) or TRENDS.search(text)):
         return ["sales_trend"]
     found = []
@@ -393,6 +399,8 @@ def topics_of(text, when, records):
     if "order_queue" in stock and "station_load" in stock and not records.stations and not re.search(r"\b(?:stations?|slots?|capacity|full|load)\b", text, re.I):
         stock.remove("station_load")
     found += [t for t in stock if t not in found]
+    if not found and MADE.search(text) and not any(getattr(records, f) for f in Records.model_fields):
+        return ["sales_history"]
     if not found and BROAD.search(text):
         return ["overview"]
     if not found and not re.search(r"\bwho\b", text, re.I) and any(w.direction == "past" and w.start for w in when) and not any(getattr(records, f) for f in Records.model_fields):

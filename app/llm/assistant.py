@@ -217,6 +217,9 @@ def scenario(message, snapshot, known):
     """Changes read from the wording, or a question to ask. Extends the What-If wording with named stock, stations and extra orders."""
     found, changes, notes = what_if.interpret(message, snapshot)
     names = reading.named(message, known)
+    if not found.get("preset") and reading.BUSY.search(message) and not re.search(r"\b(?:quiet\w*|slow)\b", message, re.I):
+        found["preset"] = "peak_demand"
+        notes.append("Scenario read from the wording: peak demand.")
     if names.ingredients and not names.dishes and re.search(r"\b(?:run(?:s|ning)? out|no|without|out of|gone|finish\w*)\b", message, re.I):
         changes["stock"] = {g: 0 for g in names.ingredients}
         found.pop("preset", None) if found.get("preset") == "inventory_shortage" else None
@@ -272,6 +275,11 @@ def simulate(scope, message, known, deadline):
         usual = what_if.summary([what_if.simulate(snapshot, plain, q.current_policy, seed, deadline) for seed in SEEDS])
         done, wait = round(usual["completed"].mean), round(usual["mean_wait"].mean) if usual["mean_wait"] else None
         add("simulation_usual", f"The same orders without this change: {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."), completed=done, wait=wait)
+    for c in result.candidates:  # what the question itself proposed to add
+        if c.key == "extra_slots" or c.key == "replenish" and q.delivery_minutes is not None or c.key == "staff_cover":
+            done, wait = round(c.summary["completed"].mean), round(c.summary["mean_wait"].mean) if c.summary["mean_wait"] else None
+            added = compose.join(c.needs_resources)
+            add("simulation_option", f"With {added}: {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."), added=added, completed=done, wait=wait)
     add("simulation_advice", result.recommendation.reason, text=result.recommendation.reason, status=result.recommendation.status)
     for note in notes:
         add("assumption", note)
