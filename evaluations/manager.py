@@ -25,6 +25,7 @@ from evaluations.specialists import DEMAND_HASH, catalogue_hash, demand_facts, l
 
 SYSTEMS = [("manager", "/agents/manager", {}, ManagerAnswer),
            ("deterministic", "/agents/manager", {"selection": "deterministic"}, ManagerAnswer),
+           ("model_assisted", "/agents/manager", {"selection": "model"}, ManagerAnswer),
            ("general", "/ai/agent", {}, AgentAnswer), ("adaptive", "/ai/adaptive", {}, RoutedAnswer)]
 DEPARTMENT = {"inventory": "inventory", "kitchen": "kitchen", "staff": "staff", "sales": "demand", "demand": "demand"}
 TRAILER = "\n\nIncomplete subtasks: "  # Manager and general agent name unanswered clauses; it is not a factual claim.

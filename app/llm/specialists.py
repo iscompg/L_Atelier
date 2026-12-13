@@ -21,7 +21,7 @@ from app.llm.answers import Answer, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, TOTAL, sales_metrics
+from app.llm.routing import DOC, ORDER_STATUS, PERIODIC, RANKING, periods, sales_metrics, trend_metrics
 from app.llm.tools import Knowledge, SelectionError, TOOLS, execute, select
 
 TIMEOUT = 30
@@ -108,7 +108,11 @@ def staff_findings(conn, evidence, calls):
 
 
 def demand_findings(conn, evidence, calls):
-    period = next((a.period for n, a in calls if n == "demand"), "month")
+    named = [a.period for n, a in calls if n == "demand"] or ["month"]
+    return [f for period in named for f in period_findings(conn, evidence, period)]
+
+
+def period_findings(conn, evidence, period):
     rows = reports.demand(conn, {"start_date": None, "end_date": None}, period)[-12:]
     cited = [(cite(evidence, f"The {period} starting {r['period_start']} "), r) for r in rows]
     cited = [(i, r) for i, r in cited if i is not None]
@@ -152,25 +156,17 @@ class Spec:
                     constraints=[READ_ONLY, *self.constraints], limitations=list(self.limitations))
 
 
-PERIOD = {"day": r"\b(?:daily|days?)\b", "week": r"\b(?:weekly|weeks?)\b", "month": r"\b(?:monthly|months?)\b"}
-
-
 def demand_refine(goal, calls):
-    """All-time totals and item rankings use the sales report; an explicit period word fixes the trend period."""
-    if PERIODIC.search(goal):
-        named = [p for p, pattern in PERIOD.items() if re.search(pattern, goal, re.I)]
-        if len(named) == 1:
-            calls = [(n, TOOLS[n].arguments(period=named[0])) if n == "demand" else (n, a) for n, a in calls]
-        # "Total revenue and the weekly trend" asks for both reports.
-        totals = [c for c in BOUNDARY.split(goal) if not PERIODIC.search(c) and (TOTAL.search(c) or RANKING.search(c))]
-        metrics = sales_metrics(" and ".join(totals))
-        if metrics:
-            trend = [c for c in calls if c[0] == "demand"] or [
-                ("demand", TOOLS["demand"].arguments(**({"period": named[0]} if len(named) == 1 else {})))]
-            return [("sales", TOOLS["sales"].arguments(metrics=metrics)), *trend]
-        return calls
-    metrics = sales_metrics(goal)
-    return [("sales", TOOLS["sales"].arguments(metrics=metrics))] if metrics else calls
+    """All-time totals and rankings use the sales report; each named period gets its own trend report."""
+    if not PERIODIC.search(goal):
+        metrics = sales_metrics(goal)
+        return [("sales", TOOLS["sales"].arguments(metrics=metrics))] if metrics else calls
+    named, metrics = periods(goal), trend_metrics(goal)
+    trend = [("demand", TOOLS["demand"].arguments(period=p)) for p in named]
+    if not trend:
+        trend = [c for c in calls if c[0] == "demand"] or ([("demand", TOOLS["demand"].arguments())] if metrics else [])
+    totals = [("sales", TOOLS["sales"].arguments(metrics=metrics))] if metrics else []
+    return ([*totals, *trend] or calls)[:MAX_TOOL_CALLS]
 
 
 STATION = re.compile(r"\b(?:stations?|slots?|capacity|load(?:ed)?|busy|room|free|full|bottlenecks?|blocked|stuck|waiting|"

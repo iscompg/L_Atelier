@@ -23,7 +23,7 @@ PERIODIC = re.compile(r"\b(?:demand|trends?|daily|weekly|monthly|days?|weeks?|mo
 TOTAL = re.compile(r"\b(?:totals?|overall|all.time|altogether|so far|since|ever|to date)\b", re.I)
 
 ORDER_STATUS = re.compile(
-    r"\border (?:status(?:es)?|counts?)\b|"
+    r"\border (?:status(?:es)?|counts?|volumes?|numbers|totals?|queue|backlog)\b|\b(?:volumes?|amount|total) of (?:\w+ )?orders\b|"
     r"\b(?:orders|tickets)\b[^?.;]*\b(?:status(?:es)?|counts?|breakdown|in progress|completed|finished|cancelled|preparing|being prepared|open)\b|"
     r"\b(?:status(?:es)?|counts?|number|breakdown|how many|completed|finished|cancelled|preparing|open|active|outstanding)\b[^?.;]*\b(?:orders|tickets)\b", re.I)
 
@@ -36,6 +36,23 @@ def sales_metrics(text):
             named = ["revenue_inr","transactions","units"]
         found += [m for m in named if m not in found]
     return [m for m in METRICS if m in found]
+
+_PERIOD = {"day": r"\b(?:daily|days?)\b", "week": r"\b(?:weekly|weeks?)\b", "month": r"\b(?:monthly|months?)\b"}
+_SPLIT = re.compile(r"\b(?:by|per|each|every)\s+(?:the\s+)?((?:days?|weeks?|months?)(?:\s*(?:,|and|or|&)\s*(?:by\s+|per\s+)?(?:days?|weeks?|months?))*)\b", re.I)
+
+def periods(text):
+    """Periods the text breaks sales down by. "Last month's sales by day" asks for days, not months."""
+    explicit = " ".join(m.group(1) for m in _SPLIT.finditer(text)) + " " + " ".join(re.findall(r"\b(?:daily|weekly|monthly)\b",text,re.I))
+    for source in (explicit,text):
+        named = [p for p,pattern in _PERIOD.items() if re.search(pattern,source,re.I)]
+        if named:
+            return named
+    return []
+
+def trend_metrics(text):
+    """All-time metrics asked for alongside a trend: a ranking, or a clause about totals with no period."""
+    clauses = [c for c in BOUNDARY.split(text) if RANKING.search(c) or (TOTAL.search(c) and not PERIODIC.search(c))]
+    return [m for m in METRICS if any(m in sales_metrics(c) for c in clauses)]
 
 def domains(text):
     if DOC.search(text):

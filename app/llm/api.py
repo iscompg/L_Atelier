@@ -26,7 +26,7 @@ WRITE = re.compile(
     r"(?:^\s*|[.!?;:,]\s*|\b(?:please|and|then|to|you|now|just|can you|could you|would you|will you)\s+)"
     r"(?:delete|insert|update|modify|overwrite|remove|create|add|cancel|place|assign|mark|set|change|"
     r"increase|decrease|reduce|raise|lower|adjust|approve|grant|revoke|reset|submit|save|rename|transfer|"
-    r"purchase|clear|dismiss|acknowledge|resolve|close|archive|silence|mute|snooze|reorder(?! (?:levels?|points?|quantit))|dispatch|execute|truncate|alter|edit|disable|enable|restock|refund)\b",
+    r"purchase|clear|dismiss|acknowledge|resolve|close|archive|silence|mute|snooze|reorder(?! (?:levels?|points?|quantit|amounts?))|dispatch|execute|truncate|alter|edit|disable|enable|restock(?! (?:levels?|quantit|amounts?))|refund)\b",
     re.I,
 )
 
@@ -39,6 +39,10 @@ ASKING = re.compile(
     r"\b(?:do|does|did) (?:i|we|they|the \w+) (?:\w+ )?(?:need|have) to \w+\b|"
     rf"\b{_COUNT} (?:(?:i|we) (?:\w+ )?(?:need|have) )?to {_REPLENISH}|"
     rf"\b(?:ingredients?|items?) (?:that )?(?:i|we) (?:\w+ )?(?:need|have) to {_REPLENISH}|"
+    # Asking to be told something, or whether something is needed, is not a request to do it.
+    r"\bupdate (?:me|us) (?:on|about|regarding)\b|"
+    r"\b(?:see|know|tell (?:me|us)|check|decide|determine|understand|assess|judge|figure out|sure|wondering) "
+    r"(?:if|whether|when|how|where|what|which \w+) (?:i|we|they|the \w+) (?:\w+ )?(?:need|have|ought) to \w+\b|"
     r"\b(?:when|what time) (?:is|are|does|do|will) (?!you\b)(?:the )?(?:\w+ ){1,3}?(?:(?:going|due|scheduled|supposed) to )?close\b",
     re.I,
 )

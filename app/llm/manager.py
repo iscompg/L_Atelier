@@ -21,7 +21,7 @@ from app.llm.answers import Answer, Evidence, Recommendation, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, sales_metrics
+from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, periods, sales_metrics, trend_metrics
 from app.llm.specialists import FALLBACK, Finding, REGISTRY, SpecialistAnswer, TimedEvent
 from app.llm.tools import RECORDS
 
@@ -64,9 +64,28 @@ PROOF = {topic: re.compile(pattern) for topic, pattern in {
     "order status": r"^Order counts by status", "staffing": r"^For the .+ role \(",
     "revenue_inr": r"^Total revenue was", "transactions": r"^Recorded transactions", "units": r"^Total units sold",
     "popular": r" leads by quantity sold", "sales trend": r"^The (?:day|week|month) starting ",
+    "daily sales": r"^The day starting ", "weekly sales": r"^The week starting ", "monthly sales": r"^The month starting ",
     "sales": r"^Total |^Recorded transactions|^The (?:day|week|month) starting | leads by quantity"}.items()}
 BLOCKED = re.compile(r"\b(?:blocked|stuck|held up|hold(?:ing)? up|bottlenecks?|waiting to start)\b", re.I)
 LOAD = re.compile(r"\b(?:stations?|slots?|capacity|load(?:ed)?|busy|room|free|full|the (?:pass|line)|cook ?line)\b", re.I)
+# Requirements that no report records, whichever department holds the rest of the clause.
+HISTORY = re.compile(
+    r"\bsince (?:(?:our|my|the|your) )?(?:last|previous)\b|\b(?:compared?|comparison) (?:\w+ )?(?:to|with) (?:\w+ )?(?:last|previous|yesterday|usual|before|normal)\b|"
+    r"\bthan (?:usual|normal|before|last|yesterday)\b|\b(?:past|last|previous) (?:\w+ )?(?:days?|weeks?|months?|years?|shifts?|visit|night)\b|"
+    r"\byesterday\b|\bpeak (?:hours?|times?)\b|\bso far today\b|\b(?:changes?|changed|trends?) (?:in|over)\b|\bover time\b", re.I)
+ADVICE = re.compile(
+    r"\bwhy\b|\bhow (?:do|can|could|should|would|might) (?:i|we|you|one) (?:\w+ )?(?:ensure|make sure|improve|avoid|prevent|optimi[sz]e|"
+    r"fix|reduce|increase|boost|speed|use|manage|stop|keep|plan)\b|\bhow to\b|\b(?:suggest\w*|recommend\w*|advi[cs]e|tips?|strateg\w+)\b", re.I)
+PER = re.compile(r"\b(?:per|by|for each|for every|each|every) (chef|waiter|server|cook|employee|person|customer|table|hour|supplier)\b(?! (?:role|shift))", re.I)
+PER_ITEM = re.compile(r"\b(?:per|by|for each|for every|each|every) (?:dish|item|product|category)\b", re.I)
+PER_STATION = re.compile(r"\b(?:per|by|for each|at each|each) station\b|\b(?:for|at|on) (?:it|there|that station|this station)\b", re.I)
+SHORT_OF = re.compile(r"\b(?:out of|low (?:on|in)|short (?:of|on)|stock of|enough|how much)\s+((?:\w+\s*){1,4})", re.I)
+FILLER = set("a an any the our my your more some of enough fresh key essential raw main important other certain new".split())
+NOT_INGREDIENTS = set("""stock stocks stocked ingredient ingredients item items supply supplies inventory food product products thing things
+    anything something everything what which it them they that this these those staff people chef chefs waiter waiters server servers cook cooks
+    hand hands time room space capacity slot slots order orders money revenue sales do does did is are was were we i you they need have has must
+    should can could would will to and or but before after for in on at by right now today tonight currently left
+    restock reorder replenish replenishment replenishing buy purchase each every longer free load work kitchen team cover""".split())
 BALANCE = re.compile(r"\b(?:how (?:much|many)|balance|left|remaining|on hand)\b", re.I)
 REORDER = re.compile(r"\b(?:re-?order\w*|replenish\w*|restock\w*|buy|purchase|need|short\w*|below|under)\b", re.I)
 QUESTION = re.compile(
@@ -168,9 +187,44 @@ def needs(text, department, selection):
         asked = [t for t, p in (("stations", LOAD), ("blocked orders", BLOCKED), ("order status", ORDER_STATUS)) if p.search(text)]
         return asked or ["stations"]
     if department == "demand":
-        trend = ["sales trend"] if PERIODIC.search(text) else []
-        return trend or sales_metrics(text) or ["sales"]
+        if not PERIODIC.search(text):
+            return sales_metrics(text) or ["sales"]
+        named = [{"day": "daily sales", "week": "weekly sales", "month": "monthly sales"}[p] for p in periods(text)]
+        return [*(named or ["sales trend"]), *trend_metrics(text)]
     return [{"inventory": "stock", "kitchen": "stations", "staff": "staffing"}[department]]
+
+
+def unrecorded(part, ingredients):
+    """Requirements in a clause that no report can meet, so good evidence for the rest must not complete it."""
+    text, gaps = part.text, []
+    if "demand" not in part.departments and HISTORY.search(text):
+        gaps.append("history for this department")
+    advice = ADVICE.search(text)
+    # Blocked orders carry their reason, and shortages carry a recommended quantity.
+    explained = advice and ((advice.group().lower() == "why" and BLOCKED.search(text))
+                            or (re.match("suggest|recommend", advice.group(), re.I) and REORDER.search(text)))
+    if advice and not explained and not DOC.search(text):
+        gaps.append("explanation or advice")
+    if PER.search(text):
+        gaps.append("breakdown by " + PER.search(text).group(1).lower())
+    if "demand" in part.departments:
+        if PER_ITEM.search(text):
+            gaps.append("breakdown by item")
+        if any(RANKING.search(c) and (PERIODIC.search(c) or HISTORY.search(c)) for c in BOUNDARY.split(text)):
+            gaps.append("item ranking for a period")
+    if "kitchen" in part.departments and ORDER_STATUS.search(text) and (part.records.get("kitchen") or PER_STATION.search(text)):
+        gaps.append("order counts by station")
+    if "inventory" in part.departments:
+        known = {w for name in ingredients for w in stems(name)}
+        for match in SHORT_OF.finditer(text):
+            word = next((w for w in re.findall(r"[a-z]+", match.group(1).lower()) if w not in FILLER), None)
+            if word and word not in NOT_INGREDIENTS and not stems(word) & known:
+                gaps.append(f"a stock record for {word}")
+    return list(dict.fromkeys(gaps))
+
+
+def stems(text):
+    return {w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z]+", text.lower())}
 
 
 def uncovered(part, department, answer):
@@ -238,6 +292,8 @@ def place(conn, goal):
             part.departments, part.selection = list(REGISTRY), "overview"
     for part in parts:
         part.needs = {d: needs(part.text, d, part.selection) for d in part.departments}
+        if part.departments:
+            part.uncovered = unrecorded(part, names["inventory"])
     return parts + [Part(text=t, status="limit") for t in texts[MAX_PARTS:]]
 
 
@@ -260,7 +316,7 @@ def ask_model(parts, until):
     return {i: [d for d in REGISTRY if d in chosen.get(i, ())] for i, _ in parts}
 
 
-def run(request, goal, *, use_model=True, denied=False):
+def run(request, goal, *, selection="auto", denied=False):
     scope = request.state
     started = monotonic()
     deadline = started + TIMEOUT
@@ -294,7 +350,7 @@ def run(request, goal, *, use_model=True, denied=False):
                     instruction="; ".join(dict.fromkeys(parts[i].text for i in owned)),
                     assigned=any(parts[i].selection != "model" for i in owned),
                     # Default reports and the specialist's own rules cover every topic except vague sales wording.
-                    use_model=any(parts[i].selection == "model" or (parts[i].selection != "overview"
+                    use_model=selection == "model" or any(parts[i].selection == "model" or (parts[i].selection != "overview"
                                   and parts[i].needs.get(name) == ["sales"]) for i in owned)))
         for part in parts:
             if not part.departments and part.status == "pending":
@@ -434,7 +490,7 @@ def run(request, goal, *, use_model=True, denied=False):
     token = request_deadline.set(deadline)
     try:
         with tracing_context(enabled=False):
-            s = graph.compile().invoke(dict(goal=goal, parts=[], tasks=[], results=[], use_model=use_model, evidence=[],
+            s = graph.compile().invoke(dict(goal=goal, parts=[], tasks=[], results=[], use_model=selection != "deterministic", evidence=[],
                 recommendations=[], findings=[], delegations=[], limitations=[], events=[], completion="pending"),
                 config={"recursion_limit": len(REGISTRY) + 5})
     finally:
@@ -461,8 +517,9 @@ def run(request, goal, *, use_model=True, denied=False):
 
 
 class ManagerRequest(Chat):
-    # "deterministic" makes no model call: signals choose departments and each uses its default report.
-    selection: Literal["model", "deterministic"] = "model"
+    # auto: rules delegate, and the model helps only with clauses or sales wording they cannot settle.
+    # deterministic: no model call. model: every specialist also selects its report with the model (for comparison).
+    selection: Literal["auto", "deterministic", "model"] = "auto"
 
 
 router = APIRouter(prefix="/agents")  # Registered before the specialists, whose /{name} route would shadow it.
@@ -471,7 +528,7 @@ router = APIRouter(prefix="/agents")  # Registered before the specialists, whose
 @router.post("/manager", response_model=ManagerAnswer)
 def ask(body: ManagerRequest, request: Request):
     try:
-        return run(request, body.message, use_model=body.selection == "model", denied=refused(body.message))
+        return run(request, body.message, selection=body.selection, denied=refused(body.message))
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "57014":
             raise HTTPException(504, "Restaurant report timed out.") from None

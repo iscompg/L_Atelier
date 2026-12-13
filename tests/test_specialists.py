@@ -140,7 +140,7 @@ def test_demand_refinement_routes_totals_and_periods():
     assert specialists.demand_refine("Which item sells the most units?", d)[0][1].metrics == ["popular"]
     assert specialists.demand_refine("Total revenue and units sold?", d)[0][1].metrics == ["revenue_inr", "units"]
     assert specialists.demand_refine("Weekly demand trend", d)[0][1].period == "week"
-    assert specialists.demand_refine("Demand by day and by month", d) == d
+    assert [a.period for _, a in specialists.demand_refine("Demand by day and by month", d)] == ["day", "month"]
 
 
 def test_trace_timings_are_specialist_only(owner_client, monkeypatch):
