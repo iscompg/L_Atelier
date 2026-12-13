@@ -1,0 +1,242 @@
+[
+ {
+  "kind": 0,
+  "writer": 0,
+  "question": "What’s the current status of the Curry range? Is there anything I should be concerned about there?"
+ },
+ {
+  "kind": 0,
+  "writer": 0,
+  "question": "How many chefs are available this evening? Are they fully utilized in the pending orders?"
+ },
+ {
+  "kind": 0,
+  "writer": 1,
+  "question": "Could you please check the inventory levels in the Grill station and let me know which ingredients are running low? Also, I'd appreciate it if you could give me an overview of who is available for backup on this shift."
+ },
+ {
+  "kind": 0,
+  "writer": 1,
+  "question": "I see there are orders pending for the Curry range and the Rice cooker. Could you update me on the current status of these orders? Additionally, I'd like to know the number of staff members available on this evening shift."
+ },
+ {
+  "kind": 0,
+  "writer": 2,
+  "question": "Hey, how's the inventory looking? Do we need to restock anything before we run out, and are we getting enough veg for the grill dishes? Any red flags from the Curry range today? How’s the sales looking? What about the Curry sales? Oh, and are all the chefs ready to hit the shift tomorrow? I don’t want any delays starting on day one!"
+ },
+ {
+  "kind": 0,
+  "writer": 2,
+  "question": "Hey there, I saw you’re keeping an eye on the inventory. Any low stock alerts for tomorrow's cook-off? Also, are there any orders that’ve been sitting for a while and need a nudge to get prepared? Got any tips on how to manage the cook stations better? And, just checking: is the manager available for a quick meeting to discuss weekend staffing? I’ve got a few dishes I’m thinking of revamping and want to bounce some ideas off someone with more experience."
+ },
+ {
+  "kind": 0,
+  "writer": 3,
+  "question": "Could you please share a breakdown of the past month's sales data, focusing on both the total sales and the top-selling dish? I'd also like to know about any changes in inventory levels since our last visit, as it impacts our budget planning."
+ },
+ {
+  "kind": 0,
+  "writer": 3,
+  "question": "During your monthly review, could you provide a comparison between the staff availability on our busiest shifts and the orders prepared during those times? This would help us understand if we need to adjust our staffing to better match our operational needs."
+ },
+ {
+  "kind": 0,
+  "writer": 4,
+  "question": "Could you please inform me on how many orders are still pending and which cooking stations are currently the busiest? I need to ensure we're prepared for the upcoming shifts."
+ },
+ {
+  "kind": 0,
+  "writer": 4,
+  "question": "I would appreciate it if you could tell me which of our staff are available today and how many orders are cancelled or completed. This will help me in scheduling the shifts more efficiently."
+ },
+ {
+  "kind": 0,
+  "writer": 5,
+  "question": "Could you please inform me about the current status of our Rice Cooker station and the availability of our staff on this shift? I want to ensure we're fully prepared for the high volume of customers we expect tonight."
+ },
+ {
+  "kind": 0,
+  "writer": 5,
+  "question": "Could you provide me with a summary of our past sales from the past week and how we can use that information to better stock our ingredients and manage our cooking stations for tonight's festival?"
+ },
+ {
+  "kind": 1,
+  "writer": 0,
+  "question": "What's the current status of the Curry range? How busy is it, and are there any orders blocked there? Also, please update me on any staff who might be free in the next hour for an emergency shift cover."
+ },
+ {
+  "kind": 1,
+  "writer": 0,
+  "question": "Could you please tell me the total orders pending right now, along with the numbers for those that are being prepared and completed? Additionally, I need to know how our sales have been trending over the past week and what our daily sales figures are now."
+ },
+ {
+  "kind": 1,
+  "writer": 1,
+  "question": "Could you please tell me what the status is at the Grill station, how many orders are currently pending, and who is available to assist me?"
+ },
+ {
+  "kind": 1,
+  "writer": 1,
+  "question": "Could you provide an overview of the Curry range and the Rice cooker, including how many orders are pending, and any staff members who might be free on this shift?"
+ },
+ {
+  "kind": 1,
+  "writer": 2,
+  "question": "Hey, buddy. Can you give me an update on where we're running low on spices and maybe suggest a few things we should restock, along with how busy our Grill station has been today? And by the way, do you have any insight into those orders that are stuck at the front desk waiting?"
+ },
+ {
+  "kind": 1,
+  "writer": 2,
+  "question": "Yo, can you tell me where we're running short on veggies for the Curry range? Also, how's the Rice cooker area doing today? And, do you have any stats on how many meals we've prepared so far today, and are there any cancellations I should be aware of?"
+ },
+ {
+  "kind": 1,
+  "writer": 3,
+  "question": "Could you provide insights into the past month’s sales data, including the top dishes served and how they compare to the previous period? I’m interested in both the overall totals and the breakdown by day and week."
+ },
+ {
+  "kind": 1,
+  "writer": 3,
+  "question": "When you look at our staff availability, could you highlight any shifts where there was a significant difference in workload compared to others? Also, please show me the details of how many orders were completed per chef on each shift this month."
+ },
+ {
+  "kind": 1,
+  "writer": 4,
+  "question": "Could you show me which cooking stations are the busiest and which ingredients are running low? Also, I'd like to know about the current status of orders and staff availability. Lastly, please provide details on our daily sales performance."
+ },
+ {
+  "kind": 1,
+  "writer": 4,
+  "question": "Could you inform me which chefs are currently available, and which orders are in a blocked state? Additionally, I need to know about the number of pending and completed orders. Lastly, can you give me an overview of past sales figures?"
+ },
+ {
+  "kind": 1,
+  "writer": 5,
+  "question": "Could you please provide an overview of the staffing levels for tonight and tomorrow, especially in relation to the high volume of orders expected at the festival night? I need to ensure we have enough chefs and waiters to handle the surge in demand without any service delays. Could you also check the inventory levels for essential ingredients and recommend how much we should restock? Lastly, please confirm if there are any orders blocked or stuck in the system that might affect our ability to prepare orders efficiently tonight."
+ },
+ {
+  "kind": 1,
+  "writer": 5,
+  "question": "With the festival event on the horizon, what insights can you offer on how to optimize our kitchen operations? Specifically, I'm interested in knowing how much we can ramp up the Curry range and Dal range to meet the anticipated demand, while also ensuring we maintain the smooth flow of orders across all stations. Additionally, could you review the past sales data and help me identify which dishes are likely to be in high demand tonight? This will allow us to prepare the menu in advance to maximize our chances of meeting customer expectations."
+ },
+ {
+  "kind": 2,
+  "writer": 0,
+  "question": "What's the current status of our order volume? Are we seeing a surge that might affect our kitchen staffing?"
+ },
+ {
+  "kind": 2,
+  "writer": 0,
+  "question": "Any staff is unavailable today? I need to adjust our shifts to keep up with the demand."
+ },
+ {
+  "kind": 2,
+  "writer": 1,
+  "question": "Can you provide a quick overview of how many orders are currently in various stages of preparation and completion so I can get a sense of the busiest stations?"
+ },
+ {
+  "kind": 2,
+  "writer": 1,
+  "question": "Is there a particular cooking station that's showing unusually low stock levels, and if so, should I prepare to restock in time for the evening rush?"
+ },
+ {
+  "kind": 2,
+  "writer": 2,
+  "question": "Yo, have the rice cooker been running a bit low on that long? We might need to get another stock of rice pronto."
+ },
+ {
+  "kind": 2,
+  "writer": 2,
+  "question": "Hey there, did you notice how many orders are still pending? The Grill station looks like it’s starting to back up. We might need to shift some cooks over there to help out a bit."
+ },
+ {
+  "kind": 2,
+  "writer": 3,
+  "question": "During your monthly visit, could you provide insights into our average sales performance and any fluctuations we might be observing compared to the previous month? I'm particularly interested in understanding if we've seen any unexpected changes that could affect our financial planning."
+ },
+ {
+  "kind": 2,
+  "writer": 3,
+  "question": "Could you share any information about our current inventory levels, especially in terms of how we’re managing our stock of key ingredients? I’m concerned about potential shortages or overstocks that might affect our operational efficiency and costs."
+ },
+ {
+  "kind": 2,
+  "writer": 4,
+  "question": "Can you tell me which cooking stations are running slower than usual to see if we need to adjust our staff distribution?"
+ },
+ {
+  "kind": 2,
+  "writer": 4,
+  "question": "I'm a bit concerned about the number of cancelled orders. Could you provide me with a report showing how many orders got cancelled and why?"
+ },
+ {
+  "kind": 2,
+  "writer": 5,
+  "question": "How do we ensure we won't run out of fresh herbs just before dinner service starts? I've heard the stock levels are getting quite low."
+ },
+ {
+  "kind": 2,
+  "writer": 5,
+  "question": "Can you tell me how the Rice cooker area has been performing during the peak hours today? I'm concerned it might struggle to keep up with the demand."
+ },
+ {
+  "kind": 3,
+  "writer": 0,
+  "question": "What's the current status of our Grill station and how many orders are pending for it?"
+ },
+ {
+  "kind": 3,
+  "writer": 0,
+  "question": "Can you tell me the availability of our chefs for the afternoon shift and if any orders are currently blocked?"
+ },
+ {
+  "kind": 3,
+  "writer": 1,
+  "question": "Could you tell me how many of us are available for the first half of the evening shift, and what ingredients might need restocking given our current stock levels?"
+ },
+ {
+  "kind": 3,
+  "writer": 1,
+  "question": "What's the current status of orders that are being prepared or completed, and could you also give me an idea of the top-selling dishes from the last month?"
+ },
+ {
+  "kind": 3,
+  "writer": 2,
+  "question": "Hey, how's the rice stock coming along? I noticed we're running low on it, but don't tell anyone; I'm holding a surprise party for the new chef de partie tomorrow. Can you keep an eye on that for me?"
+ },
+ {
+  "kind": 3,
+  "writer": 2,
+  "question": "Guys, we've got a couple of dishes that didn't get their orders out on time yesterday. Could you tell me which ones and how many are still sitting there, please? Also, I'm a bit short on sous chefs today. Can you find anyone who can come in to help?"
+ },
+ {
+  "kind": 3,
+  "writer": 3,
+  "question": "Could you share the latest sales figures for the last month, please? I'm interested in seeing how much we've sold of our top dish compared to the previous month."
+ },
+ {
+  "kind": 3,
+  "writer": 3,
+  "question": "I noticed our inventory levels for spices are very low. Could you remind me of the restocking order for next week, please?"
+ },
+ {
+  "kind": 3,
+  "writer": 4,
+  "question": "Could you tell me which ingredients are low and how much we need to restock, considering the staff who are not available today are affecting our order preparation times?"
+ },
+ {
+  "kind": 3,
+  "writer": 4,
+  "question": "Could you show me how many orders are pending, and also confirm which chef is free this evening to assist with the rush of customers?"
+ },
+ {
+  "kind": 3,
+  "writer": 5,
+  "question": "Can you tell me which cooking stations are currently the least busy so I can redistribute staff more effectively?"
+ },
+ {
+  "kind": 3,
+  "writer": 5,
+  "question": "How are the orders pending for the next hour? And could you also remind me which chefs are off shift tonight?"
+ }
+]

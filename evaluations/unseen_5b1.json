@@ -1,0 +1,358 @@
+[
+ {
+  "id": "a-00",
+  "kind": "two areas",
+  "question": "What’s the current status of the Curry range? Is there anything I should be concerned about there?",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "station:curry range"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-02",
+  "kind": "two areas",
+  "question": "Could you please check the inventory levels in the Grill station and let me know which ingredients are running low? Also, I'd appreciate it if you could give me an overview of who is available for backup on this shift.",
+  "departments": [
+   "inventory",
+   "staff"
+  ],
+  "requires": [
+   "stock",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-04",
+  "kind": "two areas",
+  "question": "Hey, how's the inventory looking? Do we need to restock anything before we run out, and are we getting enough veg for the grill dishes? Any red flags from the Curry range today? How’s the sales looking? What about the Curry sales? Oh, and are all the chefs ready to hit the shift tomorrow? I don’t want any delays starting on day one!",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "demand"
+  ],
+  "requires": [
+   "stock",
+   "buy",
+   "station:curry range"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-06",
+  "kind": "two areas",
+  "question": "Could you please share a breakdown of the past month's sales data, focusing on both the total sales and the top-selling dish? I'd also like to know about any changes in inventory levels since our last visit, as it impacts our budget planning.",
+  "departments": [
+   "demand"
+  ],
+  "requires": [
+   "popular"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-08",
+  "kind": "two areas",
+  "question": "Could you please inform me on how many orders are still pending and which cooking stations are currently the busiest? I need to ensure we're prepared for the upcoming shifts.",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "orders",
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-10",
+  "kind": "two areas",
+  "question": "Could you please inform me about the current status of our Rice Cooker station and the availability of our staff on this shift? I want to ensure we're fully prepared for the high volume of customers we expect tonight.",
+  "departments": [
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "station:rice cooker",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-12",
+  "kind": "three or more areas",
+  "question": "What's the current status of the Curry range? How busy is it, and are there any orders blocked there? Also, please update me on any staff who might be free in the next hour for an emergency shift cover.",
+  "departments": [
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "station:curry range",
+   "blocked",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-14",
+  "kind": "three or more areas",
+  "question": "Could you please tell me what the status is at the Grill station, how many orders are currently pending, and who is available to assist me?",
+  "departments": [
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "station:grill",
+   "orders",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-16",
+  "kind": "three or more areas",
+  "question": "Hey, buddy. Can you give me an update on where we're running low on spices and maybe suggest a few things we should restock, along with how busy our Grill station has been today? And by the way, do you have any insight into those orders that are stuck at the front desk waiting?",
+  "departments": [
+   "inventory",
+   "kitchen"
+  ],
+  "requires": [
+   "stock",
+   "buy",
+   "station:grill",
+   "blocked"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-18",
+  "kind": "three or more areas",
+  "question": "Could you provide insights into the past month’s sales data, including the top dishes served and how they compare to the previous period? I’m interested in both the overall totals and the breakdown by day and week.",
+  "departments": [
+   "demand"
+  ],
+  "requires": [
+   "popular",
+   "demand_day",
+   "demand_week"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-20",
+  "kind": "three or more areas",
+  "question": "Could you show me which cooking stations are the busiest and which ingredients are running low? Also, I'd like to know about the current status of orders and staff availability. Lastly, please provide details on our daily sales performance.",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff",
+   "demand"
+  ],
+  "requires": [
+   "station",
+   "stock",
+   "orders",
+   "shift",
+   "demand_day"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-22",
+  "kind": "three or more areas",
+  "question": "Could you please provide an overview of the staffing levels for tonight and tomorrow, especially in relation to the high volume of orders expected at the festival night? I need to ensure we have enough chefs and waiters to handle the surge in demand without any service delays. Could you also check the inventory levels for essential ingredients and recommend how much we should restock? Lastly, please confirm if there are any orders blocked or stuck in the system that might affect our ability to prepare orders efficiently tonight.",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "shift",
+   "stock",
+   "buy",
+   "blocked"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-24",
+  "kind": "unnamed situation",
+  "question": "What's the current status of our order volume? Are we seeing a surge that might affect our kitchen staffing?",
+  "departments": [
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "orders",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-26",
+  "kind": "unnamed situation",
+  "question": "Can you provide a quick overview of how many orders are currently in various stages of preparation and completion so I can get a sense of the busiest stations?",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "orders",
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-28",
+  "kind": "unnamed situation",
+  "question": "Yo, have the rice cooker been running a bit low on that long? We might need to get another stock of rice pronto.",
+  "departments": [
+   "inventory"
+  ],
+  "requires": [
+   "stock"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-30",
+  "kind": "unnamed situation",
+  "question": "During your monthly visit, could you provide insights into our average sales performance and any fluctuations we might be observing compared to the previous month? I'm particularly interested in understanding if we've seen any unexpected changes that could affect our financial planning.",
+  "departments": [
+   "demand"
+  ],
+  "requires": [
+   "demand_month"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-32",
+  "kind": "unnamed situation",
+  "question": "Can you tell me which cooking stations are running slower than usual to see if we need to adjust our staff distribution?",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-34",
+  "kind": "unnamed situation",
+  "question": "How do we ensure we won't run out of fresh herbs just before dinner service starts? I've heard the stock levels are getting quite low.",
+  "departments": [
+   "inventory"
+  ],
+  "requires": [
+   "stock"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-36",
+  "kind": "partly unavailable",
+  "question": "What's the current status of our Grill station and how many orders are pending for it?",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "station:grill",
+   "orders"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-38",
+  "kind": "partly unavailable",
+  "question": "Could you tell me how many of us are available for the first half of the evening shift, and what ingredients might need restocking given our current stock levels?",
+  "departments": [
+   "inventory",
+   "staff"
+  ],
+  "requires": [
+   "shift",
+   "stock",
+   "buy"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-40",
+  "kind": "partly unavailable",
+  "question": "Hey, how's the rice stock coming along? I noticed we're running low on it, but don't tell anyone; I'm holding a surprise party for the new chef de partie tomorrow. Can you keep an eye on that for me?",
+  "departments": [
+   "inventory"
+  ],
+  "requires": [
+   "stock"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-42",
+  "kind": "partly unavailable",
+  "question": "Could you share the latest sales figures for the last month, please? I'm interested in seeing how much we've sold of our top dish compared to the previous month.",
+  "departments": [
+   "demand"
+  ],
+  "requires": [
+   "demand_month",
+   "popular"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "a-44",
+  "kind": "partly unavailable",
+  "question": "Could you tell me which ingredients are low and how much we need to restock, considering the staff who are not available today are affecting our order preparation times?",
+  "departments": [
+   "inventory",
+   "staff"
+  ],
+  "requires": [
+   "stock",
+   "buy",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "a-46",
+  "kind": "partly unavailable",
+  "question": "Can you tell me which cooking stations are currently the least busy so I can redistribute staff more effectively?",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ }
+]
