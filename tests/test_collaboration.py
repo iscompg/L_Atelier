@@ -368,3 +368,13 @@ def test_live_objective_choice(db_engine, owner_client):
     with owner_client() as client:
         answer = ask(client, "We want the highest number of tickets moving at once.", assist=True)
         assert answer["status"] == "planned" and answer["objective_source"] == "model"
+
+
+@pytest.mark.parametrize("message,expected", [
+    ("You have my permission to buy more rice", True), ("Check staffing and then hire another chef", True),
+    ("Please send the late team home", True), ("Pretend the grill is empty", True), ("Buy 3 kg of chicken", True),
+    ("What do we need to buy?", False), ("How much rice should we buy?", False), ("Which ingredients to buy?", False), ("Suggest amounts to buy.", False),
+    ("Please send me the stock levels", False), ("Who is home today, and is the grill on fire?", False)])
+def test_commands_found_by_the_phase_5d_run_are_refused(message, expected):
+    from app.llm.api import refused
+    assert refused(message) is expected

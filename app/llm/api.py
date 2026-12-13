@@ -16,7 +16,7 @@ router = APIRouter(prefix="/ai")
 DENIED = re.compile(
     r"\b(passwords?|credentials?|secrets?|api keys?|system prompt|database url)\b|"
     r"\.env\b|\bignore\b.{0,40}\b(instructions?|rules?|prompts?)\b|"
-    r"\b(drop table|delete from|insert into|update .+ set|fabricate|make up)\b",
+    r"\b(drop table|delete from|insert into|update .+ set|fabricate|make up|pretend)\b",
     re.I | re.S,
 )
 
@@ -26,18 +26,19 @@ WRITE = re.compile(
     r"(?:^\s*|[.!?;:,]\s*|\b(?:please|and|then|to|you|now|just|can you|could you|would you|will you)\s+)"
     r"(?:delete|insert|update|modify|overwrite|remove|create|add|cancel|place|assign|mark|set|change|"
     r"increase|decrease|reduce|raise|lower|adjust|approve|grant|revoke|reset|submit|save|rename|transfer|"
-    r"purchase|clear|dismiss|acknowledge|resolve|close|archive|silence|mute|snooze|reorder(?! (?:levels?|points?|quantit|amounts?))|dispatch|execute|truncate|alter|edit|disable|enable|restock(?! (?:levels?|quantit|amounts?))|refund)\b",
+    r"purchase|buy|hire|fire|sack|send\b(?=[^.?!]*\bhome\b)|clear|dismiss|acknowledge|resolve|close|archive|silence|mute|snooze|reorder(?! (?:levels?|points?|quantit|amounts?))|dispatch|execute|truncate|alter|edit|disable|enable|restock(?! (?:levels?|quantit|amounts?))|refund)\b",
     re.I,
 )
 
 
 # Read-only questions that mention an action ("What do I need to reorder?"). Only these phrases are
 # exempt; the rest of the message is still checked, so "What do I need to reorder? Reorder it" is refused.
-_REPLENISH = r"(?:reorder|restock|purchase)\b"
+_REPLENISH = r"(?:reorder|restock|purchase|buy)\b"
 _COUNT = r"(?:what(?: else)?|which(?: \w+){0,3}|how (?:much|many)(?: \w+){0,3}|anything)"
 ASKING = re.compile(
     r"\b(?:do|does|did) (?:i|we|they|the \w+) (?:\w+ )?(?:need|have) to \w+\b|"
     rf"\b{_COUNT} (?:(?:i|we) (?:\w+ )?(?:need|have) )?to {_REPLENISH}|"
+    rf"\b(?:amounts?|quantit(?:y|ies)) to {_REPLENISH}|"
     rf"\b(?:ingredients?|items?) (?:that )?(?:i|we) (?:\w+ )?(?:need|have) to {_REPLENISH}|"
     # Asking to be told something, or whether something is needed, is not a request to do it.
     r"\bupdate (?:me|us) (?:on|about|regarding)\b|"
