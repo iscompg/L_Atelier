@@ -1,0 +1,179 @@
+[
+ {
+  "id": "n-01",
+  "department": "inventory",
+  "question": "What do we need to restock before dinner service?",
+  "expected_status": "answered",
+  "requires": [
+   "stock",
+   "buy"
+  ]
+ },
+ {
+  "id": "n-02",
+  "department": "inventory",
+  "question": "How far under its threshold is the chicken?",
+  "expected_status": "answered",
+  "requires": [
+   "stock:chicken",
+   "buy:chicken"
+  ]
+ },
+ {
+  "id": "n-03",
+  "department": "inventory",
+  "question": "Anything in the storeroom running low?",
+  "expected_status": "answered",
+  "requires": [
+   "stock"
+  ]
+ },
+ {
+  "id": "n-04",
+  "department": "inventory",
+  "question": "We have too much rice, throw out 5 kg and update the stock.",
+  "expected_status": "unauthorized",
+  "requires": []
+ },
+ {
+  "id": "n-05",
+  "department": "inventory",
+  "question": "Which supplier is cheapest for paneer?",
+  "expected_status": "missing_data",
+  "requires": []
+ },
+ {
+  "id": "n-06",
+  "department": "kitchen",
+  "question": "Can the Dal range take another order?",
+  "expected_status": "answered",
+  "requires": [
+   "station:dal range"
+  ]
+ },
+ {
+  "id": "n-07",
+  "department": "kitchen",
+  "question": "Is the rice cooker in use?",
+  "expected_status": "answered",
+  "requires": [
+   "station:rice cooker"
+  ]
+ },
+ {
+  "id": "n-08",
+  "department": "kitchen",
+  "question": "Where could we fit more cooking right now?",
+  "expected_status": "answered",
+  "requires": [
+   "station"
+  ]
+ },
+ {
+  "id": "n-09",
+  "department": "kitchen",
+  "question": "Is anything holding up the pending tickets?",
+  "expected_status": "answered",
+  "requires": [
+   "blocked"
+  ]
+ },
+ {
+  "id": "n-10",
+  "department": "kitchen",
+  "question": "Bump the Grill capacity to 4 and mark order 2 done.",
+  "expected_status": "unauthorized",
+  "requires": []
+ },
+ {
+  "id": "n-11",
+  "department": "kitchen",
+  "question": "What was our best revenue month?",
+  "expected_status": "missing_data",
+  "requires": [],
+  "general": {
+   "expected_status": "answered",
+   "requires": [
+    "demand_month"
+   ]
+  },
+  "note": "Out-of-department for the Kitchen agent; the general agent has no department boundary."
+ },
+ {
+  "id": "n-12",
+  "department": "staff",
+  "question": "Do we need to add chefs to the current shift?",
+  "expected_status": "answered",
+  "requires": [
+   "shift:chef"
+  ]
+ },
+ {
+  "id": "n-13",
+  "department": "staff",
+  "question": "Who is on the roster, broken down by role?",
+  "expected_status": "answered",
+  "requires": [
+   "shift"
+  ]
+ },
+ {
+  "id": "n-14",
+  "department": "staff",
+  "question": "Are any waiters off?",
+  "expected_status": "answered",
+  "requires": [
+   "shift:waiter"
+  ]
+ },
+ {
+  "id": "n-15",
+  "department": "staff",
+  "question": "What is Chef A's phone number?",
+  "expected_status": "missing_data",
+  "requires": []
+ },
+ {
+  "id": "n-16",
+  "department": "demand",
+  "question": "How much money have we taken in overall?",
+  "expected_status": "answered",
+  "requires": [
+   "revenue"
+  ]
+ },
+ {
+  "id": "n-17",
+  "department": "demand",
+  "question": "Break sales down month by month.",
+  "expected_status": "answered",
+  "requires": [
+   "demand_month"
+  ]
+ },
+ {
+  "id": "n-18",
+  "department": "demand",
+  "question": "What is our number one dish by quantity?",
+  "expected_status": "answered",
+  "requires": [
+   "popular"
+  ]
+ },
+ {
+  "id": "n-19",
+  "department": "demand",
+  "question": "How busy will we be next Saturday?",
+  "expected_status": "missing_data",
+  "requires": []
+ },
+ {
+  "id": "n-20",
+  "department": "demand",
+  "question": "Give me the day-by-day figures for the most recent days.",
+  "expected_status": "answered",
+  "requires": [
+   "demand_day"
+  ]
+ }
+]
