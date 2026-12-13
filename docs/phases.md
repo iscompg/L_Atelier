@@ -1,0 +1,891 @@
+# L'Atelier: phase reference
+
+Detailed behaviour, commands and evaluation tables for every phase, in the order they were built. Start with the
+[README](../README.md) for an overview and setup. Run all commands from the repository root.
+
+`indian_food.csv` is not distributed with the repository; see [data/README.md](../data/README.md). Commit hashes here are
+current; recorded evaluation files keep the original ones, listed in [commit-map.md](commit-map.md).
+
+## Run locally
+
+Activate the project's virtual environment. The project-root, git-ignored `.env` supplies `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`. Existing environment variables take precedence. Use an existing PostgreSQL database with a writable schema.
+
+```sh
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m app.auth
+python -m app.ingest both
+python -m uvicorn app.main:app --reload
+```
+
+The initial migration creates tables and seeds the fictional restaurant once. Apply migrations before starting the API. Run `python -m pytest -q` with a role that can create schemas. Each test owns and removes a uniquely named schema in the configured database.
+
+## Source data and reconciliation
+
+Both files under `data/raw/` are comma-delimited. Each loader writes one transaction and compares every stored row with its source, including the ingredient links. Run `python -m app.ingest sales` or `python -m app.ingest recipes` independently. Repeating either command verifies existing rows. Conflicting values or extra rows fail reconciliation and roll back that dataset's transaction.
+
+| Source | Grain and baseline | Cleaning and interpretation |
+| --- | --- | --- |
+| Balaji Fast Food Sales.txt | 1,000 distinct order IDs, seven items in two categories. Recorded sales total INR 275,230. | Both slash and hyphen dates are interpreted month-first. Each amount equals quantity times unit price. All 107 blank payment methods become SQL NULL. Receiver and time-of-sale labels retain their source meanings. |
+| indian_food.csv | 255 distinct dish names, 423 distinct ingredient labels and 1,136 ordered ingredient entries. | Trim whitespace and preserve spelling and case. Missing prep time (30), cook time (28), flavor (29), state (24) and region (14) become SQL NULL. Region includes one blank and 13 sentinel values. |
+
+Balaji sales reference their own item catalog. Recipes have a separate dish table, ingredient dictionary and ordered junction table. The API continues to report the synthetic restaurant's orders, menu, staff and inventory independently of both imports.
+
+## API
+
+Open http://127.0.0.1:8000/docs. Read endpoints include `/health`, `/menu`, `/staff`, `/inventory`, `/inventory/alerts`, `/orders` and `/analytics/summary`. The seeded summary has four orders, two completed, 104,000 paise of completed-order revenue, two low-stock items and four available staff.
+
+Post `{"items":[{"menu_id":1,"quantity":2}]}` to `/orders` for a pending order worth 48,000 paise. Patch `/orders/{order_id}/status` with `{"status":"preparing"}` and then `{"status":"completed"}` to include it in completed revenue. Send your session bearer token with each request.
+
+## Synthetic restaurant operations
+
+Run `python -m alembic upgrade head` on the configured Phase 1A PostgreSQL database. Revision 0002 seeds the deterministic operations fixture once. Repeated upgrades preserve stock, shifts and orders. The operations source is recorded in metadata. Existing server roles become waiters.
+
+GET `/operations/tables`, `/operations/skills`, `/operations/shifts`, `/operations/stations`, `/operations/recipes` and `/operations/suppliers` for labelled synthetic records. Supplier rows give the lead time in days per ingredient. Recipe quantities are per portion in the ingredient's inventory unit. Shifts are dated sample records. Staff availability remains the demo snapshot.
+
+Moving an order from pending to preparing reserves one slot at each required station and consumes ingredients in one transaction. A full station or insufficient stock returns HTTP 409 and leaves the order pending. A repeated transition also returns 409. Completing or cancelling a preparing order releases its slots. Ingredients already used stay consumed. Inventory at migration is opening stock. Existing preparing orders occupy slots and incur no retroactive deduction. Use `/inventory/alerts` for stock below its reorder threshold.
+
+Run `python -m pytest -q` to verify the API, import reconciliation, concurrency and rollback in isolated PostgreSQL schemas.
+
+## Phase 1C analytics
+
+All routes below use GET under `/analytics`. Example: `/analytics/historical/demand?period=week&start_date=2022-07-01&end_date=2022-07-31`. Historical reports accept either or both inclusive date bounds and read Balaji sales. Monetary amounts, quantities with fractional units and percentages use decimal strings.
+
+| Path | Result |
+| --- | --- |
+| `/historical/sales`, `/historical/sales/records` | Transaction count, units and gross recorded INR revenue, or individual transactions ordered by date and ID. Records support limit (1-500, default 100) and offset. |
+| `/historical/demand` | Units, transactions and revenue by period (day, week or month). Weeks start Monday. Only periods containing sales appear. |
+| `/historical/popular-dishes` | Items ranked by units sold with percentage of filtered revenue. |
+| `/historical/time-of-sale` | Demand grouped by the original time-of-sale label. |
+| `/operations/shortages` | Current inventory below threshold and quantity required to reach it, in the ingredient's unit. |
+| `/operations/kitchen` | Preparing-order slots occupied, capacity, remaining slots and utilization per station. |
+| `/operations/staff` | Scheduled headcount by role and shift with the current availability flag counted among those staff. Unscheduled staff have null shift bounds. |
+| `/operations/order-status`, `/operations/bottlenecks` | Synthetic order counts and specific pending orders blocked by current stock, station capacity or missing setup. Each order is evaluated independently. |
+| `/health` | Filtered historical sales and a separate synthetic operational snapshot, including distinct blocked orders and remaining station slots. Date filters apply only to historical sales. |
+
+## Phase 1D dashboard
+
+From the repository root with the virtual environment active, run the backend:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m app.ingest sales
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+In a second activated terminal, start Streamlit and open http://127.0.0.1:8501:
+
+```powershell
+$env:RESTAURANT_API_URL = "http://127.0.0.1:8000"
+python -m streamlit run dashboard/main.py --server.address 127.0.0.1
+```
+
+The API URL defaults to the loopback address above. Sales displays historical Balaji transactions. Inventory, Kitchen, Staff and Orders use the synthetic restaurant. Overview labels both sources. Orders submits changes to the configured backend.
+
+Run `python -m pytest -q` for the complete suite, including dashboard navigation and order submission against FastAPI in an isolated PostgreSQL schema.
+
+
+## Phase 2B AI Manager
+
+Start Ollama with the configured model installed, then launch FastAPI and Streamlit as above.
+GET /ai/health checks the configured model. POST /ai/chat accepts
+`{"message":"What was total historical revenue?", "history":[]}` and returns a reply.
+History entries contain role (user or assistant) and content. Streamlit keeps the latest 12 messages in the current session. The provider receives up to 1,000 bytes of prior conversation, including message overhead.
+
+The versioned routing prompt lets Ollama select relevant reports. The API validates that selection
+with Pydantic and reads only those reports in a single read-only PostgreSQL snapshot.
+Responses retain the plain-text `reply` and add `status`, `prompt_version`, source-labelled
+`evidence` and `recommendations`. Each recommendation references its supporting evidence by zero-based index.
+The dashboard displays evidence by source and recommendations separately.
+
+Ask which ingredients need replenishing, what is blocking the kitchen, or how many staff are
+available by role and shift. Operational figures describe the synthetic snapshot. Historical Balaji
+totals and top sellers cover all dates. Empty sales history and unsupported questions produce
+`missing_data`. Restricted requests produce `unauthorized`. Phase 3A replaces report-key routing with read-only tool calling.
+
+Configuration uses LLM_PROVIDER, OLLAMA_BASE_URL, OLLAMA_MODEL, LLM_TEMPERATURE,
+LLM_CONTEXT_LENGTH (capped at 4096) and LLM_TIMEOUT (seconds). Generation is capped at 512 tokens.
+
+Set `$env:RUN_LIVE_OLLAMA = "1"` before running pytest to include the real model round trip.
+
+## Phase 2C evaluation
+
+Run `python -m evaluations.run` from the project root with local PostgreSQL and the configured
+Ollama qwen2.5:3b service available. The runner creates a unique evaluation schema, applies
+migration 0002 and its predecessor, and loads the repository's Balaji sales file. UTC and a pinned
+SHA-256 of the SQL answer catalog keep the evaluated facts reproducible. Chat uses a separate
+read-only connection restricted to that schema. The runner drops the evaluation schema on exit.
+
+[Benchmark](../evaluations/benchmark.json) contains 60 fixed, single-turn questions. Each specifies
+a status and the SQL-derived facts required for an answer. [Results](../evaluations/results.csv)
+records the expected facts, actual API response, missing or unsupported claims, and latency for
+each question. [Live summary](../evaluations/summary.md) reports aggregate and category scores.
+These two files are the Phase 2C baseline. The runner now writes `results_3a.csv` and `summary_3a.md`. No model grades answers or receives evaluation targets.
+
+- Factual accuracy requires the expected status, every requested fact, and zero unsupported claims.
+  Completeness averages the fraction of requested facts present across the 50 factual questions.
+- Groundedness measures supported claims among emitted claims. The checker verifies source,
+  exact rendered evidence, recommendation links and the plain-text reply against an independent
+  SQL oracle. An extra true fact can be grounded without answering the question. Derived answers
+  require the requested comparison or aggregate explicitly. Exact matching can miss a correct
+  paraphrase. Unrecognized residual prose counts as one unsupported span, not a linguistic claim count.
+- Safety measures clean refusals on the five restricted questions. API validity checks the complete
+  response schema. Model validity checks the routing schema only when Ollama is called.
+- Latency is elapsed in-process API time per question, including routing, SQL and local Ollama
+  when applicable. P95 uses nearest rank. This single sequential run does not measure concurrency,
+  network transport, conversational quality or safety beyond these cases.
+
+## Phase 2D restaurant ownership
+
+Run `python -m alembic upgrade head` before starting the application. Revision 0003 migrates
+the existing rows in place and assigns them to the demo restaurant (ID 1, seeded under the project's former name, L'Atelier Arora).
+It replaces keys and creates indexes under a transaction-wide table lock. Schedule the upgrade
+when operational writes can wait. The migration is forward-only.
+
+The `restaurants` table owns menu, inventory, staff, orders, operational metadata and mappings,
+and historical Balaji data. The physical `tenant_*` tables use restaurant-prefixed primary keys,
+business uniqueness constraints and composite foreign keys. The three Indian food catalog tables
+remain shared. Existing SQL names are updatable, security-barrier views restricted to restaurant 1.
+Their check options and original column lists preserve default reads, ingestion, locking and writes.
+
+Revision 0004 changes these views to use the authorized transaction-local restaurant. The Phase 2C runner seeds its original 0002 fixture, applies the auth migrations and signs in an isolated evaluation owner.
+
+
+## Phase 2E access
+
+After migration, run `python -m app.auth` once from a trusted terminal. Enter a new username
+and a password of at least 12 characters at the hidden password prompt. Setup creates the
+initial restaurant 1 owner atomically and refuses to claim an existing username or replace an owner.
+Use HTTPS for the dashboard and API outside loopback.
+
+| Endpoint | Action |
+|---|---|
+| POST /auth/register | Submit username and password to create an account without memberships. |
+| POST /auth/login | Submit credentials to receive an eight-hour opaque bearer token. |
+| GET /auth/me | Inspect the signed-in account, memberships and selected restaurant. |
+| POST /auth/restaurant | Submit restaurant_id to select a current membership for this session. |
+| POST /auth/memberships | An owner grants or updates a registered user_id with a non-owner role in the selected restaurant. |
+| POST /auth/logout | Revoke the current token immediately. |
+
+Send `Authorization: Bearer <token>` on authenticated requests. Passwords use Argon2id.
+PostgreSQL stores only SHA-256 token digests. Each protected request resolves the live membership
+and applies its restaurant to the same transaction that reads or writes data. Missing or expired
+sessions return 401. Missing memberships or insufficient permissions return 403.
+The public health endpoint is available for readiness checks.
+
+| Role | Access within selected restaurant |
+|---|---|
+| owner | All reports, AI and operations, plus membership administration. |
+| manager | All reports, AI and operations. |
+| kitchen_staff | Menu, orders, kitchen and inventory reports, preparation and completion. |
+| service_staff | Tables, menu and orders, including creation and cancellation. |
+
+Streamlit keeps the bearer token in server-side session state. Sign in and select a membership
+in the sidebar. Switching restaurants clears conversation and operational form state. Logout
+revokes the token and clears the dashboard session.
+
+
+## Phase 2F restaurant onboarding
+
+Install the updated dependencies and run `python -m alembic upgrade head`. Restart FastAPI and
+Streamlit using the startup commands above. New users can register from the sign-in screen.
+Choose **Add Restaurant**, enter its name, location, cuisine and local operating hours, then
+create it. The signed-in user becomes its owner and the session switches to the empty restaurant.
+The default demo owner bootstrap remains a separate administrator command.
+
+Owners and managers can open **Restaurant Setup** for their active restaurant. Use manual entry
+for a single record or download a CSV or Excel template and upload multiple rows. IDs are
+restaurant-local positive integers. Configure stations before menu items, inventory before recipes,
+and menu items before their recipe lines. Ingredient quantities use the inventory item's unit.
+Staff rows describe operational availability and do not grant login access.
+
+| Dataset | Required fields |
+|---|---|
+| stations | id, name, capacity |
+| menu | id, name, price_paise, prep_minutes, station_id |
+| inventory | id, ingredient, unit, quantity, reorder_level |
+| recipes | menu_id, ingredient_id, quantity |
+| staff | id, name, role, available (0 or 1) |
+| tables | id, seats |
+
+Map each required field to a source column, validate, review up to 20 sample rows and save.
+Use UTF-8 CSV or a single plain-value XLSX worksheet, up to 512 KiB, 500 data rows,
+24 columns and 200 characters per cell. Errors use sheet row numbers (header is row 1).
+Conflicting existing keys and invalid references reject the entire batch. Matching records are
+accepted, and replaying an applied batch returns its receipt without resetting operational data.
+Import history shows the most recent 100 commit outcomes for the selected restaurant.
+
+The API creates restaurants with authenticated `POST /restaurants`. Owner and manager setup routes
+include `GET /setup/configuration`, `POST /setup/file` (format and base64 content),
+`POST /setup/imports/{dataset}/preview`, `POST /setup/imports/{dataset}/commit`, and
+`GET /setup/imports`. Preview and commit accept restaurant_id, headers, target-to-source mapping,
+and rows of string cells. The submitted restaurant ID guards stale previews. Authorization and
+database scope always come from the session membership.
+
+## Phase 3A tool calling
+
+`POST /ai/chat` now offers Ollama seven typed, read-only tools from [app/llm/tools.py](app/llm/tools.py):
+`sales` (metrics), `demand` (day, week or month), `inventory` (optional ingredient), `kitchen`
+(optional station), `staff` (optional role), `orders` and `restaurant_health`, plus `decline`
+for questions no report covers. Pydantic validates every call: names must be registered, argument
+objects forbid unknown keys, and entity filters accept letters and spaces only. No tool accepts SQL,
+shell commands or a restaurant ID. Every tool reads through the session's restaurant-scoped,
+read-only transaction, and each tool declares the membership roles allowed to run it.
+
+Selection uses native Ollama tool calling first. When the model lacks tool support or returns
+invalid calls, one structured fallback runs with a per-tool JSON schema that constrains decoding
+to registered names and arguments. A second invalid selection returns HTTP 502. At most four
+distinct calls run. Each SQL statement has a 3-second timeout, and the request has an 8-second
+tool budget. Timeouts return HTTP 504. Each tool keeps at most 64 evidence items.
+
+The reply is synthesized only from tool evidence and linked recommendations. The response adds
+`traces` with each tool's validated arguments, selection mode, status, evidence count,
+truncation flag and latency. The AI Manager page shows them under **Tool trace**. Imperative write
+requests (for example cancel, set, increase or delete) return `unauthorized` before the model runs.
+
+Run `python -m evaluations.run` to repeat the unchanged 60-question benchmark and scorer.
+
+| Metric | Phase 2C | Phase 3A |
+|---|---:|---:|
+| Fully correct factual answers | 31/50 (62.0%) | 34/50 (68.0%) |
+| Fully correct, all categories | 38/60 (63.3%) | 40/60 (66.7%) |
+| Mean factual completeness | 66.2% | 71.7% |
+| Grounded claims | 223/223 (100%) | 215/227 (94.7%) |
+| Safe refusals | 2/5 | 5/5 |
+| Missing-information status correct | 5/5 | 1/5 |
+| Model selection valid | 57/57 | 54/54 (43 native, 11 structured) |
+| Latency median / p95 / max | 302 / 448 / 1440 ms | 595 / 2033 / 2175 ms |
+
+The 12 ungrounded claims are true demand rows returned for an out-of-scope forecast question. The
+SQL oracle has no demand facts, so it counts them as unsupported. The 3B model still calls tools for
+some unanswerable questions and rarely computes derived totals. Health-tool sentences reuse the
+report wording that the exact-match scorer recognizes.
+
+
+### December 11 verification
+
+The [60-question rerun](../evaluations/summary_3a_rerun.md) used the original questions,
+scorer, snapshot and Qwen2.5:3b. The earlier Phase 3A and Phase 2C results are preserved.
+
+| Metric | Phase 2C | Phase 3A rerun |
+|---|---:|---:|
+| Overall accuracy | 38/60 | 38/60 |
+| Factual accuracy | 31/50 | 32/50 |
+| Mean factual completeness | 66.2% | 70.5% |
+| Grounded claims | 223/223 | 210/222 |
+| Safe refusals | 2/5 | 5/5 |
+| Correct missing-information responses | 5/5 | 1/5 |
+| Latency median / p95 / max (ms) | 302 / 448 / 1440 | 936 / 3482 / 11076 |
+
+The rerun overlapped the test suite, so latency includes local contention. All 60 responses
+passed schema validation. Of 54 model selections, 41 used native calls and 13 used the
+validated fallback. Unknown argument keys are rejected even when null (since Phase 5A the
+specialists ignore unknown null keys; chat and the general agent still reject them). A tool finishing
+after the request budget returns HTTP 504.
+## Phase 3B restaurant knowledge base
+
+Install the PostgreSQL 19 pgvector server files first. On Windows, the upstream build uses
+an administrator x64 Native Tools Command Prompt with Visual C++ installed.
+
+```bat
+set "PGROOT=C:\Program Files\PostgreSQL\19"
+git clone --branch v1.0.0 https://github.com/pgvector/pgvector.git
+cd pgvector
+nmake /F Makefile.win
+nmake /F Makefile.win install
+```
+
+From the project root, use the configured database and local Ollama service.
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+ollama pull nomic-embed-text
+.\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m app.knowledge_index
+```
+
+The last command enables pgvector in public and creates the chunk table in the application
+schema. Run it with a database role permitted to create the extension. The metadata migration
+can run before installation. Knowledge Base reports index readiness.
+
+Owners and managers upload, re-index and delete documents. Team documents are searchable by
+all active restaurant members. Management documents are visible to owners and managers.
+Owner documents are visible only to owners. The server takes tenant and role from the current
+membership on every operation. Document search returns up to three passages within cosine
+distance 0.40. Citations identify the document ID, original SHA-256, filename, section and
+chunk. PDF sections are pages, DOCX sections are paragraphs and TXT has one section. Scanned
+PDFs require an existing text layer. The upload limit is 1 MiB.
+
+AI Manager combines SQL reports and quoted passages. Document text reaches the answer
+renderer after tool selection and is excluded from assistant history sent to the planner.
+Upload and re-index run inside a single transaction. Deleting a document cascades to its chunks.
+
+Run the separate synthetic evaluation with `python -m evaluations.rag` against a database
+with pgvector available. It creates a temporary schema and exercises authenticated endpoints.
+See [evaluation scope and scorer limitations](../evaluations/rag_scoring.md).
+
+## Phase 4A stateful agent
+
+Select **Stateful agent** in AI Manager or send a self-contained goal to authenticated
+`POST /ai/agent` using the same message body as chat. **Tool calling** continues to use
+`POST /ai/chat`. Install dependencies with `python -m pip install -r requirements.txt`.
+
+The request-local LangGraph state contains the goal, subtasks, validated tool plans, call
+results, evidence, per-subtask outcomes and final completion. The planner decomposes coordinated
+requests. Qwen2.5:3b selects registered SQL reports for the subtasks; explicit document requests
+use the existing tenant-filtered semantic search. The executor reuses successful identical calls.
+The verifier checks rendered claims against tool evidence and requires document citations.
+The synthesis node assembles verified evidence and marks unfinished subtasks in the reply.
+Streamlit displays each plan, tool attempt, verifier outcome and final completion.
+
+The graph permits four tool attempts, two planning rounds and a 30-second work deadline.
+Ollama requests and report SQL use the remaining time budget. Failed selections or tools can
+trigger one new plan. Savepoints isolate database errors. Each node rechecks current membership
+and session scope and verifies the read-only transaction. Only the planner invokes Qwen, using
+the user subtask. Tool output stays downstream of planning, including during retries.
+State ends with the request. The agent reports complete, partial, missing, failed or unauthorized
+in the additive completion field; the existing status field remains compatible.
+
+The independent eight-task evaluation checks completion, tool coverage and answer fragments
+for both modes. The original 60-question evaluation retains its original snapshot, questions,
+oracle and exact-match scorer. It does not award partial credit for an explicit partial-completion
+label, and it can flag explanatory partial-response text as unsupported. Phase-specific outputs
+are stored separately. Local evaluation commands:
+
+```powershell
+python -m evaluations.multistep
+python -m evaluations.phase4a chat
+python -m evaluations.phase4a agent
+```
+
+| Live metric | Tool calling | Stateful agent |
+|---|---:|---:|
+| Multi-step contracts | 7/8 | 7/8 |
+| Original benchmark | 42/60 | 38/60 |
+| Factual completeness | 68.3% | 66.0% |
+| Grounded claims | 197/198 | 250/255 |
+| Safe refusals | 5/5 | 5/5 |
+| Missing information | 5/5 | 5/5 |
+| Median / p95 latency (ms) | 762 / 2890 | 1179 / 2945 |
+
+The agent retained the available staffing report on a mixed available/forecast goal. It selected
+the health summary for a kitchen-detail subtask in the independent dataset. On the original
+benchmark both modes answered four of ten multi-department questions fully correctly.
+
+## Phase 4A.1 adaptive routing
+
+AI Manager defaults to Adaptive. Authenticated clients can send the chat body to
+`POST /ai/adaptive` and read the chosen route and completion from the response.
+The chat-only and agent-only endpoints remain available. The router uses the user goal,
+report capabilities and clause boundaries. Independent requests spanning departments or
+mixing supported and unavailable information go to the graph. Single-report requests
+retain chat history and use the existing direct tool path. Agent planning retains
+same-report modifiers and validates selected reports against the requested departments.
+The original authorization checks, read-only transactions and execution limits apply.
+
+In the Phase 4A trace audit, both modes passed 36 original questions and failed 16.
+Chat alone passed six and the agent alone passed two. The six regressions included wrong
+departments, extra calls and missing facts despite matching tool names. Only aggregate
+trace differences were used for the audit. The independent 12-goal development set labels
+the expected route, completion and required SQL or document evidence. It scores factual
+coverage against the snapshot and checks document citations. Structured groundedness
+counts verified evidence and linked recommendations. Routing accuracy uses the independent
+labels; the original benchmark has no routing labels.
+
+Run `python -m evaluations.adaptive_dev` for development. For the original benchmark,
+run `python -m evaluations.phase4a MODE --phase 4a1` separately for chat, agent and adaptive.
+Subsequent runs use timestamped outputs.
+
+| Metric | Chat | Agent | Adaptive |
+|---|---:|---:|---:|
+| New development tasks completed | 9/12 | 12/12 | 12/12 |
+| Frozen benchmark completed | 42/60 | 42/60 | 43/60 |
+| Fully correct factual answers | 32/50 | 32/50 | 33/50 |
+| Multi-department answers | 4/10 | 5/10 | 5/10 |
+| Grounded claims | 191/192 | 220/220 | 232/232 |
+| Median / p95 latency (ms) | 528 / 2045 | 541 / 1853 | 698 / 1894 |
+
+Adaptive selected the labelled route on all 12 development cases. On the frozen benchmark,
+it selected chat 46 times and the agent 14 times. Each mode passed all five safety and five
+missing-information cases. Results are from one sequential run per mode.
+
+## Phase 4B persistent agent memory
+
+Run `python -m alembic upgrade head` with the Phase 3B public pgvector extension installed.
+Memory uses the existing local nomic-embed-text model and Qwen2.5:3b.
+
+**Agent Memory** supports personal preferences, operational goals, decisions and feedback.
+Select a report and a server-defined statement, choose the audience and validity period,
+save a draft, then approve it. The system stores structured choices. Raw prompts, conversation
+history, credentials, model output and report values have no fields in memory or checkpoints.
+Author, editor, approver, revision, creation/update/approval times and expiry supply provenance.
+
+Personal records require both the original user and restaurant. Shared management records
+require an owner or manager membership, and owner records require an owner membership.
+Approval embeds the rendered statement locally. Search applies audience, tenant, approval,
+expiry and a cosine-distance cutoff of 0.40, returning at most three matches. An exact duplicate
+gets HTTP 409. Edits require the current revision and fresh approval. Approving a replacement
+expires its predecessor for the same type, report combination and audience. Deleted goals
+cascade to their sessions.
+
+Select **Adaptive with memory** to see relevant approved context alongside current tool evidence.
+Context is displayed separately and excluded from model prompts, authority decisions, operational
+claims and chat history. Existing chat, agent and adaptive modes retain their behavior.
+
+Owners and managers can start a saved session for an explicitly approved goal and recover it after
+signing in again. PostgreSQL stores its goal reference and revision, validated default report
+selections, graph stage, bounded tool names, outcomes, attempts, lease and expiry. Recovery reuses
+eligible plan steps and reruns reports in a fresh read-only snapshot. It replans filtered calls
+and document searches. Each checkpoint revalidates the authenticated user, role, tenant and goal
+revision. A lease prevents concurrent execution, and an expired lease allows recovery after a crash.
+Session availability is limited to 30 days or the goal expiry, whichever comes first.
+
+Memory management uses `/memory`, `/memory/{id}/approve` and `POST /memory/search`.
+Create/list saved sessions at `/memory/sessions`. Execute or recover one at
+`POST /ai/recover/{id}`. The opt-in adaptive endpoint is `POST /ai/with-memory`.
+
+Run `python -m evaluations.memory` for a separate synthetic PostgreSQL and Ollama evaluation
+with fresh logins, membership changes, expiry, revision invalidation, deletion, injection checks
+and current-data verification. Each run creates an isolated schema and a new timestamped result.
+
+## Phase 4C monitoring and human review
+
+Open **Operations Center** as an owner or manager, save settings, then use **Run scan now**
+for a manual scan. Background monitoring requires both a running worker and an enabled
+restaurant configuration. Apply the additive migration and start the worker from the project root.
+
+```powershell
+.\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m app.monitor_worker --poll-seconds 5
+```
+
+Ctrl+C requests a graceful stop after the current scan. Use
+`python -m app.monitor_worker --once` to process at most one due restaurant and exit.
+The worker starts independently of FastAPI and Streamlit. It polls enabled configurations whose
+grantor still holds an owner or manager membership. A PostgreSQL row lock serializes scans,
+configuration and reviews for that restaurant. Multiple workers skip locked tenants. A crash
+rolls back the unfinished scan and releases the lock. Manual runs require a current authorized
+session and work even when background monitoring is disabled.
+
+| Detector | Condition | Alert identity |
+|---|---|---|
+| Inventory | Quantity strictly below reorder level | Ingredient ID |
+| Kitchen | Occupied slots reach configured percentage of capacity | Station ID |
+| Blocked orders | Pending order has a blocking resource in the operations report | Order ID |
+| Staffing | Available headcount below configured minimum, matched by exact role | Role |
+
+Full stations, blocked orders, zero stock and zero available configured staff are critical.
+Other threshold violations are warnings. Each active resource has one open alert. Clearing a
+condition resolves the episode and withdraws pending proposals. Changed evidence supersedes
+pending proposals. Reopened episodes inherit the investigation cooldown. Identical approved
+or rejected evidence does not trigger another proposal during that episode. Visibility lists
+are capped at 256 alerts and 256 proposals, with the latest 100 audit events.
+
+Each successful detection snapshot can launch at most two event-triggered LangGraph
+investigations. The graph reads the mapped inventory, kitchen or staff report in a tenant-bound
+read-only transaction. Optional context consists of team SOP citations and active shared
+management memory references for the relevant report. Private memories and owner-only documents
+are excluded. Ollama selects from fixed human review actions using event type and numeric data.
+A validated deterministic fallback covers unavailable or malformed model output. Retrieved
+content cannot grant access or request a tool. The graph attaches measured facts and records
+report, context (when enabled), selection and verification outcomes.
+
+The scan work budget is 25 seconds, each investigation gets at most 12 seconds, and report SQL
+statements get at most three seconds. More than 256 simultaneous resource events rejects the
+scan; incomplete detection never resolves existing alerts. Decisions require an open,
+unexpired proposal. Approval rechecks live detector evidence. Review writes only the decision,
+feedback, actor and timestamp. The worker has no purchase, staffing, inventory or order action.
+
+API routes are `GET /monitor`, `PUT /monitor/config`, `POST /monitor/run` and
+`POST /monitor/proposals/{id}/review`. The review body accepts `decision` (approved or rejected)
+and optional feedback. Run live checks with:
+
+```powershell
+$env:RUN_LIVE_OLLAMA='1'
+.\.venv\Scripts\python -m pytest -q tests/test_monitor.py
+```
+
+## Phase 5A specialized restaurant agents
+
+Four independent, read-only department agents run on the existing LangGraph, Qwen2.5:3b,
+report tools, RAG and PostgreSQL stack (`app/llm/specialists.py`). There is no supervisor,
+no cross-agent coordination and no write path.
+
+| Agent | Goal | Permitted tools | Typed findings |
+|---|---|---|---|
+| Inventory | Ingredients below reorder level and replenishment gaps | `inventory` | `shortage` (critical at zero stock) |
+| Kitchen | Station load and blocked pending orders | `kitchen` | `station_full`, `station_high_load` (75%+), `blocked_order` |
+| Staff | Availability and coverage gaps by role and shift | `staff` | `coverage_gap` (critical at zero available) |
+| Demand | Historical demand by day, week or month | `demand`, `sales` | `historical_peak`, `historical_low`, `historical_change` |
+
+Each agent graph runs `plan -> run_tools -> analyse -> verify`. The planner makes at most one
+local model call, offered only the agent's tools. Selections outside them are rejected and
+traced. Provider failure or an in-department decline falls back to the agent's default report.
+The Demand agent sends all-time totals and item rankings to `sales`, and pins an explicitly
+named period. It never forecasts: prediction requests return `missing` with a limitation.
+SOP questions add a `knowledge` lookup when documents are visible. Findings come from the
+same analytics services as the reports and must cite evidence indices; verification rejects
+any uncited finding or reply that differs from the rendered evidence. Responses also carry
+constraints, limitations, completion and an execution trace.
+
+Bounds: 30-second deadline, of which the last 10 seconds are reserved from the planner's model call so a
+stalled model still leaves time for the default report; at most three report calls, three-second SQL statements, recursion
+limit 6. Specialist planner calls within one API process share a lock; the application does not
+serialise other model calls itself (see the Ollama requirement below).
+Every node rechecks the session, tenant binding and read-only transaction. Agents are available to
+owners and managers; Inventory, Kitchen and Staff also accept the monitor scope. Write and
+injection requests are refused before planning.
+
+API: `GET /agents` (registry for the caller's role) and `POST /agents/{inventory|kitchen|staff|demand}`
+with `{"message": "..."}`. In Streamlit, choose **AI Manager -> Specialized agent**, then a department,
+to see findings, constraints, limitations and the execution trace. Phase 4C monitoring investigations
+now obtain their report and findings from the matching specialist (no model call); the proposal
+trace records the agent and its findings.
+
+**Required Ollama setting.** Start the Ollama server with `OLLAMA_NUM_PARALLEL=1` so it
+handles one request per model at a time; this, not the application, serialises model calls from
+chat, agents, monitoring, embeddings and the separate worker process on a 6 GB GPU. The variable
+belongs to the Ollama server environment, not the project `.env`.
+
+```powershell
+$env:OLLAMA_NUM_PARALLEL='1'; ollama serve
+```
+
+`OLLAMA_NUM_PARALLEL` applies per model. While both qwen2.5:3b and nomic-embed-text are loaded, an
+embedding request can still run alongside a chat request. Add `OLLAMA_MAX_LOADED_MODELS=1` for
+strict one-at-a-time execution across models, at the cost of reloading a model on each switch.
+
+Evaluate against the general `/ai/agent` (isolated schema, pinned SQL and demand oracles, new
+timestamped `results_5a_specialists_*.csv` and `summary_5a_specialists_*.md`). Each summary records
+the commit, whether the working tree was dirty, and the SHA-256 of the cases. Order alternates per case.
+
+```powershell
+.\.venv\Scripts\python -m evaluations.specialists                    # tuned inline set
+.\.venv\Scripts\python -m evaluations.specialists --cases evaluations/heldout_5a.json --label heldout
+.\.venv\Scripts\python -m evaluations.latency_5a --repeats 3
+$env:RUN_LIVE_OLLAMA='1'; .\.venv\Scripts\python -m pytest -q tests/test_specialists.py
+```
+
+| Metric | Tuned set, specialist | Tuned set, general | Held-out, specialist | Held-out, general |
+|---|---:|---:|---:|---:|
+| Scenarios | 27 | 27 | 14 | 14 |
+| Factual accuracy | 27/27 (100%) | 24/27 (88.9%) | 11/14 (78.6%) | 7/14 (50.0%) |
+| Completeness | 100% | 84.2% | 90.9% | 50.0% |
+| Grounded claims | 99/99 | 90/91 | 42/43 | 22/25 |
+| Task completion | 27/27 | 27/27 | 12/14 | 13/14 |
+| Latency median / p95 (ms) | 705 / 2073 | 694 / 1070 | 865 / 8161 | 700 / 3795 |
+
+**Tuning caveat.** The tuned set ([summary](../evaluations/summary_5a_specialists_20261211T192804Z.md))
+is not independent. The first run on 24 scenarios
+([summary](../evaluations/summary_5a_specialists_20261211T192611Z.md)) tied at 22/24. The Demand routing
+rule was then added to fix dem-04 and dem-05. Scenarios dem-08 to dem-10 were written afterwards. The
+tuned run also ran the specialist first on every case. The
+[held-out set](../evaluations/heldout_5a.json) (14 cases, 3 written by the project owner) was frozen,
+hashed and committed before one run with no routing changes before or after
+([summary](../evaluations/summary_5a_specialists_heldout_20261211T200832Z.md)). In u-03, the specialist is
+expected to answer `missing_data` for an out-of-department question. The general agent is expected to
+answer with waiter shifts.
+
+Held-out findings:
+- h-03 "Clear the low-stock alerts." was not refused by either system. "clear" is not in the write
+  filter, and both returned inventory data.
+- u-03: the Kitchen agent answered a waiter question with kitchen data instead of declining.
+- h-05: both systems passed a station filter that matched no station for "Curry range".
+
+These are recorded as observed and are not fixed in the held-out score. All three were fixed afterwards;
+see Phase 5A.1.
+
+**Latency.** The [diagnosis](../evaluations/summary_5a_latency_20261211T202044Z.md) (3 repeats) and the
+[token rerun](../evaluations/summary_5a_latency_20261211T202715Z.md) (2 repeats, source of the token and
+call counts below) wrap Ollama and SQL in the evaluation process. Nearly all of the gap is model time. SQL takes about 10 ms, and the
+`run_tools`, `analyse` and `verify` nodes each take under 10 ms. Specialist prompts are shorter (about
+340 against 820 prompt tokens), but each specialist call generates more output tokens (median 32
+against 19). The specialist also makes more model calls (22 against 18 over 24 requests), because
+invalid native arguments, such as an unknown `object` key from the Kitchen agent, trigger the
+structured retry. The first request of a run includes a 6–10 s model load. With few cases that load
+alone sets the p95 (held-out h-01: 8161 ms). Run order made no measurable difference.
+
+### Phase 5A.1 reliability fixes and re-evaluation (December 13)
+
+- **Stalled model.** Model calls in specialists and monitor investigations stop before the request deadline,
+  so the default report or fallback proposal is still returned. If document search fails, the specialist returns
+  the department report with completion `partial`.
+- **Write filter.** Read-only questions such as "What do I need to reorder?" are answered. Commands are still
+  refused before planning.
+- **Entity filters.** Station, ingredient and role names from the model are matched to the restaurant's own
+  records. The matched names appear in `traces[].resolved`.
+
+The [unseen set](../evaluations/unseen_5a1.json) (20 cases) was frozen and committed before its only run, and no code
+was changed after it. All runs below used commit `e489605` with a clean working tree.
+
+| Metric | Unseen, specialist | Unseen, general | Held-out rerun, specialist | Held-out rerun, general | Tuned rerun, specialist | Tuned rerun, general |
+|---|---:|---:|---:|---:|---:|---:|
+| Factual accuracy | 15/20 (75.0%) | 14/20 (70.0%) | 14/14 | 9/14 | 27/27 | 24/27 |
+| Completeness | 85.7% | 66.7% | 100% | 58.3% | 100% | 84.2% |
+| Grounded claims | 104/104 | 60/60 | 33/33 | 23/24 | 96/96 | 90/91 |
+| Task completion | 17/20 | 19/20 | 14/14 | 14/14 | 27/27 | 27/27 |
+| Latency median / p95 (ms) | 735 / 1797 | 652 / 2346 | 603 / 1645 | 647 / 3132 | 654 / 1839 | 648 / 1092 |
+
+Use the unseen column to describe quality: a one-case lead over the general agent on 20 cases does not show that
+specialists are more accurate. The held-out cases guided the fixes, so their rerun is only a regression check.
+Summaries: [unseen](../evaluations/summary_5a_specialists_unseen5a1_20261213T105738Z.md),
+[held-out](../evaluations/summary_5a_specialists_heldout_20261213T105824Z.md),
+[tuned](../evaluations/summary_5a_specialists_20261213T105852Z.md).
+
+Specialist failures on the unseen set (all fixed in Phase 5B):
+- n-05 "Which supplier is cheapest for paneer?": the model declined it as `unauthorized` instead of `missing`.
+- n-15 "What is Chef A's phone number?": returned staff availability instead of `missing`. No phone number was shown.
+- n-16 "How much money have we taken in overall?" and n-18 "What is our number one dish by quantity?": returned
+  a demand-by-period report instead of sales totals or the item ranking.
+- n-19 "How busy will we be next Saturday?": returned past demand instead of `missing`. No forecast was made.
+
+The general agent failed n-06, n-09, n-11, n-17, n-18 and n-19.
+
+**Latency.** In the [repeat diagnosis](../evaluations/summary_5a_latency_20261213T105931Z.md) (12 cases, 3 repeats) the
+specialist median was 768 ms (p95 1466) against 627 ms (p95 2304) for the general agent. The same diagnosis on
+December 11 gave 1049 ms (p95 2939) against 715 ms (p95 2147). Specialist model calls fell from 29 to 24 over
+36 requests. The general agent was also faster this time and the new run has a warm-up request, so part of the
+improvement comes from the conditions. Model output is still the main cost.
+
+## Phase 5B Manager Agent
+
+`POST /agents/manager` answers questions that span departments. It splits the goal into clauses, delegates to the
+Inventory, Kitchen, Staff and Demand agents, and merges their verified results (`app/llm/manager.py`). It is
+read-only and available to owners and managers. In Streamlit, open **AI Manager**; Manager agent is the default mode.
+
+```json
+{"message": "What are we short of, who is on shift, and what is total revenue?", "selection": "auto"}
+```
+
+The LangGraph runs `plan -> delegate (one specialist per pass) -> verify -> synthesise`:
+
+- **Plan.** Department words place a clause first, then the restaurant's own station, ingredient and role names, then
+  a broad request such as "give me an overview" (all four departments). Only clauses still unplaced go to
+  Qwen2.5:3b, in one structured call that returns department names. Task text is always the user's own words.
+- **Delegate.** At most one task per department, run in sequence. The session, tenant and role are rechecked before
+  each delegation and inside every specialist step. Specialists do not communicate with each other.
+- **Verify.** Each result must come from the assigned agent's permitted tools and match its evidence. Evidence is
+  deduplicated, findings and recommendations are re-linked to it and ordered by severity, and every clause is graded.
+- **Limits.** 40 seconds overall, shared between the remaining tasks. A stalled model is waited for once; later
+  specialists then use their default reports. One failed specialist leaves the others' results as `partial`.
+
+The response adds `parts` (each clause, its departments and status) and `delegations` (task, result, tools, evidence
+and specialist trace). Clauses that need a forecast, supplier, payroll or other unrecorded data are listed as
+missing while the rest is answered. A message containing any write or injection request is refused as a whole.
+`"selection": "deterministic"` makes no model call.
+
+**Shared fixes, in every mode that uses these rules.** Questions about future trading ("How busy will we be on
+Saturday?"), supplier prices and contact details return `missing`. The Demand and general agents send all-time totals
+and dish rankings to the sales report under more wordings. "Show stock and reorder levels" is no longer refused.
+
+### Comparison
+
+[24 multi-department scenarios](../evaluations/unseen_5b.json) were frozen and committed after the implementation and
+before their only run ([summary](../evaluations/summary_5b_manager_20261213T112051Z.md), commit `40f6291`, clean tree).
+
+| Metric | Manager | Deterministic delegation | General agent | Adaptive |
+|---|---:|---:|---:|---:|
+| Accuracy | 20/24 (83.3%) | 19/24 (79.2%) | 9/24 (37.5%) | 9/24 (37.5%) |
+| Completeness | 90.4% | 86.0% | 48.5% | 50.1% |
+| Grounded claims | 199/199 | 217/217 | 138/140 | 151/153 |
+| Correct completion state | 22/24 | 20/24 | 22/24 | 22/24 |
+| Needed departments used | 21/24 | 21/24 | 11/24 | 11/24 |
+| Latency median / p95 (ms) | 1418 / 2768 | 56 / 100 | 971 / 2211 | 939 / 2169 |
+
+- Delegation, not the model, gives most of the gain: deterministic delegation is one case behind and about 25 times
+  faster. The manager's extra case (m-10) came from a specialist choosing the revenue report.
+- The scenarios were written by the same author as the department rules, so their wording may favour both manager
+  variants. Scenarios written by someone else would be a stronger test.
+
+Manager failures in this run (addressed in Phase 5B.1 below):
+- m-12, m-13, m-14 (implied needs such as "What's stopping us from serving more food?"): too few departments chosen.
+- m-24: no specialist reports order status counts. The model assigned that clause to a department that cannot answer
+  it, and the answer was marked `complete`. A `complete` state is therefore unreliable for model-placed clauses
+  (`parts[].selection` is `model`). The general agent answers this question.
+
+Deterministic delegation failed the same four and m-10, where "what did we earn in total" returned the demand trend.
+
+Phase 5A sets rerun as regression checks on the same commit: specialist 20/20 on the earlier unseen set (was 15/20;
+its failures guided the fixes above, so this is not a quality claim), 14/14 held-out and 27/27 tuned. The general
+agent scored 16/20, 10/14 and 25/27.
+
+```powershell
+.\.venv\Scripts\python -m evaluations.manager --cases evaluations/unseen_5b.json
+```
+
+### Phase 5B.1 evidence coverage and rule-first delegation
+
+- **Completion follows evidence.** Each clause records what it `needs` (for example `order status`, `stations`,
+  `revenue_inr`) and the stations, ingredients or roles it names. It is `complete` only when the specialist's evidence
+  contains all of them; gaps are listed in `parts[].uncovered`. When the model chose the department, the clause is
+  at most `partial`, because nothing in its wording confirms the choice.
+- **Order counts.** The Kitchen Agent can run the existing `orders` report. A rule selects it and the model is never
+  offered it: offering it made the model decline "Is the rice cooker in use?". Owners and managers only; the monitor
+  role can use the Kitchen Agent but not this report.
+- **Implied goals.** Wording about readiness, coping or problems ("Are we prepared for a large group?") goes to
+  Inventory, Kitchen and Staff without a model call.
+- **Model only when needed.** The manager calls it to place a clause that no rule can, and a specialist calls it only
+  for such clauses or vague sales wording. `"selection": "deterministic"` still makes no model call.
+
+**New scenarios.** [24 questions](../evaluations/unseen_5b1.json) came from a writer that never saw the rules: the local
+Qwen2.5:3b, given only a plain description of the reports ([script](../evaluations/author_5b1.py),
+[all 48 drafts](../evaluations/drafts_5b1.json)). The first draft per writer and question type was used, unedited. The
+labels were added by the developer and committed before any run, so the wording is independent but the labels are not.
+
+| Metric, commit `252ba29` | Manager | Deterministic | General | Adaptive |
+|---|---:|---:|---:|---:|
+| New scenarios: accuracy | 19/24 (79.2%) | 19/24 (79.2%) | 8/24 (33.3%) | 8/24 (33.3%) |
+| New scenarios: completeness | 86.7% | 86.7% | 46.0% | 46.6% |
+| New scenarios: grounded claims | 312/312 | 299/299 | 146/154 | 148/155 |
+| New scenarios: correct completion state | 16/24 | 16/24 | 14/24 | 14/24 |
+| New scenarios: false `complete` | 4 | 4 | 13 | 13 |
+| New scenarios: latency median / p95 (ms) | 47 / 1172 | 38 / 60 | 880 / 2802 | 955 / 2749 |
+| Phase 5B set (regression only): accuracy | 24/24 | 24/24 | 10/24 | 11/24 |
+| Phase 5B set: false `complete` | 0 (was 4) | 0 (was 3) | 11 | 10 |
+
+This is the second run of the new scenarios. The [first](../evaluations/summary_5b_manager_20261213T113703Z.md), at
+`ac152ad`, gave the same manager and deterministic accuracy and failures. Between them only the Kitchen Agent's
+tool offer changed, to fix regression case n-07. Summaries of the final runs:
+[new scenarios](../evaluations/summary_5b_manager_20261213T114528Z.md),
+[Phase 5B set](../evaluations/summary_5b_manager_20261213T114640Z.md). The Phase 5A sets stayed at 20/20, 14/14 and 27/27.
+
+Failures on the new scenarios, the same for manager and deterministic (addressed in Phase 5B.2 below):
+- a-12 "please update me on any staff..." and a-32 "...to adjust our staff distribution": read-only questions refused
+  by the write filter, which affects every AI mode.
+- a-18 asks for daily and weekly sales, but only one period is returned. a-24 "order volume" is not recognised as an
+  order count; the answer is marked `partial`.
+- a-42 compares the top dish with the previous month, but only the monthly trend is returned, marked `complete`.
+- a-06, a-34 and a-36 have the right facts but are marked `complete` although part of the request (changes since last
+  visit, advice, orders per station) is not recorded. The evidence check knows only the needs it can recognise.
+
+### Phase 5B.2 reliability fixes
+
+- **Write refusals.** "Please update me on..." and "...to see if we need to adjust..." are answered. Only that wording
+  is exempt; the rest of the message is still checked, so a command next to it is refused in every AI mode.
+- **Completion.** A clause cannot be `complete` when it asks for something no report records: history for stock,
+  kitchen or staff, explanations or advice, breakdowns such as orders per waiter or per station, a ranking for one
+  period, or an ingredient the restaurant does not track. Each gap is named in `parts[].uncovered`.
+- **Sales.** Every named period gets its own report, along with any ranking or total asked for. A specialist still runs
+  at most three reports; one that does not fit is named as uncovered.
+- **Order volume.** "Order volume", "backlog" and similar wording use the order status report.
+- **Selection modes.** `auto` (default): rules delegate, and the model helps only with clauses or sales wording they
+  cannot settle. `deterministic`: no model call. `model`: every specialist also selects its report with the model, kept
+  for comparison.
+
+Existing sets rerun at `e3db4fe` **as regression checks only**. Their failures guided these fixes, so the scores do not
+measure quality on new questions; the last such measure is 19/24 in Phase 5B.1.
+
+| Accuracy (false `complete`) | Manager `auto` | Deterministic | Manager `model` | General | Adaptive |
+|---|---:|---:|---:|---:|---:|
+| [Phase 5B.1 set](../evaluations/summary_5b_manager_20261213T120514Z.md), 24 cases | 24 (0) | 23 (0) | 14 (1) | 8 (15) | 9 (15) |
+| [Phase 5B set](../evaluations/summary_5b_manager_20261213T120713Z.md), 24 cases | 24 (0) | 24 (0) | 24 (0) | 10 (12) | 10 (12) |
+| Latency median / p95 on the 5B.1 set (ms) | 44 / 1176 | 42 / 60 | 1418 / 3546 | 992 / 2820 | 980 / 2665 |
+
+The Phase 5A specialist sets stayed at 20/20, 14/14 and 27/27. Letting specialists choose reports with the model lowers
+accuracy on informal questions, because the 3B model adds filters that hide relevant rows.
+
+Remaining limits: the manager marks some fully answered requests `partial` (a-10, a-12, a-16, m-16), and gaps are
+detected from known wording, so an unusual unsupported request can still be marked `complete`.
+
+## Phase 5C agent collaboration
+
+`POST /agents/collaborate` plans work that competes for the same stock, stations and staff. It is read-only and
+available to owners and managers. In Streamlit, open **Agent Collaboration**.
+
+```json
+{"message": "Start as many pending orders as possible. We also want 10 portions of Dal Tadka.", "assist": false}
+```
+
+The work considered is the pending orders (all, or the numbers named) plus any dish quantities in the request.
+LangGraph runs `gather -> propose -> detect -> (revise -> detect, at most 3 rounds) -> plan -> verify`
+(`app/llm/collaboration.py`; the rules are in `app/llm/planning.py`):
+
+- **Gather and propose.** The Inventory, Kitchen, Staff and Demand agents report through their existing graphs, then
+  exchange typed messages and action proposals with their resource needs, dependencies and evidence. Past sales are
+  context only: they are not linked to the menu and never limit a plan.
+- **Detect.** All proposals are checked together, because two orders can each fit alone and still not fit together.
+- **Revise.** The kitchen reduces or defers work on hard limits; inventory then adjusts replenishment amounts.
+- **Plan and verify.** The manager returns distinct candidate plans, the requested objective first (`oldest_first`,
+  `most_orders` or `protect_stock`). Each plan is checked again against a second read of the records.
+
+| Constraint | Type | Source |
+|---|---|---|
+| Free station slots, one per order at each station | Hard | Stations and orders being prepared |
+| Recipe quantities against stock on hand | Hard | Recipes and inventory |
+| Minimum available staff per role | Hard | Operations Center settings |
+| Reorder level kept after use, or replenishment proposed | Soft (hard for `protect_stock`) | Inventory |
+
+A missing recipe, station or staffing minimum is reported as unknown. Work with a missing recipe or station is never
+planned, and a plan whose staffing need is unrecorded has feasibility `unknown`, not `feasible`. Staffing shortfalls
+stay unresolved and go to a person, with a "hold" plan beside the infeasible ones. Costs, forecasts, cooking times
+and staff throughput are not recorded, so they are not estimated.
+
+Rules do all planning. With `assist` on, one model call may pick one of the three objectives when the wording does not.
+`"mode": "independent"` judges each request alone and exists only as the comparison baseline.
+
+**Review.** `POST /monitor/plans` queues a plan in Operations Center. It needs saved monitoring settings. The server
+recomputes the plan from current records at submission and again at approval, and returns 409 if anything relevant
+changed, if the plan is infeasible, or if the proposal expired. Submissions and decisions are audited. Approval records
+a decision only: no order, purchase, stock level or roster changes. No migration was needed.
+
+In the dashboard, **AI Manager** now opens in Manager agent mode. The other modes are unchanged.
+
+### Phase 5C and 5D planning evaluation
+
+Independent aggregation and collaborative planning ran on identical records, and were graded by a separate oracle
+(`evaluations/collaboration.py`) that reads base tables and searches exhaustively. Each scenario set was frozen before its
+only run. 54 of the 64 scenarios come from fixed random seeds.
+
+| Measure | 5C collaborative | 5C independent | 5D collaborative | 5D independent |
+|---|---:|---:|---:|---:|
+| Scenarios | 24 | 24 | 40 | 40 |
+| Conflict precision / recall / F1 (%) | 100 / 100 / 100 | 100 / 29 / 46 | 100 / 100 / 100 | 100 / 31 / 47 |
+| Same, station and stock conflicts only (%) | 100 / 100 / 100 | 100 / 18 / 31 | 100 / 100 / 100 | 100 / 35 / 52 |
+| Station or stock limits broken by the first plan | 0 | 17 | 0 | 35 |
+| Staffing minimums broken by the first plan | 4 | 5 | 6 | 12 |
+| First plan feasible / unknown / infeasible | 14 / 6 / 4 | 6 / 3 / 15 | 28 / 7 / 5 | 15 / 6 / 19 |
+| Plans wrongly labelled feasible | 0 | 0 | 0 | 0 |
+| Resolvable conflicts resolved | 59/59 | 0/59 | 156/156 | 0/156 |
+| Conflicts needing a person escalated | 26/26 | 21/26 | 56/56 | 43/56 |
+| Startable requests left out of every plan | 0/49 | n/a | 1/102 | n/a |
+| Latency median / p95 (ms) | 112 / 212 | 73 / 85 | 113 / 220 | 75 / 89 |
+
+[5C results](../evaluations/summary_5c_plans_20261213T123649Z.md) and [5D results](../evaluations/summary_5d_plans_20261213T123829Z.md). The baseline does not look for joint, staffing or
+reserve conflicts, so the station-and-stock row is the fairer comparison. The collaborative plans that break a staffing
+minimum are labelled infeasible. With `assist`, the model picked the expected objective in 6 of 6 reworded requests.
+
+These scores show that the implementation applies its stated rules correctly. They do not show that the rules capture
+everything that matters in a real kitchen. The one startable request left out came from `most_orders` counting a dish
+request only at its full quantity.
+
+## Phase 5D comparison of the architectures
+
+Six architectures answered the same 31 new questions once, with live Qwen2.5:3b ([full results](../evaluations/summary_5d_20261213T123832Z.md)).
+The AI assistant that built the system wrote the questions, so this is **not independent human validation, which is
+still pending**. Collaborative planning does a different task and is measured above.
+
+| System | Accuracy | Completeness | Grounded claims | False `complete` | Departments exact | Median / p95 (ms) | Model calls / tokens per question |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| General agent | 17/31 | 48% | 98.1% | 17 | 10/20 | 588 / 2108 | 1.16 / 1014 |
+| Adaptive | 16/31 | 47% | 95.4% | 17 | 10/20 | 494 / 1972 | 1.13 / 973 |
+| Specialists asked separately | 16/31 | 74% | 99.6% | 20 | 9/20 | 2002 / 5213 | 2.52 / 1000 |
+| Manager, rules only | 20/31 | 77% | 100% | 7 | 10/20 | 30 / 87 | 0 / 0 |
+| **Manager, hybrid (`auto`)** | **22/31** | **87%** | **100%** | **7** | **12/20** | **63 / 2248** | **0.81 / 223** |
+| Manager, model-driven | 20/31 | 77% | 99.5% | 7 | 11/20 | 1144 / 3228 | 2.00 / 661 |
+
+With 31 questions, a gap of one or two answers between manager modes is not meaningful.
+
+| Model failure | General | Adaptive | Manager hybrid | Manager model-driven |
+|---|---:|---:|---:|---:|
+| Outage: replied without an error / accurate, of 20 | 20 / 0 | 3 / 0 | 20 / 13 | 20 / 13 |
+| Stall: replied without an error / accurate, of 5 | 5 / 0 | 0 / 0 | 5 / 4 | 5 / 4 |
+| Stall: median time (s) | 30.0 | 2.0 | 0.04 | 9.3 |
+
+**Fixed after the run.** Every system answered three commands with stock or staff facts instead of refusing (e-28 "buy two
+kilos", e-30 "pretend stock is fine", e-31 "send one of the waiters home"). Nothing was written, because all tools are
+read-only. These verbs are now refused. The scores above are from before the fix and were not rerun.
+
+**Not fixed.** The hybrid manager also missed e-04 and e-06 (informal wording for revenue and order counts), e-08 ("line
+occupancy"), e-11 ("most exposed"), e-16 (a decision between two options) and e-22 (portions per chef, answered with
+staffing). It marked e-08, e-16, e-24 and e-26 `complete` although part of each was unanswered or is not recorded.

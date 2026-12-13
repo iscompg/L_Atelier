@@ -4,8 +4,8 @@ import streamlit as st
 
 from dashboard import api
 
-st.set_page_config(page_title="L'Atelier Arora", layout="wide")
-st.sidebar.title("L'Atelier Arora")
+st.set_page_config(page_title="L'Atelier", layout="wide")
+st.sidebar.title("L'Atelier")
 names = ["Overview", "Sales", "Inventory", "Kitchen", "Staff", "Orders", "AI Manager"]
 if not st.session_state.get("access_token"):
     with st.form("login", clear_on_submit=True):

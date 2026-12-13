@@ -1,10 +1,19 @@
-# L'Atelier Arora: development handoff
+# L'Atelier: development handoff
 
-State as of 2026-12-13. Phases 5A to 5D are merged into `master` and tagged `v0.8.0`. Phase 6 work belongs on
-branch `phase-6-predictive-intelligence`, created from that tag; nothing of it is built yet.
+State as of 2026-12-13. The project was called L'Atelier Arora until this date; its name is now **L'Atelier**.
 
-Read this file first, then the matching phase section of [README.md](README.md) before changing a feature.
-The README has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
+- Repository: https://github.com/iscompg/L_Atelier
+- Phases 1 to 5 are complete and merged into `master`. Latest release: `v0.8.0` (`ec998a3`). Commits after it contain
+  only renaming, documentation and repository cleanup.
+- Active branch: `phase-6-predictive-intelligence`, level with `master`. **Phase 6 has not been started.**
+- History was rewritten before publication. Recorded evaluations cite original hashes; see
+  [docs/commit-map.md](docs/commit-map.md).
+
+Read this file first, then the matching section of [docs/phases.md](docs/phases.md) before changing a feature. That file
+has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
+
+Names kept on purpose: the `arora.restaurant_id` database setting, the `test_arora_` and `eval_arora_` schema prefixes, and
+the demo restaurant record seeded by migration 0003. Renaming them would break row scoping or change applied migrations.
 
 ## 1. What the project is
 
@@ -29,23 +38,23 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 
 | Phase | Commit | Result |
 |---|---|---|
-| 1A to 1D | `2933d63` to `10380c3` (tag `v0.1.0`) | PostgreSQL schema, dataset import with reconciliation, order workflow, analytics API, dashboard |
-| 2B, 2C | `3d77238`, `fceb8cd` (tag `v0.2.0`) | Structured AI answers with evidence; 60-question benchmark with an independent SQL oracle |
-| 2D | `4b7bc6e` | Multi-restaurant ownership: `tenant_*` tables behind restaurant-scoped views |
-| 2E | `d5894e8` | Accounts, sessions, four roles |
-| 2F | `634d2ba` | Restaurant onboarding, CSV and Excel import |
-| 3A, 3A.1 | `aafc256`, `41bf2e2` | Typed read-only tool calling with a validated structured fallback |
-| 3B | `6963e67` (tag `v0.4.0`) | Document upload, semantic search, citations |
-| 4A, 4A.1 | `eb9407b`, `76ef530` | LangGraph planner/executor/verifier agent; adaptive routing between chat and agent |
-| 4B | `e53bea2` | Approved, scoped agent memory; recoverable agent sessions |
-| 4C | `44cd369` (tag `v0.5.0`) | Monitoring worker, alerts, proposals, human review, audit log |
-| 5A | `976a524` to `0f9374f` | Four specialist agents: inventory, kitchen, staff, demand |
-| 5A.1 | to `1d3f1d4` (tag `v0.6.0`, `master`) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
-| 5B | `b590ff4`, `472a58f` | Manager Agent that delegates to the four specialists and merges their evidence |
-| 5B.1 | `6bde0ba` to `8d492b3` | Clauses graded on evidence, order counts in the Kitchen Agent, rule-first delegation |
-| 5B.2 | `1317c5d` (tag `v0.7.0`) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
-| 5C | `e126c28` | Agents exchange proposals, conflicts are checked across the whole plan, candidate plans go to human review |
-| 5D | `cbf284b` to `e4c0e60` (tag `v0.8.0`, `master`) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
+| 1A to 1D | `da1d768` to `ae26fe3` (tag `v0.1.0`) | PostgreSQL schema, dataset import with reconciliation, order workflow, analytics API, dashboard |
+| 2B, 2C | `2fc0dec`, `7323411` (tag `v0.2.0`) | Structured AI answers with evidence; 60-question benchmark with an independent SQL oracle |
+| 2D | `531d916` | Multi-restaurant ownership: `tenant_*` tables behind restaurant-scoped views |
+| 2E | `1f5f07a` | Accounts, sessions, four roles |
+| 2F | `bcf38a9` | Restaurant onboarding, CSV and Excel import |
+| 3A, 3A.1 | `994c05b`, `538ab4c` | Typed read-only tool calling with a validated structured fallback |
+| 3B | `be4d982` (tag `v0.4.0`) | Document upload, semantic search, citations |
+| 4A, 4A.1 | `7e1d0cd`, `07d31b4` | LangGraph planner/executor/verifier agent; adaptive routing between chat and agent |
+| 4B | `6189c1f` | Approved, scoped agent memory; recoverable agent sessions |
+| 4C | `7df8b5a` (tag `v0.5.0`) | Monitoring worker, alerts, proposals, human review, audit log |
+| 5A | `62bf36a` to `52bdf4d` | Four specialist agents: inventory, kitchen, staff, demand |
+| 5A.1 | to `db518c0` (tag `v0.6.0`, `master`) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
+| 5B | `ca2cc80`, `40f6291` | Manager Agent that delegates to the four specialists and merges their evidence |
+| 5B.1 | `e044ccd` to `252ba29` | Clauses graded on evidence, order counts in the Kitchen Agent, rule-first delegation |
+| 5B.2 | `e3db4fe` (tag `v0.7.0`) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
+| 5C | `29b69e8` | Agents exchange proposals, conflicts are checked across the whole plan, candidate plans go to human review |
+| 5D | `93330a9` to `496bf96` (tag `v0.8.0`, `master`) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
 
 Not built: forecasting, open-ended agent negotiation, applying approved proposals, simulation,
 reinforcement learning, CI, containers and deployment.
@@ -100,7 +109,7 @@ which reports to run (and, in the manager, which department takes a clause that 
 ## 5. Running it
 
 Requires PostgreSQL 19 with the pgvector server files, Ollama with both models pulled, and a `.env` in the project root.
-`.env` is git-ignored, so it is not in a clone. It needs these keys:
+`.env` is git-ignored, so it is not in a clone. Copy `.env.example` and fill it in. It needs these keys:
 
 ```
 DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD
@@ -117,7 +126,7 @@ $env:OLLAMA_NUM_PARALLEL='1'; ollama serve
 .\.venv\Scripts\python -m pip install -r requirements.txt
 .\.venv\Scripts\python -m alembic upgrade head
 .\.venv\Scripts\python -m app.knowledge_index
-.\.venv\Scripts\python -m app.ingest both
+.\.venv\Scripts\python -m app.ingest sales         # "both" also needs indian_food.csv, see data/README.md
 .\.venv\Scripts\python -m app.auth                  # once, interactive: creates the demo owner
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 .\.venv\Scripts\python -m streamlit run dashboard/main.py --server.address 127.0.0.1
@@ -132,21 +141,21 @@ that call the real model.
 
 ## 6. Verified state
 
-Checked on 2026-12-13 with the code at `959f73e`, unchanged in `v0.8.0`:
+Checked on 2026-12-13 with the code at `8d83875`, unchanged in `v0.8.0`:
 
 - Full suite with `RUN_LIVE_OLLAMA=1`: 253 passed, none skipped, in under 7 minutes.
 - End to end over HTTP in a throwaway schema: login, restaurant switch (through the API), every dashboard page, all six AI
   modes, a cited document answer, a plan submitted and approved, and a monitoring scan. Operational tables were unchanged.
 - No migration was added; the configured database stays at 0008, the head.
 
-Evaluations. Each new set was frozen, then run once from a clean tree; the README has the full tables.
+Evaluations. Each new set was frozen, then run once from a clean tree; [docs/phases.md](docs/phases.md) has the full tables.
 
 | Set | Commit | Result |
 |---|---|---|
-| 5C planning, 24 scenarios | `cbf284b` | Conflict F1 100% against 46% for independent aggregation; no plan wrongly labelled feasible |
-| 5D planning, 40 scenarios | `33d88b6` | Conflict F1 100% against 47%; no plan wrongly labelled feasible; 1 of 102 startable requests left out |
-| 5D questions, 31 | `0a42da4` | Hybrid manager 22, rules 20, model-driven 20, general 17, adaptive 16, separate specialists 16 |
-| Phase 5B.2 regression sets | `1317c5d` | Manager 24/24 on both; not rerun since |
+| 5C planning, 24 scenarios | `93330a9` | Conflict F1 100% against 46% for independent aggregation; no plan wrongly labelled feasible |
+| 5D planning, 40 scenarios | `986bab8` | Conflict F1 100% against 47%; no plan wrongly labelled feasible; 1 of 102 startable requests left out |
+| 5D questions, 31 | `885ff6d` | Hybrid manager 22, rules 20, model-driven 20, general 17, adaptive 16, separate specialists 16 |
+| Phase 5B.2 regression sets | `e3db4fe` | Manager 24/24 on both; not rerun since |
 
 The refusal fix came after the 5D run and has tests, but no new evaluation score.
 
@@ -181,7 +190,11 @@ The configured database role is the `postgres` superuser; use a restricted role.
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Agree the Phase 6 scope before building. [docs/roadmap.md](docs/roadmap.md) lists forecasting and simulation next.
+2. Start Phase 6 on `phase-6-predictive-intelligence` by agreeing its scope. [docs/roadmap.md](docs/roadmap.md) lists demand
+   forecasting first. Known starting facts: the only sales history is 1,000 public Balaji transactions, which are not
+   linked to the demo menu; `reports.demand` in `app/analytics_service.py` already gives daily, weekly and monthly totals;
+   and rule 7 in section 4 forbids predictions until a forecasting feature is designed and evaluated on later dates
+   than it was fitted on.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.

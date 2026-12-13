@@ -38,7 +38,8 @@ def create_app(engine=None):
             if engine is None:
                 app.state.db.dispose()
 
-    app = FastAPI(title="L'Atelier Arora", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="L'Atelier", version="0.8.0", lifespan=lifespan,
+                  description="Restaurant operations API with read-only AI agents and human-approved planning.")
 
     app.include_router(auth_router)
     app.include_router(onboarding.creation)

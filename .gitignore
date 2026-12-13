@@ -1,7 +1,35 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# Python
 .venv/
+venv/
 __pycache__/
-.pytest_cache/
 *.pyc
+.pytest_cache/
+
+# Editors and coding assistants
+.vscode/
+.idea/
+.claude/
+.codex/
+.cursor/
+
+# Databases, dumps, models and temporary files
 *.db
 *.db-journal
-.env
+*.dump
+*.backup
+*.bundle
+*.gguf
+*.safetensors
+*.log
+*.tmp
+
+# Not licensed for redistribution, see data/README.md
+data/raw/indian_food.csv

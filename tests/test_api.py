@@ -29,3 +29,8 @@ def test_invalid_order(db_engine, owner_client):
         assert client.post('/orders',json={'items':[{'menu_id':1,'quantity':0}]}).status_code==422
         assert client.post('/orders',json={'items':[]}).status_code==422
         assert client.get('/analytics/summary').json()['total_orders']==4
+
+
+def test_project_name_in_api_documentation(db_engine):
+    from app.main import create_app
+    assert create_app(db_engine).openapi()["info"]["title"] == "L'Atelier"

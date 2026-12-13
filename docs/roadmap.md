@@ -1,4 +1,4 @@
-# Development milestones
+# L'Atelier development milestones
 
 | Weeks | Member 1 | Member 2 | Integration outcome |
 | --- | --- | --- | --- |
