@@ -5,7 +5,8 @@ State as of 2026-12-13. The project was called L'Atelier Arora until this date; 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 5 are complete and merged into `master`. Latest release: `v0.8.0` (`ec998a3`). Commits after it contain
   only renaming, documentation and repository cleanup.
-- Active branch: `phase-6-predictive-intelligence`, level with `master`. **Phase 6 has not been started.**
+- Active branch: `phase-6-predictive-intelligence`, level with `master`. Phase 6A (forecasting)
+  and 6B (digital twin) are built; see the last sections of [docs/phases.md](docs/phases.md).
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 

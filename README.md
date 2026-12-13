@@ -5,8 +5,8 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 5 are complete (release `v0.8.0`). Forecasting, simulation and reinforcement learning are planned and
-not implemented.
+**Status:** Phases 1 to 5 are complete (release `v0.8.0`). Phase 6 is in progress: demand forecasting (6A) and the digital twin (6B)
+are built.
 
 ## The problem
 

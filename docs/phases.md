@@ -889,3 +889,57 @@ read-only. These verbs are now refused. The scores above are from before the fix
 **Not fixed.** The hybrid manager also missed e-04 and e-06 (informal wording for revenue and order counts), e-08 ("line
 occupancy"), e-11 ("most exposed"), e-16 (a decision between two options) and e-22 (portions per chef, answered with
 staffing). It marked e-08, e-16, e-24 and e-26 `complete` although part of each was unanswered or is not recorded.
+
+## Phase 6A: demand forecasting
+
+`app/forecasting.py` forecasts units for the next day or seven days after the last record. It is read-only, runs on the CPU and
+needs no migration. `GET /forecasts/audit` describes the records. `GET /forecasts/demand?horizon=1|7&source=sales_history|orders&item=`
+returns the forecast, model, training cutoff, dataset version, metrics, intervals and limitations. Owners and managers only.
+
+**Records.** Sales history and system orders are separate sources and are never combined. Cancelled orders and today's
+unfinished date are left out of the orders source, whose dates use Asia/Kolkata because no timezone is recorded.
+
+| Balaji audit | Value |
+|---|---|
+| Records | 1,000 transactions, 8,162 units, 2022-04-01 to 2023-03-30 |
+| Dates | 348 of 364 have records; 16 are missing, at most 2 in a row |
+| Duplicates and gaps | No duplicate rows; payment type is missing on 107 |
+| Daily units | 1 to 86, median 21, standard deviation 14 |
+| Weekday effect | 1.1% of variance, permutation p = 0.72 |
+| Autocorrelation | 0.09 at one day and at seven days |
+| Items | 7 items, each sold on 30 to 35% of dates; none is on the demo menu |
+
+Source dates come in two formats. Dashed dates appear only when day and month are both 12 or lower, and reading them month-first
+gives one continuous year, so the importer's reading is correct.
+
+**When a forecast is refused.** It needs at least 150 dates with records (200 for seven days), records on 80% of calendar dates,
+no gap longer than 14 days, and units that vary. No Balaji item qualifies. A date without records is unknown, never zero.
+
+**Method.** Candidates are five simple averages or repeats, two Ridge, two Gradient Boosting and two Random Forest settings. Features are
+past averages, the last value, recent same-weekday values, target weekday and horizon, all computed up to the forecast origin.
+Each horizon is forecast directly, so predictions never feed later predictions. The calendar is split 65/20/15 in order. Models
+are refitted every 28 days on targets already known. The lowest validation error wins, and the simplest model within 1% of it is
+used. Test dates are scored once afterwards. Intervals are validation-error quantiles.
+
+**Results** (`e81be84`, `evaluations/summary_6a_*.md`):
+
+| Balaji test dates, seven days | MAE | WAPE |
+|---|---:|---:|
+| Historical mean (chosen) | 11.2 | 47% |
+| 28-day average | 11.9 | 50% |
+| 7-day average | 12.7 | 54% |
+| Last value | 17.3 | 73% |
+| Same weekday last week | 18.3 | 77% |
+
+No trained model beat a simple average on validation, so none is used. The 80% intervals covered only 73% of the test dates.
+The records look like noise around a constant mean, so the forecast is a flat 23.5 units a day.
+
+On 24 new synthetic series with seven withheld days, the forecaster's error was 9.9 units, against 21.1 for the last value, 13.2 for
+the same weekday and 14.4 for a 28-day average. It beat the 28-day average on 17 of 24 and lost to it on average for noise,
+level shifts and autocorrelated series. Intervals covered 80%. All 60 support-or-refuse decisions were as expected.
+Training takes about 3 seconds and is cached per restaurant and exact record set.
+
+**Agents.** The Demand and Manager agents use a forecast only for units, sales or demand within seven days. Months, revenue,
+unknown dishes and other predictions stay unanswered. The forecast tool is chosen by rules and is never offered to the model. When
+the records are over seven days old, as here, the answer is `partial` and says it does not describe the coming days. The general
+`/ai/*` modes still decline forecasts.
