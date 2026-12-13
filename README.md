@@ -629,7 +629,7 @@ Summaries: [unseen](evaluations/summary_5a_specialists_unseen5a1_20261213T105738
 [held-out](evaluations/summary_5a_specialists_heldout_20261213T105824Z.md),
 [tuned](evaluations/summary_5a_specialists_20261213T105852Z.md).
 
-Specialist failures on the unseen set, all still open:
+Specialist failures on the unseen set (all fixed in Phase 5B):
 - n-05 "Which supplier is cheapest for paneer?": the model declined it as `unauthorized` instead of `missing`.
 - n-15 "What is Chef A's phone number?": returned staff availability instead of `missing`. No phone number was shown.
 - n-16 "How much money have we taken in overall?" and n-18 "What is our number one dish by quantity?": returned
@@ -643,3 +643,69 @@ specialist median was 768 ms (p95 1466) against 627 ms (p95 2304) for the genera
 December 11 gave 1049 ms (p95 2939) against 715 ms (p95 2147). Specialist model calls fell from 29 to 24 over
 36 requests. The general agent was also faster this time and the new run has a warm-up request, so part of the
 improvement comes from the conditions. Model output is still the main cost.
+
+## Phase 5B Manager Agent
+
+`POST /agents/manager` answers questions that span departments. It splits the goal into clauses, delegates to the
+Inventory, Kitchen, Staff and Demand agents, and merges their verified results (`app/llm/manager.py`). It is
+read-only and available to owners and managers. In Streamlit, choose **AI Manager -> Manager agent**.
+
+```json
+{"message": "What are we short of, who is on shift, and what is total revenue?", "selection": "model"}
+```
+
+The LangGraph runs `plan -> delegate (one specialist per pass) -> verify -> synthesise`:
+
+- **Plan.** Department words place a clause first, then the restaurant's own station, ingredient and role names, then
+  a broad request such as "give me an overview" (all four departments). Only clauses still unplaced go to
+  Qwen2.5:3b, in one structured call that returns department names. Task text is always the user's own words.
+- **Delegate.** At most one task per department, run in sequence. The session, tenant and role are rechecked before
+  each delegation and inside every specialist step. Specialists do not communicate with each other.
+- **Verify.** Each result must come from the assigned agent's permitted tools and match its evidence. Evidence is
+  deduplicated, findings and recommendations are re-linked to it and ordered by severity, and every clause is graded.
+- **Limits.** 40 seconds overall, shared between the remaining tasks. A stalled model is waited for once; later
+  specialists then use their default reports. One failed specialist leaves the others' results as `partial`.
+
+The response adds `parts` (each clause, its departments and status) and `delegations` (task, result, tools, evidence
+and specialist trace). Clauses that need a forecast, supplier, payroll or other unrecorded data are listed as
+missing while the rest is answered. A message containing any write or injection request is refused as a whole.
+`"selection": "deterministic"` makes no model call.
+
+**Shared fixes, in every mode that uses these rules.** Questions about future trading ("How busy will we be on
+Saturday?"), supplier prices and contact details return `missing`. The Demand and general agents send all-time totals
+and dish rankings to the sales report under more wordings. "Show stock and reorder levels" is no longer refused.
+
+### Comparison
+
+[24 multi-department scenarios](evaluations/unseen_5b.json) were frozen and committed after the implementation and
+before their only run ([summary](evaluations/summary_5b_manager_20261213T112051Z.md), commit `472a58f`, clean tree).
+
+| Metric | Manager | Deterministic delegation | General agent | Adaptive |
+|---|---:|---:|---:|---:|
+| Accuracy | 20/24 (83.3%) | 19/24 (79.2%) | 9/24 (37.5%) | 9/24 (37.5%) |
+| Completeness | 90.4% | 86.0% | 48.5% | 50.1% |
+| Grounded claims | 199/199 | 217/217 | 138/140 | 151/153 |
+| Correct completion state | 22/24 | 20/24 | 22/24 | 22/24 |
+| Needed departments used | 21/24 | 21/24 | 11/24 | 11/24 |
+| Latency median / p95 (ms) | 1418 / 2768 | 56 / 100 | 971 / 2211 | 939 / 2169 |
+
+- Delegation, not the model, gives most of the gain: deterministic delegation is one case behind and about 25 times
+  faster. The manager's extra case (m-10) came from a specialist choosing the revenue report.
+- The scenarios were written by the same author as the department rules, so their wording may favour both manager
+  variants. Scenarios written by someone else would be a stronger test.
+
+Manager failures, all open:
+- m-12, m-13, m-14 (implied needs such as "What's stopping us from serving more food?"): too few departments chosen.
+- m-24: no specialist reports order status counts. The model assigned that clause to a department that cannot answer
+  it, and the answer was marked `complete`. A `complete` state is therefore unreliable for model-placed clauses
+  (`parts[].selection` is `model`). The general agent answers this question.
+
+Deterministic delegation failed the same four and m-10, where "what did we earn in total" returned the demand trend.
+
+Phase 5A sets rerun as regression checks on the same commit: specialist 20/20 on the earlier unseen set (was 15/20;
+its failures guided the fixes above, so this is not a quality claim), 14/14 held-out and 27/27 tuned. The general
+agent scored 16/20, 10/14 and 25/27.
+
+```powershell
+.\.venv\Scripts\python -m evaluations.manager --cases evaluations/unseen_5b.json
+```

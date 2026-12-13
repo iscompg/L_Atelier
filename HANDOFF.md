@@ -1,6 +1,7 @@
 # L'Atelier Arora: development handoff
 
-State as of 2026-12-13, branch `phase-5a-specialists`, Phase 5A.1 code and evaluations at commit `9f531df`.
+State as of 2026-12-13, branch `phase-5b-manager`. Phase 5A.1 is merged into `master` and tagged `v0.6.0`.
+Phase 5B is implemented and evaluated at commit `472a58f`, and is not merged.
 
 Read this file first, then the matching phase section of [README.md](README.md) before changing a feature.
 The README has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
@@ -37,11 +38,12 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 3B | `6963e67` (tag `v0.4.0`) | Document upload, semantic search, citations |
 | 4A, 4A.1 | `eb9407b`, `76ef530` | LangGraph planner/executor/verifier agent; adaptive routing between chat and agent |
 | 4B | `e53bea2` | Approved, scoped agent memory; recoverable agent sessions |
-| 4C | `44cd369` (tag `v0.5.0`, `master`) | Monitoring worker, alerts, proposals, human review, audit log |
-| 5A | `976a524` to `0f9374f` (this branch, not merged) | Four specialist agents: inventory, kitchen, staff, demand |
-| 5A.1 | to `9f531df` (this branch, not merged) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
+| 4C | `44cd369` (tag `v0.5.0`) | Monitoring worker, alerts, proposals, human review, audit log |
+| 5A | `976a524` to `0f9374f` | Four specialist agents: inventory, kitchen, staff, demand |
+| 5A.1 | to `1d3f1d4` (tag `v0.6.0`, `master`) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
+| 5B | `b590ff4`, `472a58f` (this branch, not merged) | Manager Agent that delegates to the four specialists and merges their evidence |
 
-Not built: forecasting, a supervisor or any cross-agent coordination, applying approved proposals, simulation,
+Not built: forecasting, agent negotiation, applying approved proposals, simulation,
 reinforcement learning, CI, containers and deployment.
 
 ## 3. Code map
@@ -60,16 +62,17 @@ reinforcement learning, CI, containers and deployment.
 | `app/llm/tools.py` | Tool registry, argument validation, `select` (model call) and `execute` (reports) |
 | `app/llm/agent.py`, `app/llm/routing.py`, `app/llm/coverage.py` | General agent graph, adaptive routing, unavailable-topic and department patterns |
 | `app/llm/specialists.py` | Specialist `REGISTRY`, findings, graph, `/agents` endpoints |
+| `app/llm/manager.py` | Manager Agent: clause splitting, department placement, delegation loop, verification, `/agents/manager` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
 | `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
 | `evaluations/` | Runners, frozen cases, oracle and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive` (dashboard default), `/ai/with-memory`,
-`/ai/recover/{key}`, and `/agents/{inventory|kitchen|staff|demand}`.
+`/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}` and `/agents/manager`.
 
 How a specialist request runs: `authorize` opens a read-only transaction bound to the restaurant, then
 `plan` (at most one selection step) -> `run_tools` -> `analyse` (typed findings) -> `verify`. The model only chooses
-which reports to run. The text of every answer is rendered from SQL results or quoted from documents.
+which reports to run (and, in the manager, which department takes a clause that no rule placed). The text of every answer is rendered from SQL results or quoted from documents.
 
 ## 4. Rules to preserve
 
@@ -122,53 +125,53 @@ that call the real model.
 
 ## 6. Verified state
 
-Checked on 2026-12-13 at `9f531df`:
+Checked on 2026-12-13 at `b590ff4` (`472a58f` adds only the scenario file):
 
-- Full suite: 133 passed, 6 skipped (the live-model tests), in about 4 minutes.
-- Full suite with `RUN_LIVE_OLLAMA=1`: 139 passed, none skipped.
-- Configured database is at migration 0008, the head.
+- Full suite with `RUN_LIVE_OLLAMA=1`: 169 passed, none skipped, in under 5 minutes.
+- No migration was added; the configured database stays at 0008, the head.
 
-Evaluations, all from a clean working tree:
+Evaluations, all from a clean working tree at `472a58f`:
 
-| Set | Specialist accuracy | General accuracy | Use |
-|---|---:|---:|---|
-| Unseen, 20 cases | 15/20 | 14/20 | Quality of the current code |
-| Held-out, 14 cases | 14/14 (was 11/14) | 9/14 (was 7/14) | Regression only; these cases guided fixes |
-| Tuned, 27 cases | 27/27 | 24/27 | Regression only |
+| Set | Manager | Deterministic | Specialist | General | Use |
+|---|---:|---:|---:|---:|---|
+| Phase 5B unseen, 24 multi-department cases | 20/24 | 19/24 | n/a | 9/24 | Quality of the current code |
+| Phase 5A unseen, 20 cases | n/a | n/a | 20/20 (first run 15/20) | 16/20 | Regression only; guided 5B fixes |
+| Phase 5A held-out, 14 cases | n/a | n/a | 14/14 | 10/14 | Regression only |
+| Phase 5A tuned, 27 cases | n/a | n/a | 27/27 | 25/27 | Regression only |
 
-Latency diagnosis: specialist median 768 ms (p95 1466), general 627 ms (p95 2304). On December 11 the medians were
-1049 and 715 ms. The README Phase 5A.1 section has the details and links to the summaries.
+Adaptive mode also scored 9/24 on the Phase 5B set. Median latency there: manager 1418 ms, deterministic 56 ms,
+general 971 ms, adaptive 939 ms. The Phase 5B scenarios share an author with the department rules.
 
-The unseen set has now been run once. If its failures guide a fix, it also becomes a regression set, and a new
-quality claim needs new cases.
+Every one of these sets has now been run. Once a failure guides a fix, a new quality claim needs new cases.
 
 ## 7. Known issues, in suggested order
 
-The three reliability issues from the previous handoff (fallback lost when the model stalls, write filter refusing
-valid questions, station filters missing real stations) are fixed and covered by `tests/test_phase5a1.py`.
+**1. The manager can mark a misplaced clause `complete` (m-24).**
+When no rule places a clause, the model chooses the department. If that department cannot answer it, its default
+report still counts as coverage. Such clauses have `parts[].selection == "model"`. A fix should grade them from what
+the evidence covers, or as `partial`, in `verify` in `app/llm/manager.py`.
 
-**1. Demand questions reach the wrong report (unseen n-16, n-18).**
-"How much money have we taken in overall?" and "What is our number one dish by quantity?" return demand by
-period instead of `sales`. The Demand routing rule in `app/llm/specialists.py` depends on particular wording.
+**2. No specialist covers order status counts (m-24).**
+Only `/ai/chat`, `/ai/agent` and `/ai/adaptive` have the `orders` report. Giving it to the Kitchen Agent is the
+simplest option.
 
-**2. Unanswerable questions get a related report instead of `missing` (unseen n-15, n-19).**
-A staff phone number request returns availability, and "How busy will we be next Saturday?" returns past demand.
-No invented data was returned. The unavailable-topic patterns are in `app/llm/coverage.py`. In n-05 the model
-declined a supplier price question as `unauthorized` instead of `missing`.
+**3. Implied needs get too few departments (m-12, m-13, m-14).**
+Questions such as "What's stopping us from serving more food?" name no department, and the 3B model picks one or two.
+Deterministic delegation returns `missing` for m-12 and m-14.
 
-**3. Specialist latency.**
-The specialist median is still about 140 ms above the general agent. Nearly all of it is model output time.
+**4. The model adds little to planning.**
+Deterministic delegation is one case behind the manager and about 25 times faster. Consider it as the default, with
+the model only for unplaced clauses, before adding more model calls.
 
-**4. Before any deployment.**
+**5. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
 `requirements.txt` are version ranges with no lock file.
 
 ## 8. What comes next
 
-1. Project owner decides whether to merge Phase 5A into `master` with the open issues above, or fix them first.
-2. Agree on the Phase 5B scope before building. [docs/roadmap.md](docs/roadmap.md) lists manager orchestration
-   across agents, then candidate action proposals and simulation. Forecasting appears earlier in the roadmap and
-   was not built. No Phase 5B specification exists in the repository.
+1. Project owner reviews Phase 5B and decides whether to fix issues 1 and 2 before merging into `master`.
+2. Agree on the Phase 5C scope before building. [docs/roadmap.md](docs/roadmap.md) lists candidate action proposals
+   and simulation after manager orchestration. Forecasting appears earlier in the roadmap and was not built.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.
