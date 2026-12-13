@@ -54,7 +54,9 @@ def display(turn):
 
 st.title("AI Manager")
 st.caption("Ask about this restaurant's historical sales, inventory, orders, kitchen capacity and staffing.")
-mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory", "Specialized agent", "Manager agent"], horizontal=True)
+mode = st.radio("Execution mode", ["Adaptive", "Tool calling", "Stateful agent", "Adaptive with memory", "Specialized agent", "Manager agent"],
+                index=5, horizontal=True)  # The manager is preferred because it names what it could not answer.
+st.caption("Answers report what the records show. To compare candidate plans and submit one for review, use Agent Collaboration.")
 specialist = None
 if mode == "Specialized agent":
     try:
