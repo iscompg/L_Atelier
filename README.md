@@ -651,7 +651,7 @@ Inventory, Kitchen, Staff and Demand agents, and merges their verified results (
 read-only and available to owners and managers. In Streamlit, choose **AI Manager -> Manager agent**.
 
 ```json
-{"message": "What are we short of, who is on shift, and what is total revenue?", "selection": "model"}
+{"message": "What are we short of, who is on shift, and what is total revenue?", "selection": "auto"}
 ```
 
 The LangGraph runs `plan -> delegate (one specialist per pass) -> verify -> synthesise`:
@@ -746,7 +746,7 @@ tool offer changed, to fix regression case n-07. Summaries of the final runs:
 [new scenarios](evaluations/summary_5b_manager_20261213T114528Z.md),
 [Phase 5B set](evaluations/summary_5b_manager_20261213T114640Z.md). The Phase 5A sets stayed at 20/20, 14/14 and 27/27.
 
-Open failures on the new scenarios, the same for manager and deterministic:
+Failures on the new scenarios, the same for manager and deterministic (addressed in Phase 5B.2 below):
 - a-12 "please update me on any staff..." and a-32 "...to adjust our staff distribution": read-only questions refused
   by the write filter, which affects every AI mode.
 - a-18 asks for daily and weekly sales, but only one period is returned. a-24 "order volume" is not recognised as an
@@ -754,3 +754,32 @@ Open failures on the new scenarios, the same for manager and deterministic:
 - a-42 compares the top dish with the previous month, but only the monthly trend is returned, marked `complete`.
 - a-06, a-34 and a-36 have the right facts but are marked `complete` although part of the request (changes since last
   visit, advice, orders per station) is not recorded. The evidence check knows only the needs it can recognise.
+
+### Phase 5B.2 reliability fixes
+
+- **Write refusals.** "Please update me on..." and "...to see if we need to adjust..." are answered. Only that wording
+  is exempt; the rest of the message is still checked, so a command next to it is refused in every AI mode.
+- **Completion.** A clause cannot be `complete` when it asks for something no report records: history for stock,
+  kitchen or staff, explanations or advice, breakdowns such as orders per waiter or per station, a ranking for one
+  period, or an ingredient the restaurant does not track. Each gap is named in `parts[].uncovered`.
+- **Sales.** Every named period gets its own report, along with any ranking or total asked for. A specialist still runs
+  at most three reports; one that does not fit is named as uncovered.
+- **Order volume.** "Order volume", "backlog" and similar wording use the order status report.
+- **Selection modes.** `auto` (default): rules delegate, and the model helps only with clauses or sales wording they
+  cannot settle. `deterministic`: no model call. `model`: every specialist also selects its report with the model, kept
+  for comparison.
+
+Existing sets rerun at `1317c5d` **as regression checks only**. Their failures guided these fixes, so the scores do not
+measure quality on new questions; the last such measure is 19/24 in Phase 5B.1.
+
+| Accuracy (false `complete`) | Manager `auto` | Deterministic | Manager `model` | General | Adaptive |
+|---|---:|---:|---:|---:|---:|
+| [Phase 5B.1 set](evaluations/summary_5b_manager_20261213T120514Z.md), 24 cases | 24 (0) | 23 (0) | 14 (1) | 8 (15) | 9 (15) |
+| [Phase 5B set](evaluations/summary_5b_manager_20261213T120713Z.md), 24 cases | 24 (0) | 24 (0) | 24 (0) | 10 (12) | 10 (12) |
+| Latency median / p95 on the 5B.1 set (ms) | 44 / 1176 | 42 / 60 | 1418 / 3546 | 992 / 2820 | 980 / 2665 |
+
+The Phase 5A specialist sets stayed at 20/20, 14/14 and 27/27. Letting specialists choose reports with the model lowers
+accuracy on informal questions, because the 3B model adds filters that hide relevant rows.
+
+Remaining limits: the manager marks some fully answered requests `partial` (a-10, a-12, a-16, m-16), and gaps are
+detected from known wording, so an unusual unsupported request can still be marked `complete`.
