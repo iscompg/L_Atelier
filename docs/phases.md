@@ -225,7 +225,7 @@ database scope always come from the session membership.
 
 ## Phase 3A tool calling
 
-`POST /ai/chat` now offers Ollama seven typed, read-only tools from [app/llm/tools.py](app/llm/tools.py):
+`POST /ai/chat` now offers Ollama seven typed, read-only tools from [app/llm/tools.py](../app/llm/tools.py):
 `sales` (metrics), `demand` (day, week or month), `inventory` (optional ingredient), `kitchen`
 (optional station), `staff` (optional role), `orders` and `restaurant_health`, plus `decline`
 for questions no report covers. Pydantic validates every call: names must be registered, argument
