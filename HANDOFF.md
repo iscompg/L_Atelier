@@ -3,10 +3,9 @@
 State as of 2026-12-14. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
-- Phases 1 to 5 are complete and merged into `master`. Latest release: `v0.8.0` (`ec998a3`). Commits after it contain
-  only renaming, documentation and repository cleanup.
-- Active branch: `phase-6-predictive-intelligence`, ahead of `master`, pushed and not merged. Phase 6 (forecasting, digital
-  twin, what-if analysis) is built and waits for review; see the last sections of [docs/phases.md](docs/phases.md).
+- Phases 1 to 6 are complete and merged into `main`. Latest release: `v0.9.0`.
+- `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
+- Active branch: `phase-7-reinforcement-learning`, created from `main`. Phase 7 has not started.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -58,7 +57,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 5D | `93330a9` to `496bf96` (tag `v0.8.0`, `master`) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
 | 6A | `e81be84` | Demand forecasting with data checks, chronological evaluation and intervals |
 | 6B | `0263655`, `2d6507f` | Digital twin: kitchen simulator on copied records, four policies, synthetic scenarios |
-| 6C | `7609796` | What-if analysis: alternatives compared with no change, sent through the existing review |
+| 6C | `7609796` (tag `v0.9.0`, `main`) | What-if analysis: alternatives compared with no change, sent through the existing review |
 
 Not built: open-ended agent negotiation, applying approved proposals, reinforcement learning, CI, containers and deployment.
 
@@ -235,8 +234,7 @@ The configured database role is the `postgres` superuser; use a restricted role.
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Review Phase 6, then merge it into `master` if it is accepted.
-3. Agree the scope of Phase 7 (reinforcement learning). The simulator's `reset`, `observe`, `apply` and `advance` are meant for it. Compare
+2. Agree the scope of Phase 7 (reinforcement learning). The simulator's `reset`, `observe`, `apply` and `advance` are meant for it. Compare
    any learned policy with feasible-first and collaborative, not only with FIFO, because both already do well.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every

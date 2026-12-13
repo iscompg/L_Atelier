@@ -5,8 +5,7 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 5 are complete (release `v0.8.0`). Phase 6 (forecasting, digital twin and what-if analysis) is built and
-awaiting review.
+**Status:** Phases 1 to 6 are complete (release `v0.9.0`). Phase 6 added demand forecasting, a digital twin and what-if analysis.
 
 ## The problem
 
@@ -188,7 +187,7 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. On the Phase 6 branch, all 321 tests passed with live Ollama.
+schemas. For `v0.9.0`, all 321 tests passed with live Ollama.
 
 ## Evaluation
 
@@ -267,7 +266,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 3 | Tool calling and cited knowledge base | Complete |
 | 4 | Stateful agent, approved memory, monitoring and review | Complete |
 | 5 | Specialists, Manager Agent, collaborative planning and evaluation | Complete |
-| 6 | Demand forecasting, digital twin and what-if analysis | Built, awaiting review |
+| 6 | Demand forecasting, digital twin and what-if analysis | Complete |
 | Later | Reinforcement learning, possibly multi-agent RL, deployment | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).

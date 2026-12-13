@@ -11,7 +11,7 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
-Status on 2026-12-14: V5 is built on the Phase 6 branch and awaits review: forecasting (6A, planned for V2), simulation (6B) and
+Status on 2026-12-14: V5 is complete (release `v0.9.0`): forecasting (6A, planned for V2), simulation (6B) and
 what-if decisions (6C). Not started: reinforcement learning and deployment. The entry below is the earlier status.
 
 Status on 2026-12-13: V4 is complete (manager orchestration, agent collaboration, conflict checks and human approval;
