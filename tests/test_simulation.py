@@ -55,6 +55,17 @@ def test_fifo_sets_aside_only_orders_that_can_never_start():
     assert (later.stock[0].start, later.stock[0].delivered, later.stock[0].used, later.stock[0].end) == ("3", "7", "10", "0")
 
 
+def test_fifo_counts_stock_taken_by_orders_starting_at_the_same_moment():
+    # Order 1 takes the rice order 2 would need, so order 2 can never start and must not hold back order 3.
+    run = simulate(restaurant({1: {1: 4}, 2: {1: 3}, 3: {1: 1}}, stock=5, capacity={"Grill": 2, "Range": 1}), Scenario(minutes=60), "fifo")
+    assert log(run, "start") == [("Order 1", 0), ("Order 3", 0)]
+
+
+def test_more_running_orders_than_slots_do_not_stop_other_stations():
+    run = simulate(restaurant({3: {2: 1}, 4: {1: 1}}, preparing={1: {1: 1}, 2: {1: 1}}), Scenario(minutes=60), "fifo")
+    assert log(run, "start") == [("Order 3", 0), ("Order 4", 10)] and run.violations == []
+
+
 def test_collaborative_starts_more_orders_than_arrival_order():
     # Four kg of rice: the oldest order alone uses all of it; the two smaller ones together do too.
     queue = restaurant({1: {1: 4}, 2: {1: 1}, 3: {2: 1}}, stock=4, capacity={"Grill": 2, "Range": 1})

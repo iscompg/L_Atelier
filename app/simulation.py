@@ -18,7 +18,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from app.llm.planning import allocate, blockers, fits, number, work_item
+from app.llm.planning import allocate, blockers, fits, number, usage, work_item
 
 MAX_MINUTES = 2880
 MAX_ORDERS = 500
@@ -278,9 +278,9 @@ class Simulator:
         return ([f"a free slot at {x}" for x in stations] + [f"stock of {g}" for g in stock]
                 + ([] if self.staffed() else ["the staffing minimum"]))
 
-    def hopeless(self, item):
-        """True when no remaining event can let this order start."""
-        return (bool(item.unknown) or any(q > self.stock[g] + self.due[g] for g, q in item.uses.items())
+    def hopeless(self, item, reserved):
+        """True when no remaining event can let this order start, given the stock already reserved at this moment."""
+        return (bool(item.unknown) or any(q > self.stock[g] - reserved.get(g, 0) + self.due[g] for g, q in item.uses.items())
                 or any(not self.capacity[x] for x in item.stations))
 
     def _length(self, lines):
@@ -371,7 +371,7 @@ def in_order(sim, stop_at_first):
     for item in items:
         if not item.unknown and fits(records, items, {**chosen, item.id: 1}):
             chosen[item.id] = 1
-        elif stop_at_first and not sim.hopeless(item):
+        elif stop_at_first and not sim.hopeless(item, usage(items, chosen)[1]):
             break  # Later orders wait behind the oldest one that can still be served.
     return list(chosen)
 

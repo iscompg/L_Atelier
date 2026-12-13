@@ -1,7 +1,9 @@
 """Phase 6B: the simulator against an independent minute-by-minute calculation, and policies on equal scenarios.
 
-python -m evaluations.simulation --freeze   write unseen_6b.json once (refuses to overwrite)
-python -m evaluations.simulation            run it; writes new timestamped artifacts
+python -m evaluations.simulation --cases 6b1 --freeze   write unseen_6b1.json once (refuses to overwrite)
+python -m evaluations.simulation --cases 6b1            run it; writes new timestamped artifacts
+
+6b is the first set. It exposed a FIFO defect and a fault in this reference, so 6b1 was drawn from a new seed after both fixes.
 
 The reference below steps one minute at a time in whole grams and shares no code with app/simulation.py or planning.py.
 """
@@ -21,7 +23,7 @@ from app.simulation_api import PRESETS, apply_preset
 from evaluations.run import DIR
 from evaluations.specialists import provenance
 
-PATH = DIR / "unseen_6b.json"
+CASE_SEEDS = {"6b": 20261215, "6b1": 20261216}
 STATIONS, GOODS = ("Grill", "Range", "Oven"), ("Rice", "Oil", "Paneer")
 SEEDS = range(101, 121)
 # The demo restaurant's recorded values with two more waiting orders and a chef minimum; grams and slots.
@@ -33,8 +35,8 @@ DEMO = dict(dishes={"1": dict(minutes=12, station="Grill", uses={"Paneer": 200, 
             pending=[{"1": 1}, {"2": 1, "3": 1, "4": 1}, {"2": 1, "3": 1, "4": 1}], preparing=[{"4": 2}], chefs=2, minimum=2)
 
 
-def generated():
-    rng, cases = random.Random(20261215), []
+def generated(seed):
+    rng, cases = random.Random(seed), []
     for n in range(60):
         dishes = {str(d): dict(minutes=rng.randint(3, 30), station=rng.choice(STATIONS), uses={g: rng.randint(50, 900) for g in rng.sample(GOODS, rng.randint(1, 3))})
                   for d in range(1, 6)}
@@ -96,7 +98,7 @@ def reference(case, policy, given=None):
         new(f"Order {i}", lines, 0)
 
     def fits(group):
-        return (not any(o["broken"] for o in group) and all(sum(s in o["places"] for o in group) <= free[s] for s in free)
+        return (not any(o["broken"] for o in group) and all(sum(s in o["places"] for o in group) <= max(free[s], 0) for s in free)
                 and all(sum(o["need"].get(g, 0) for o in group) <= stock[g] for g in stock))
     for now in range(case["minutes"] + 1):
         for o in orders.values():
@@ -120,7 +122,7 @@ def reference(case, policy, given=None):
                 problems.append(f"limit broken at {now}")
             if policy == "collaborative" and chefs >= case["minimum"]:
                 able = [k for k in waiting if fits([orders[k]])]
-                best = next((n for n in range(min(len(able), sum(free.values())), 0, -1) if any(fits([orders[k] for k in c]) for c in combinations(able, n))), 0)
+                best = next((n for n in range(min(len(able), sum(max(n, 0) for n in free.values())), 0, -1) if any(fits([orders[k] for k in c]) for c in combinations(able, n))), 0)
                 if len(begin) != best:
                     problems.append(f"{len(begin)} started at {now}, {best} possible")
         elif chefs >= case["minimum"]:
@@ -130,7 +132,7 @@ def reference(case, policy, given=None):
                     begin.append(k)
                 elif policy == "fifo":
                     due = {g: sum(a for x, a, t in case["deliveries"] if x == g and now < t < case["minutes"]) for g in stock}
-                    if not o["broken"] and all(a <= stock[g] + due[g] for g, a in o["need"].items()):
+                    if not o["broken"] and all(a + sum(orders[x]["need"].get(g, 0) for x in begin) <= stock[g] + due[g] for g, a in o["need"].items()):
                         break
         for k in begin:
             o = orders[k]
@@ -145,8 +147,8 @@ def reference(case, policy, given=None):
     return {k: (o["start"], o["end"]) for k, o in orders.items() if o["at"] is not None}, stock, use, problems
 
 
-def run():
-    raw = PATH.read_bytes()
+def run(path):
+    raw = path.read_bytes()
     data, rows = json.loads(raw), []
     for case in data["cases"]:
         snapshot, scenario = convert(case)
@@ -177,10 +179,10 @@ def run():
     return rows, compared, hashlib.sha256(raw).hexdigest()
 
 
-def summarize(rows, compared, digest, code):
+def summarize(rows, compared, digest, code, source):
     def spread(values):
         return f"{statistics.mean(values):.1f} ± {statistics.stdev(values):.1f}"
-    out = ["# Phase 6B simulator", "", f"Commit `{code['commit']}`, uncommitted changes: {code['dirty']}. `{PATH.name}` SHA-256 `{digest}`.", "",
+    out = ["# Phase 6B simulator", "", f"Commit `{code['commit']}`, uncommitted changes: {code['dirty']}. `{source}` SHA-256 `{digest}`.", "",
            "## Agreement with an independent minute-by-minute calculation", "", "| Policy | Scenarios | Orders | Identical | Own checks broken | Repeatable | Slowest run (ms) |",
            "|---|---|---|---|---|---|---|"]
     for policy in POLICIES:
@@ -207,20 +209,23 @@ def summarize(rows, compared, digest, code):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--freeze", action="store_true")
-    if parser.parse_args().freeze:
-        with PATH.open("x", encoding="utf-8", newline="\n") as f:
-            f.write(json.dumps(dict(demo=DEMO, cases=generated()), separators=(",", ":")) + "\n")
+    parser.add_argument("--cases", choices=list(CASE_SEEDS), default="6b1")
+    args = parser.parse_args()
+    path = DIR / f"unseen_{args.cases}.json"
+    if args.freeze:
+        with path.open("x", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(dict(demo=DEMO, cases=generated(CASE_SEEDS[args.cases])), separators=(",", ":")) + "\n")
     else:
-        code = provenance(json.loads(PATH.read_text(encoding="utf-8")))
+        code = provenance(json.loads(path.read_text(encoding="utf-8")))
         if code["dirty"]:
             raise SystemExit("Commit first: results must name the code they measure.")
-        rows, compared, digest = run()
+        rows, compared, digest = run(path)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        with open(DIR / f"results_6b_{stamp}.csv", "x", newline="", encoding="utf-8") as f:
+        with open(DIR / f"results_{args.cases}_{stamp}.csv", "x", newline="", encoding="utf-8") as f:
             writer = csv.DictWriter(f, fieldnames=list(rows[0]))
             writer.writeheader()
             writer.writerows(rows)
-        text = summarize(rows, compared, digest, code)
-        with open(DIR / f"summary_6b_{stamp}.md", "x", encoding="utf-8", newline="\n") as f:
+        text = summarize(rows, compared, digest, code, path.name)
+        with open(DIR / f"summary_{args.cases}_{stamp}.md", "x", encoding="utf-8", newline="\n") as f:
             f.write(text)
         print(text)
