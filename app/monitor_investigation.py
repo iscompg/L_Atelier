@@ -9,10 +9,12 @@ from langgraph.graph import END, START, StateGraph
 from langsmith import tracing_context
 
 from app import analytics_service as reports, knowledge, memory
-from app.llm.ollama import Ollama, ProviderError, request_deadline
+from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
 from app.llm import specialists
 
 REPORT = {"inventory":"inventory","kitchen":"kitchen","blocked_order":"kitchen","staffing":"staff"}
+CONTEXT_SECONDS = 4  # longest embedding call for the optional SOP lookup
+RESERVE = 3  # seconds of the investigation the model cannot use, kept for the fallback and verification
 ACTIONS = {
     "inventory": ("Review replenishment for the reported shortfall.", "Verify the ingredient balance against the reorder level."),
     "kitchen": ("Review station capacity before assigning further orders.", "Review the station workload with the shift lead."),
@@ -83,12 +85,18 @@ def investigate(scope, kind, facts, context_enabled, authorize, deadline):
                       findings=[f.model_dump(include={"kind","severity","statement"}) for f in report.findings][:16])]
         if context_enabled:
             # Only team SOPs and explicitly delegated active management memories. Store references only.
-            doc = knowledge.retrieve(scope, name+" operational review procedure") if knowledge.ready(scope.conn) else None
+            doc, searched = None, "searched"
+            try:
+                with model_window(min(monotonic()+CONTEXT_SECONDS,deadline-RESERVE)):
+                    if knowledge.ready(scope.conn):
+                        doc = knowledge.retrieve(scope, name+" operational review procedure")
+            except HTTPException:  # Context is optional; a slow or failed embedding never blocks the proposal.
+                searched = "unavailable"
             citations = [e.citation.document_id for e in doc.evidence if e.citation] if doc else []
             notes = scope.conn.exec_driver_sql("""SELECT id,revision FROM agent_memory WHERE restaurant_id=%s
                 AND audience='management' AND topic=%s AND """+memory.ACTIVE+
                 " ORDER BY updated_at DESC LIMIT 3",(scope.restaurant_id,name)).all()
-            trace.append(dict(node="context",documents=citations,memories=[dict(id=str(r.id),revision=r.revision) for r in notes]))
+            trace.append(dict(node="context",outcome=searched,documents=citations,memories=[dict(id=str(r.id),revision=r.revision) for r in notes]))
         return {"trace":trace}
     def propose(state):
         guard()
@@ -99,7 +107,8 @@ def investigate(scope, kind, facts, context_enabled, authorize, deadline):
         messages=[{"role":"system","content":"Select one human review action for the detected event. Return the requested JSON."},
                   {"role":"user","content":json.dumps({"event":kind,"measurements":numeric,"options":choices})}]
         try:
-            action=json.loads(Ollama().chat(messages,schema))["action"]
+            with model_window(deadline-RESERVE):
+                action=json.loads(Ollama().chat(messages,schema))["action"]
             if action not in choices:
                 raise ValueError
             source="ollama"

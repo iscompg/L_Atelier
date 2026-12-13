@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from contextvars import ContextVar
 from time import monotonic
 import asyncio
@@ -11,6 +12,18 @@ from app.db import ROOT
 
 
 request_deadline = ContextVar("ollama_request_deadline", default=None)
+
+
+@contextmanager
+def model_window(until):
+    """Stop model requests at `until`, so the caller keeps the rest of its deadline for other work."""
+    current = request_deadline.get()
+    token = request_deadline.set(until if current is None else min(current, until))
+    try:
+        yield
+    finally:
+        request_deadline.reset(token)
+
 
 class ProviderError(Exception):
     def __init__(self, status, message):

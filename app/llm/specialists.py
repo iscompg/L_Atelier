@@ -18,13 +18,15 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from app import analytics_service as reports, knowledge
 from app.llm.agent import Completion, Event, authority, bound_queries
 from app.llm.answers import Answer, synthesize
-from app.llm.api import DENIED, WRITE, Chat, unavailable
+from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
-from app.llm.ollama import Ollama, ProviderError, request_deadline
+from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
 from app.llm.routing import DOC, METRICS
 from app.llm.tools import Knowledge, SelectionError, TOOLS, execute, select
 
 TIMEOUT = 30
+RESERVE = 10  # seconds of the deadline the planner's model call cannot use: reports, findings, verification
+DOC_SECONDS = 5  # longest document-search embedding call
 MAX_TOOL_CALLS = 3
 # Only specialist planner calls in this process take this lock. App-wide serialisation of model
 # calls (chat, agent, monitor, embeddings, worker process) relies on OLLAMA_NUM_PARALLEL=1.
@@ -202,6 +204,7 @@ class State(TypedDict):
     calls: list
     mode: str
     outcome: str
+    partial: bool
     report: Answer | None
     findings: list[Finding]
     limitations: list[str]
@@ -236,18 +239,21 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         calls, mode = primary, "coverage"
         if use_model:
             messages = [{"role": "system", "content": agent.prompt}, {"role": "user", "content": goal}]
-            remaining = deadline - monotonic()
+            until = deadline - RESERVE
             waiting = perf_counter()
-            if not MODEL_LOCK.acquire(timeout=max(0, remaining)):
-                raise HTTPException(504, "Agent deadline reached.")
+            locked = MODEL_LOCK.acquire(timeout=max(0, until - monotonic()))
             calling = perf_counter()
             try:
-                mode, chosen = select(Ollama(), messages, allowed=agent.tools, drop_null_unknown=True)
+                if not locked:
+                    raise ProviderError(504, "Model busy.")
+                with model_window(until):
+                    mode, chosen = select(Ollama(), messages, allowed=agent.tools, drop_null_unknown=True)
             except (ProviderError, SelectionError):
                 chosen, mode = None, "coverage"
                 limits.append("Model selection was unavailable; the agent used its default report.")
             finally:
-                MODEL_LOCK.release()
+                if locked:
+                    MODEL_LOCK.release()
                 events += [TimedEvent(node="plan", outcome="lock wait", elapsed_ms=round((calling - waiting) * 1000, 2)),
                            TimedEvent(node="plan", outcome="model call", elapsed_ms=round((perf_counter() - calling) * 1000, 2))]
             if chosen and chosen[0][1] is None:
@@ -275,15 +281,31 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         if s["outcome"] != "planned":
             return {}
         guard()
-        try:
-            with scope.conn.begin_nested(), bound_queries(scope.conn, deadline):
-                report = execute(scope, s["mode"], s["calls"], remaining_ms=int((deadline - monotonic()) * 1000))
-        except (HTTPException, SQLAlchemyError) as exc:
-            if isinstance(exc, HTTPException) and exc.status_code in (401, 403):
-                raise
-            return dict(outcome="failed", events=[*s["events"], TimedEvent(node="execute", outcome="failed")])
-        events = [*s["events"], *(TimedEvent(node="execute", tool=t.tool, outcome=t.outcome) for t in report.traces)]
-        return dict(report=report, events=events, outcome="executed" if report.status == "answered" else "missing")
+
+        def attempt(calls):
+            try:
+                with (scope.conn.begin_nested(), bound_queries(scope.conn, deadline),
+                      model_window(min(monotonic() + DOC_SECONDS, deadline - RESERVE / 2))):
+                    return execute(scope, s["mode"], calls, remaining_ms=int((deadline - monotonic()) * 1000))
+            except (HTTPException, SQLAlchemyError) as exc:
+                if isinstance(exc, HTTPException) and exc.status_code in (401, 403):
+                    raise
+                return None
+
+        calls, events, limits = s["calls"], list(s["events"]), list(s["limitations"])
+        report, partial = attempt(calls), False
+        reports_only = [c for c in calls if c[0] != "knowledge"]
+        if report is None and len(reports_only) < len(calls):
+            # A failed document search must not take the department report down with it.
+            events.append(TimedEvent(node="execute", tool="knowledge", outcome="failed"))
+            limits.append("Restaurant documents could not be searched; only the department report is included.")
+            calls, partial = reports_only, True
+            report = attempt(calls)
+        if report is None:
+            return dict(outcome="failed", limitations=limits, events=[*events, TimedEvent(node="execute", outcome="failed")])
+        events += [TimedEvent(node="execute", tool=t.tool, outcome=t.outcome) for t in report.traces]
+        return dict(report=report, calls=calls, limitations=limits, partial=partial, events=events,
+                    outcome="executed" if report.status == "answered" else "missing")
 
     def analyse(s):
         if s["outcome"] != "executed":
@@ -301,7 +323,8 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                 raise HTTPException(502, "Evidence verification failed.")
             if any(i >= len(report.evidence) for f in s["findings"] for i in f.evidence):
                 raise HTTPException(502, "Finding cites missing evidence.")
-        outcome = {"executed": "complete"}.get(s["outcome"], s["outcome"])
+        done = "partial" if s["partial"] else "complete"
+        outcome = {"executed": done}.get(s["outcome"], s["outcome"])
         return dict(outcome=outcome, events=[*s["events"], TimedEvent(node="verify", outcome=outcome)])
 
     def timed(fn):
@@ -323,12 +346,12 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
     token = request_deadline.set(deadline)
     try:
         with tracing_context(enabled=False):
-            s = graph.compile().invoke(dict(calls=[], mode="coverage", outcome="pending", report=None, findings=[],
+            s = graph.compile().invoke(dict(calls=[], mode="coverage", outcome="pending", partial=False, report=None, findings=[],
                                             limitations=list(agent.limitations), events=[]), config={"recursion_limit": 6})
     finally:
         request_deadline.reset(token)
     completion = s["outcome"]
-    if completion in ("complete", "missing") and s["report"]:
+    if completion in ("complete", "partial", "missing") and s["report"]:
         base = s["report"]
     elif completion == "unauthorized":
         base = unavailable("unauthorized")
@@ -356,10 +379,9 @@ def ask(name: str, body: Chat, request: Request):
     agent = REGISTRY.get(name)
     if agent is None:
         raise HTTPException(404, "Unknown agent.")
-    denied = bool(DENIED.search(body.message) or WRITE.search(body.message))
     try:
         return investigate(request.state, agent, body.message, authorize=authority(request, agent.roles),
-                           deadline=monotonic() + TIMEOUT, denied=denied)
+                           deadline=monotonic() + TIMEOUT, denied=refused(body.message))
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "57014":
             raise HTTPException(504, "Restaurant report timed out.") from None
