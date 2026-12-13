@@ -5,7 +5,7 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 6 are complete (release `v0.9.0`). Phase 6 added demand forecasting, a digital twin and what-if analysis.
+**Status:** Phases 1 to 6 are complete (release `v0.9.0`). Phase 6.1 adds an AI Manager that understands everyday questions and follow-ups; it is in progress, with final verification pending.
 
 ## The problem
 
@@ -26,7 +26,8 @@ L'Atelier takes a stricter approach:
   transaction when an order starts.
 - **Multi-restaurant access:** accounts, four roles and database-level separation between restaurants.
 - **Analytics:** sales, demand, shortages, kitchen load, staffing and blocked orders.
-- **AI assistant:** six modes, from simple tool calling to a Manager Agent that coordinates specialists.
+- **AI Manager:** ask in everyday words. It works out what is needed, asks only the relevant agents, checks that the question was answered,
+  and shows who did what. Follow-up questions work. Six earlier modes remain for comparison.
 - **Collaborative planning:** agents propose work, detect conflicts, revise, and return plans labelled feasible, infeasible
   or unknown.
 - **Demand forecasting:** next-day and seven-day forecasts with intervals, refused when the records are insufficient.
@@ -42,7 +43,8 @@ flowchart TD
     UI[Streamlit dashboard] -->|HTTP, session token| API[FastAPI]
     API --> AUTH[Authentication, roles and restaurant scope]
     AUTH --> OPS[Operations and analytics]
-    AUTH --> MGR[Manager Agent]
+    AUTH --> MGR[AI Manager]
+    MGR --> WI
     AUTH --> COL[Collaborative planning]
     MGR --> AG[Inventory, Kitchen, Staff and Demand agents]
     COL --> AG
@@ -168,7 +170,8 @@ Interactive documentation is at http://127.0.0.1:8000/docs. Sign in with `POST /
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /agents/manager` | Question across departments |
+| `POST /agents/assistant` | Any question, with follow-ups (dashboard default) |
+| `POST /agents/manager` | Earlier Manager, kept for comparison |
 | `POST /agents/{inventory, kitchen, staff, demand}` | Question to one specialist |
 | `POST /agents/collaborate` | Candidate plans for competing work |
 | `GET /forecasts/demand`, `GET /forecasts/audit` | Forecast, and the quality of the records behind it |
@@ -187,7 +190,7 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. For `v0.9.0`, all 321 tests passed with live Ollama.
+schemas. For `v0.9.0`, all 321 tests passed with live Ollama. The full suite has not yet been completed for Phase 6.1.
 
 ## Evaluation
 
@@ -219,6 +222,17 @@ These results show that the stated rules are applied correctly, not that they co
 - These scores predate a fix that refuses more kinds of command. A later rerun, as a regression check, gave the hybrid manager 25.
 - The gaps between manager modes are too small to be meaningful.
 - The questions were generated with AI assistance during development. **Evaluation by independent people is still pending.**
+
+**AI Manager (Phase 6.1), 104 questions** frozen before the work and run once:
+
+| System | Correct | Marked complete but wrong | Old forecast shown as current | Median time |
+|---|---:|---:|---:|---:|
+| Adaptive | 28 | 50 of 73 | 4 | 619 ms |
+| Earlier Manager | 39 | 22 of 52 | 3 | 36 ms |
+| **AI Manager** | **97** | **3 of 66** | **0** | **30 ms** |
+
+The AI assistant that built the system also wrote these questions, which favours the new Manager. The grader also rejected the wording of 8 correct refusals by the earlier
+Manager and 7 by Adaptive.
 
 **Phase 6**, on newly generated cases:
 
@@ -267,16 +281,18 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 4 | Stateful agent, approved memory, monitoring and review | Complete |
 | 5 | Specialists, Manager Agent, collaborative planning and evaluation | Complete |
 | 6 | Demand forecasting, digital twin and what-if analysis | Complete |
+| 6.1 | Conversational AI Manager | Implemented, final verification pending |
 | Later | Reinforcement learning, possibly multi-agent RL, deployment | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
 
 ## Known limitations
 
-- The Manager still misses some informal wording and can mark an incomplete answer as complete.
+- The AI Manager reads questions mostly with rules. Unusual wording goes to a small model and is then shown as only partly answered.
+- It can still, rarely, mark an incomplete answer as complete.
 - Command refusal relies on word lists. An unusual command may receive facts instead of a refusal, but agents cannot write.
 - Adaptive mode returns errors when the model is unavailable. The Manager keeps answering from rules.
-- The sales history ends in March 2023, so its forecast describes the days after that, not the coming days.
+- The sales history ends in March 2023, so the coming days cannot be forecast until recent sales are added.
 - Simulated order rates are assumed, and first-come, first-served is only an assumed current practice.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
 - It is not ready for production: it has no CI or deployment configuration, and dependency versions are not pinned.

@@ -4,8 +4,10 @@ State as of 2026-12-14. The project was called L'Atelier Arora until 2026-12-13;
 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 6 are complete and merged into `main`. Latest release: `v0.9.0`.
+- Phase 6.1 (conversational AI Manager) is substantially implemented on `phase-6.1-manager-intelligence`, branched from `v0.9.0`.
+  **Work in progress:** the branch is pushed as a backup, final verification is pending (section 6), and it is not merged or released.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- Active branch: `phase-7-reinforcement-learning`, created from `main`. Phase 7 has not started.
+- `phase-7-reinforcement-learning` was created from `main` and has no work in it. Phase 7 has not started.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -58,6 +60,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 6A | `e81be84` | Demand forecasting with data checks, chronological evaluation and intervals |
 | 6B | `0263655`, `2d6507f` | Digital twin: kitchen simulator on copied records, four policies, synthetic scenarios |
 | 6C | `7609796` (tag `v0.9.0`, `main`) | What-if analysis: alternatives compared with no change, sent through the existing review |
+| 6.1 | `50fa3f1` onwards (branch `phase-6.1-manager-intelligence`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
 
 Not built: open-ended agent negotiation, applying approved proposals, reinforcement learning, CI, containers and deployment.
 
@@ -81,7 +84,11 @@ Not built: open-ended agent negotiation, applying approved proposals, reinforcem
 | `app/llm/tools.py` | Tool registry, argument validation, `select` (model call) and `execute` (reports) |
 | `app/llm/agent.py`, `app/llm/routing.py`, `app/llm/coverage.py` | General agent graph, adaptive routing, unavailable-topic and department patterns |
 | `app/llm/specialists.py` | Specialist `REGISTRY`, findings, graph, `/agents` endpoints |
-| `app/llm/manager.py` | Manager Agent: clause splitting, department placement, delegation loop, verification, `/agents/manager` |
+| `app/llm/assistant.py` | Conversational Manager: refusals, delegation, checks, simulation, `/agents/assistant` |
+| `app/llm/intent.py` | Question to typed topics, dates and names; follow-ups; the one model call |
+| `app/llm/facts.py` | Typed reports the Manager may assign. Rules choose them; the model is never offered them |
+| `app/llm/compose.py` | Answer text from facts, the figure check, suggestions |
+| `app/llm/manager.py` | Earlier Manager Agent, kept as a baseline: clause splitting, department placement, delegation loop, verification, `/agents/manager` |
 | `app/llm/planning.py` | Phase 5C rules: records, allocation, constraint checks, feasibility, plan fingerprint. No model, no writes |
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
@@ -89,8 +96,8 @@ Not built: open-ended agent negotiation, applying approved proposals, reinforcem
 | `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6), frozen cases, oracles and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
-`/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}` `/agents/manager` (dashboard default)
-and `/agents/collaborate`. `POST /monitor/plans` and `POST /monitor/what-if` queue work for review.
+`/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}`, `/agents/assistant` (dashboard default), `/agents/manager`
+and `/agents/collaborate`. All but `assistant` and `collaborate` are under "Developer options" in the dashboard for comparison. `POST /monitor/plans` and `POST /monitor/what-if` queue work for review.
 
 How a specialist request runs: `authorize` opens a read-only transaction bound to the restaurant, then
 `plan` (at most one selection step) -> `run_tools` -> `analyse` (typed findings) -> `verify`. The model only chooses
@@ -148,6 +155,21 @@ that call the real model.
 
 ## 6. Verified state
 
+Phase 6.1, work in progress on 2026-12-14. **Final verification is pending.** Method and full table are in [docs/phases.md](docs/phases.md).
+
+- **Full suite on the final code (`ae9a0f1`): no result.** The last run was stopped before it finished. The 321 passes below are for Phase 6, not 6.1.
+- 104 frozen questions, run once at `c2f85eb`: 97 correct, against 39 for the earlier Manager and 28 for Adaptive. Marked complete but wrong: 3 of 66. This is the held-out score.
+- The same questions after fixes, at `49d8281`: 103 of 104. This is a regression check, not a held-out score.
+- `app/llm/assistant.py`, `app/llm/intent.py` and the dashboard page changed after `49d8281`, so neither evaluation covers the final code.
+- Phase 5B manager benchmark rerun: 24 of 24, so the earlier Manager is unchanged.
+- Dashboard driven in a browser on a throwaway schema: nine questions, a suggestion button, follow-ups and the reset. Operational tables unchanged.
+- No migration or dependency was added.
+
+Still to do for Phase 6.1:
+
+1. Run the full suite with `RUN_LIVE_OLLAMA=1` on the final code and record the result here and in `README.md`.
+2. Review the changes made after `49d8281`, then decide on the merge into `main` and release `v0.9.1`.
+
 Phase 6, checked on 2026-12-14:
 
 - Full suite with `RUN_LIVE_OLLAMA=1` on the final code: 321 passed, none skipped, in about 10 minutes.
@@ -201,12 +223,14 @@ The refusal fix came after this 5D run.
 The AI assistant that built the system wrote the 5C and 5D scenarios (54 of the 64 planning ones are seeded random).
 Collect about 20 questions from real restaurant staff, agree the expected answers first, and run them once.
 
-**2. Wording still decides what the manager understands.**
-On new questions it scored 22/31 and wrongly marked 4 answerable or unsupported questions `complete` (e-08, e-16, e-24, e-26).
+**2. Wording still decides what is understood.**
+The conversational Manager reads questions with rules in `app/llm/intent.py`. Wording they miss goes to the model, and the answer is then `partial`.
+Add wording there with a test; do not add whole questions. A command its refusal rules do not list gets facts instead, but cannot write.
+The earlier Manager scored 22/31 and wrongly marked 4 answerable or unsupported questions `complete` (e-08, e-16, e-24, e-26).
 `unrecorded` in `app/llm/manager.py` lists the unsupported requirements it can recognise. Refusal patterns in
 `app/llm/api.py` are also word lists; an unlisted command gets facts instead of a refusal, but cannot write.
 
-**3. Completion checks apply to the manager only.**
+**3. Completion checks apply to the two managers only.**
 `/agents/{name}`, `/ai/agent` and `/ai/adaptive` report `complete` when a report ran, even if it did not answer.
 
 **4. Adaptive mode fails when the model is down.**
