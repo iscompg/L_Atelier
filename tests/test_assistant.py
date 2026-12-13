@@ -63,12 +63,36 @@ def test_rules_read_the_question(text, expected):
     assert topics(text) == expected
 
 
+def test_every_suggested_question_is_understood_without_a_model():
+    import inspect
+    from pathlib import Path
+    source = inspect.getsource(compose.suggestions) + (Path(ROOT) / "dashboard/pages/ai_manager.py").read_text(encoding="utf-8").split("STARTERS = ")[1].split("]")[0]
+    questions = {q for q in __import__("re").findall(r'"([A-Z][^"]+\?)"', source)}
+    assert len(questions) > 8
+    for q in questions:
+        read = topics(q.replace("{low[0]}", "Paneer"))
+        assert len(read) == 1 and read[0] not in ("unsupported", "overview"), (q, read)
+
+
+def test_a_new_question_after_a_forecast_is_not_read_as_a_product_forecast():
+    before = intent.Context(scope="1:1", topics=["sales_forecast"])
+    alone = intent.understand("What are our best sellers?", KNOWN, TODAY, last_record=LAST, context=before, use_model=False)[0]
+    leaning = intent.understand("and which products will sell best?", KNOWN, TODAY, last_record=LAST, context=before, use_model=False)[0]
+    assert alone.asks[0].topic == "top_items" and alone.asks[0].gaps == []
+    assert "a sales forecast for each product" in leaning.asks[0].gaps
+
+
 def test_times_are_calendar_dates_and_future_is_never_read_as_past():
     read = lambda text: [(w.direction, w.start, w.end) for w in intent.times(text, TODAY, LAST)]
     assert read("tomorrow") == [("future", date(2026, 12, 15), date(2026, 12, 15))]
     assert read("next 3 days") == [("future", date(2026, 12, 15), date(2026, 12, 17))]
     assert read("last month") == [("past", date(2026, 11, 1), date(2026, 11, 30))]
     assert read("in march") == [("past", date(2023, 3, 1), date(2023, 3, 31))]
+
+
+def test_this_week_means_the_days_still_to_come_for_a_forecast():
+    when = intent.understand("What sales can we expect this week?", KNOWN, TODAY, last_record=LAST, use_model=False)[0].asks[0].when
+    assert (when.direction, when.start, when.end) == ("future", TODAY, date(2026, 12, 20))
 
 
 def test_names_inside_a_dish_or_station_are_not_ingredients():

@@ -405,7 +405,8 @@ def topics_of(text, when, records):
         return ["overview"]
     if not found and not re.search(r"\bwho\b", text, re.I) and any(w.direction == "past" and w.start for w in when) and not any(getattr(records, f) for f in Records.model_fields):
         return ["sales_history"]  # only sales are recorded by date, so "how did we do in March" can mean nothing else
-    if not found and re.search(r"\b(?:best|worst|busiest|quietest|slowest|strongest|weakest)\b.{0,15}\b(?:days?|weeks?|months?)\b", text, re.I):
+    extreme, period = r"\b(?:best|worst|busiest|quietest|slowest|strongest|weakest)\b", r"\b(?:days?|weeks?|months?)\b"
+    if not found and re.search(f"{extreme}.{{0,15}}{period}|{period}.{{0,15}}{extreme}", text, re.I):
         return ["sales_trend"]
     if not found and re.search(DO_WE_HAVE, text, re.I):
         return ["stock_level"]
@@ -434,6 +435,10 @@ def details(text, topic):
 
 
 def _build(text, topic, when, records, known):
+    if topic == "sales_forecast" and when and when[0].label in ("this week", "this month"):  # what is still to come of it
+        today = when[0].end
+        last = today + timedelta(days=6 - today.weekday()) if when[0].label == "this week" else _month(today.year, today.month)[1]
+        when = [When(label="the rest of " + when[0].label, direction="future", start=today, end=last)]
     return Ask(text=text, topic=topic, when=when[0] if when else None, metrics=metrics(text), records=records, gaps=gaps(text, topic, records, known),
                compare=when if len(when) > 1 and topic in ("sales_history", "sales_trend") else [], detail=details(text, topic))
 
@@ -514,7 +519,7 @@ def follow_up(text, asks, context, known, today, last_record):
     if asks:
         topic = asks[0].topic
         # A forecast followed by "which products?" needs past rankings, which are not a product forecast.
-        if topic == "top_items" and before == "sales_forecast":
+        if topic == "top_items" and before == "sales_forecast" and (FUTURE.search(text) or leaning):
             asks[0].gaps.append("a sales forecast for each product")
             asks[0].detail.update(by=asks[0].detail.get("by", "units"), size=3)
             return asks

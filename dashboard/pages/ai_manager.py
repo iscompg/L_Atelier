@@ -93,7 +93,10 @@ def display(turn):
         st.markdown(plain(turn["content"]))
         charts(answer)
         missing = [m for p in answer["parts"] if p["status"] == "partial" for m in p["missing"]]
-        st.caption(STATES[answer["completion"]] + (": no " + "; no ".join(re.sub(r"^(?:a|an|the) ", "", m) for m in missing) if missing else ""))
+        done = STATES[answer["completion"]]
+        if answer["completion"] == "complete" and any(f["kind"] in ("simulation", "forecast") for f in answer["facts"]):
+            done = ":material/check_circle: " + ("Simulated from current records" if any(f["kind"] == "simulation" for f in answer["facts"]) else "Forecast from recorded sales")
+        st.caption(done + (": no " + "; no ".join(re.sub(r"^(?:a|an|the) ", "", m) for m in missing) if missing else ""))
         for record in answer["approved_context"]:
             st.caption(f"Approved {record['kind']}, {record['audience']}: {record['text']}")
         participation(answer)
@@ -218,6 +221,8 @@ if question := typed or st.session_state.pop("ai_question", None):
         assistant = {"role": "assistant", "content": answer["reply"], "answer": answer}
         history.extend([user, assistant])
         del history[:-12]
+        if mode == MANAGER:
+            st.rerun()  # draws the answer from the history, with the reset button
         display(assistant)
 if mode == MANAGER:
     suggest(history[-1].get("answer", {}).get("suggestions", []) if history else STARTERS)

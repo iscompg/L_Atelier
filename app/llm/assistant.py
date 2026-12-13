@@ -327,7 +327,7 @@ def run(request, body):
         events.append(TimedEvent(node=node, outcome=outcome, elapsed_ms=round((perf_counter() - since) * 1000, 2) if since else 0, **extra))
 
     def finish(base, completion, **values):
-        mark("synthesise", completion, clock)
+        mark("synthesise", completion)
         # Unused agents are listed too, so the answer shows who was not needed.
         seen = {p.agent for p in values.get("participants", [])}
         people = [*values.pop("participants", []), *(Participant(agent=n, status="not_required") for n in (*REGISTRY, "simulation", "knowledge") if n not in seen)]
