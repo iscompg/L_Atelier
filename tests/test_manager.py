@@ -296,6 +296,8 @@ def test_orders_report_needs_owner_or_manager(db_engine, owner_client, monkeypat
     with owner_client() as client:
         direct = client.post("/agents/kitchen", json={"message": "Show order status counts"}).json()
         assert [t["tool"] for t in direct["traces"]] == ["orders"] and direct["completion"] == "complete"
+        # Rules select this report; offering it to the model made it decline plain station questions.
+        assert not any("orders" in names for names in offered)
 
 
 def test_named_records_must_appear_in_the_evidence(db_engine, owner_client, no_model):

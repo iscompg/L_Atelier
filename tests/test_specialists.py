@@ -53,7 +53,7 @@ def test_registry_and_department_agents(db_engine, owner_client, monkeypatch):
             assert [t["tool"] for t in answer["traces"]] == [tool]
             assert kind in {f["kind"] for f in answer["findings"]}
             grounded(answer)
-        assert seen == [["decline", "inventory"], ["decline", "kitchen", "orders"], ["decline", "staff"], ["decline", "demand", "sales"]]
+        assert seen == [["decline", "inventory"], ["decline", "kitchen"], ["decline", "staff"], ["decline", "demand", "sales"]]
         trend = ask(client, "demand", "Show the monthly demand trend.")
         assert any("No forecast" in x for x in trend["limitations"])
         assert {"historical_peak", "historical_low", "historical_change"} <= {f["kind"] for f in trend["findings"]}
