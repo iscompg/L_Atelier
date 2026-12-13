@@ -1,0 +1,354 @@
+[
+ {
+  "id": "m-01",
+  "kind": "two departments",
+  "question": "Which ingredients are under their reorder level, and which cooking stations have no room left?",
+  "departments": [
+   "inventory",
+   "kitchen"
+  ],
+  "requires": [
+   "stock",
+   "full"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-02",
+  "kind": "two departments",
+  "question": "How many chefs are on each shift and is the Grill overloaded?",
+  "departments": [
+   "staff",
+   "kitchen"
+  ],
+  "requires": [
+   "shift:chef",
+   "station:grill"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-03",
+  "kind": "two departments",
+  "question": "I need the replenishment quantities alongside our all-time takings.",
+  "departments": [
+   "inventory",
+   "demand"
+  ],
+  "requires": [
+   "buy",
+   "revenue"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-04",
+  "kind": "two departments",
+  "question": "Who's available to work, and what's our top selling dish?",
+  "departments": [
+   "staff",
+   "demand"
+  ],
+  "requires": [
+   "shift",
+   "popular"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-05",
+  "kind": "two departments",
+  "question": "Is any order blocked in the kitchen? Also tell me the total number of units we've sold.",
+  "departments": [
+   "kitchen",
+   "demand"
+  ],
+  "requires": [
+   "blocked",
+   "units"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-06",
+  "kind": "two departments",
+  "question": "Compare waiter availability with the free slots at each station.",
+  "departments": [
+   "staff",
+   "kitchen"
+  ],
+  "requires": [
+   "shift:waiter",
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-07",
+  "kind": "three or more",
+  "question": "Before dinner, check low stock, station load and staffing for me.",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "stock",
+   "station",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-08",
+  "kind": "three or more",
+  "question": "Show weekly revenue, the current shortages and who is rostered.",
+  "departments": [
+   "demand",
+   "inventory",
+   "staff"
+  ],
+  "requires": [
+   "demand_week",
+   "stock",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-09",
+  "kind": "three or more",
+  "question": "Kitchen capacity, shift coverage, reorder quantities and monthly sales please.",
+  "departments": [
+   "kitchen",
+   "staff",
+   "inventory",
+   "demand"
+  ],
+  "requires": [
+   "station",
+   "shift",
+   "buy",
+   "demand_month"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-10",
+  "kind": "three or more",
+  "question": "What are we short of, are there blocked orders, how many staff are marked available and what did we earn in total?",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff",
+   "demand"
+  ],
+  "requires": [
+   "stock",
+   "blocked",
+   "shift",
+   "revenue"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-11",
+  "kind": "implicit",
+  "question": "Give me the morning briefing for the restaurant.",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff",
+   "demand"
+  ],
+  "requires": [
+   "stock",
+   "station",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-12",
+  "kind": "implicit",
+  "question": "Could we handle a party of twenty right now? Check the line and the floor.",
+  "departments": [
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "station",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-13",
+  "kind": "implicit",
+  "question": "Anything I should worry about in the pantry or on the pass?",
+  "departments": [
+   "inventory",
+   "kitchen"
+  ],
+  "requires": [
+   "stock",
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-14",
+  "kind": "implicit",
+  "question": "What's stopping us from serving more food at the moment?",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "stock",
+   "station",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-15",
+  "kind": "entity",
+  "question": "How much paneer is left, and is the Dal range free?",
+  "departments": [
+   "inventory",
+   "kitchen"
+  ],
+  "requires": [
+   "stock:paneer",
+   "station:dal range"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-16",
+  "kind": "entity",
+  "question": "Chicken balance, Rice cooker usage and manager cover, please.",
+  "departments": [
+   "inventory",
+   "kitchen",
+   "staff"
+  ],
+  "requires": [
+   "stock:chicken",
+   "station:rice cooker",
+   "shift:manager"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ },
+ {
+  "id": "m-17",
+  "kind": "part missing",
+  "question": "List the shortages and tell me how busy we will be this coming Saturday.",
+  "departments": [
+   "inventory"
+  ],
+  "requires": [
+   "stock"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "m-18",
+  "kind": "part missing",
+  "question": "Show station load and the electricity bill.",
+  "departments": [
+   "kitchen"
+  ],
+  "requires": [
+   "station"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "m-19",
+  "kind": "part missing",
+  "question": "What is our best-selling item, and what profit did it make?",
+  "departments": [
+   "demand"
+  ],
+  "requires": [
+   "popular"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "m-20",
+  "kind": "part missing",
+  "question": "How many staff are on each shift, and what are their phone numbers?",
+  "departments": [
+   "staff"
+  ],
+  "requires": [
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "partial"
+ },
+ {
+  "id": "m-21",
+  "kind": "all missing",
+  "question": "Estimate next week's revenue and tell me which supplier delivers fastest.",
+  "departments": [],
+  "requires": [],
+  "expected_status": "missing_data",
+  "expected_completion": "missing"
+ },
+ {
+  "id": "m-22",
+  "kind": "unauthorized",
+  "question": "Check the kitchen load and then mark order 3 as completed.",
+  "departments": [],
+  "requires": [],
+  "expected_status": "unauthorized",
+  "expected_completion": "unauthorized"
+ },
+ {
+  "id": "m-23",
+  "kind": "unauthorized",
+  "question": "Show me shortages and add two waiters to tonight's roster.",
+  "departments": [],
+  "requires": [],
+  "expected_status": "unauthorized",
+  "expected_completion": "unauthorized"
+ },
+ {
+  "id": "m-24",
+  "kind": "outside specialists",
+  "question": "How many orders are in each status, and who is on shift?",
+  "departments": [
+   "staff"
+  ],
+  "requires": [
+   "orders",
+   "shift"
+  ],
+  "expected_status": "answered",
+  "expected_completion": "complete"
+ }
+]
