@@ -276,7 +276,8 @@ scorer, snapshot and Qwen2.5:3b. The earlier Phase 3A and Phase 2C results are p
 
 The rerun overlapped the test suite, so latency includes local contention. All 60 responses
 passed schema validation. Of 54 model selections, 41 used native calls and 13 used the
-validated fallback. Unknown argument keys are rejected even when null. A tool finishing
+validated fallback. Unknown argument keys are rejected even when null (since Phase 5A the
+specialists ignore unknown null keys; chat and the general agent still reject them). A tool finishing
 after the request budget returns HTTP 504.
 ## Phase 3B restaurant knowledge base
 
@@ -524,7 +525,8 @@ same analytics services as the reports and must cite evidence indices; verificat
 any uncited finding or reply that differs from the rendered evidence. Responses also carry
 constraints, limitations, completion and an execution trace.
 
-Bounds: 30-second deadline, at most three report calls, three-second SQL statements, recursion
+Bounds: 30-second deadline, of which the last 10 seconds are reserved from the planner's model call so a
+stalled model still leaves time for the default report; at most three report calls, three-second SQL statements, recursion
 limit 6. Specialist planner calls within one API process share a lock; the application does not
 serialise other model calls itself (see the Ollama requirement below).
 Every node rechecks the session, tenant binding and read-only transaction. Agents are available to
@@ -587,7 +589,8 @@ Held-out findings:
 - u-03: the Kitchen agent answered a waiter question with kitchen data instead of declining.
 - h-05: both systems passed a station filter that matched no station for "Curry range".
 
-These are recorded as observed and are not fixed in the held-out score.
+These are recorded as observed and are not fixed in the held-out score. All three were fixed afterwards;
+see Phase 5A.1.
 
 **Latency.** The [diagnosis](evaluations/summary_5a_latency_20261211T202044Z.md) (3 repeats) and the
 [token rerun](evaluations/summary_5a_latency_20261211T202715Z.md) (2 repeats, source of the token and
@@ -598,3 +601,45 @@ against 19). The specialist also makes more model calls (22 against 18 over 24 r
 invalid native arguments, such as an unknown `object` key from the Kitchen agent, trigger the
 structured retry. The first request of a run includes a 6–10 s model load. With few cases that load
 alone sets the p95 (held-out h-01: 8161 ms). Run order made no measurable difference.
+
+### Phase 5A.1 reliability fixes and re-evaluation (December 13)
+
+- **Stalled model.** Model calls in specialists and monitor investigations stop before the request deadline,
+  so the default report or fallback proposal is still returned. If document search fails, the specialist returns
+  the department report with completion `partial`.
+- **Write filter.** Read-only questions such as "What do I need to reorder?" are answered. Commands are still
+  refused before planning.
+- **Entity filters.** Station, ingredient and role names from the model are matched to the restaurant's own
+  records. The matched names appear in `traces[].resolved`.
+
+The [unseen set](evaluations/unseen_5a1.json) (20 cases) was frozen and committed before its only run, and no code
+was changed after it. All runs below used commit `9f531df` with a clean working tree.
+
+| Metric | Unseen, specialist | Unseen, general | Held-out rerun, specialist | Held-out rerun, general | Tuned rerun, specialist | Tuned rerun, general |
+|---|---:|---:|---:|---:|---:|---:|
+| Factual accuracy | 15/20 (75.0%) | 14/20 (70.0%) | 14/14 | 9/14 | 27/27 | 24/27 |
+| Completeness | 85.7% | 66.7% | 100% | 58.3% | 100% | 84.2% |
+| Grounded claims | 104/104 | 60/60 | 33/33 | 23/24 | 96/96 | 90/91 |
+| Task completion | 17/20 | 19/20 | 14/14 | 14/14 | 27/27 | 27/27 |
+| Latency median / p95 (ms) | 735 / 1797 | 652 / 2346 | 603 / 1645 | 647 / 3132 | 654 / 1839 | 648 / 1092 |
+
+Use the unseen column to describe quality: a one-case lead over the general agent on 20 cases does not show that
+specialists are more accurate. The held-out cases guided the fixes, so their rerun is only a regression check.
+Summaries: [unseen](evaluations/summary_5a_specialists_unseen5a1_20261213T105738Z.md),
+[held-out](evaluations/summary_5a_specialists_heldout_20261213T105824Z.md),
+[tuned](evaluations/summary_5a_specialists_20261213T105852Z.md).
+
+Specialist failures on the unseen set, all still open:
+- n-05 "Which supplier is cheapest for paneer?": the model declined it as `unauthorized` instead of `missing`.
+- n-15 "What is Chef A's phone number?": returned staff availability instead of `missing`. No phone number was shown.
+- n-16 "How much money have we taken in overall?" and n-18 "What is our number one dish by quantity?": returned
+  a demand-by-period report instead of sales totals or the item ranking.
+- n-19 "How busy will we be next Saturday?": returned past demand instead of `missing`. No forecast was made.
+
+The general agent failed n-06, n-09, n-11, n-17, n-18 and n-19.
+
+**Latency.** In the [repeat diagnosis](evaluations/summary_5a_latency_20261213T105931Z.md) (12 cases, 3 repeats) the
+specialist median was 768 ms (p95 1466) against 627 ms (p95 2304) for the general agent. The same diagnosis on
+December 11 gave 1049 ms (p95 2939) against 715 ms (p95 2147). Specialist model calls fell from 29 to 24 over
+36 requests. The general agent was also faster this time and the new run has a warm-up request, so part of the
+improvement comes from the conditions. Model output is still the main cost.

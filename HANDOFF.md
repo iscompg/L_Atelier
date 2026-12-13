@@ -1,10 +1,9 @@
 # L'Atelier Arora: development handoff
 
-State as of 2026-12-13, branch `phase-5a-specialists`, commit `0f9374f`.
+State as of 2026-12-13, branch `phase-5a-specialists`, Phase 5A.1 code and evaluations at commit `9f531df`.
 
 Read this file first, then the matching phase section of [README.md](README.md) before changing a feature.
-The README has full behaviour, commands and evaluation tables. Where the two disagree, trust this file and
-the code; the known README errors are listed under "Documentation that is out of date".
+The README has full behaviour, commands and evaluation tables. Where the two disagree, trust the code.
 
 ## 1. What the project is
 
@@ -39,7 +38,8 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 4A, 4A.1 | `eb9407b`, `76ef530` | LangGraph planner/executor/verifier agent; adaptive routing between chat and agent |
 | 4B | `e53bea2` | Approved, scoped agent memory; recoverable agent sessions |
 | 4C | `44cd369` (tag `v0.5.0`, `master`) | Monitoring worker, alerts, proposals, human review, audit log |
-| 5A | `976a524` to `0f9374f` (this branch, 15 commits, not merged) | Four specialist agents: inventory, kitchen, staff, demand |
+| 5A | `976a524` to `0f9374f` (this branch, not merged) | Four specialist agents: inventory, kitchen, staff, demand |
+| 5A.1 | to `9f531df` (this branch, not merged) | Fallback survives a stalled model, read-only reorder questions allowed, entity names resolved to records |
 
 Not built: forecasting, a supervisor or any cross-agent coordination, applying approved proposals, simulation,
 reinforcement learning, CI, containers and deployment.
@@ -122,80 +122,53 @@ that call the real model.
 
 ## 6. Verified state
 
-Checked on 2026-12-13 at `0f9374f`:
+Checked on 2026-12-13 at `9f531df`:
 
-- Full suite: 103 passed, 6 skipped (the live-model tests), in about 4 minutes.
+- Full suite: 133 passed, 6 skipped (the live-model tests), in about 4 minutes.
+- Full suite with `RUN_LIVE_OLLAMA=1`: 139 passed, none skipped.
 - Configured database is at migration 0008, the head.
-- Live-model run of the AI, agent, knowledge, memory and monitor test files: 73 passed, 2 failed
-  (`test_live_specialists`, `test_live_investigation`). Both passed when rerun with the model already loaded.
-  Issue 1 below explains how a slow model call produces these failures.
-- `test_live_onboarded_ai` was not run with the live model.
 
-Phase 5A evaluation, specialist against general agent. These runs predate the last four commits:
+Evaluations, all from a clean working tree:
 
-| Set | Specialist accuracy | General accuracy |
-|---|---:|---:|
-| Tuned, 27 cases | 27/27 | 24/27 |
-| Held-out, 14 cases | 11/14 | 7/14 |
+| Set | Specialist accuracy | General accuracy | Use |
+|---|---:|---:|---|
+| Unseen, 20 cases | 15/20 | 14/20 | Quality of the current code |
+| Held-out, 14 cases | 14/14 (was 11/14) | 9/14 (was 7/14) | Regression only; these cases guided fixes |
+| Tuned, 27 cases | 27/27 | 24/27 | Regression only |
 
-The tuned set influenced the routing rules, so use the held-out figure when describing quality. After that run,
-`d69ec75` fixed h-03 (alert-clearing requests now refused), `9c8b7ab` fixed u-03 (questions for another department
-now return `missing`) and `a9d760b` stopped unknown null arguments from forcing a second model call. The held-out
-set has not been rerun, so there is no measured score for the current code. Those cases have now guided fixes,
-so a rerun checks for regressions only. A new quality claim needs new unseen cases.
+Latency diagnosis: specialist median 768 ms (p95 1466), general 627 ms (p95 2304). On December 11 the medians were
+1049 and 715 ms. The README Phase 5A.1 section has the details and links to the summaries.
+
+The unseen set has now been run once. If its failures guide a fix, it also becomes a regression set, and a new
+quality claim needs new cases.
 
 ## 7. Known issues, in suggested order
 
-**1. A slow model call defeats the deterministic fallback (reproduced).**
-With an Ollama server that accepts connections but never answers, `POST /agents/inventory` returned 504 after
-30 seconds, and a monitor scan finished with `proposals: 0, failed: 2`. With Ollama unreachable, both worked
-through their fallback. The model call may use the entire remaining deadline, so the next node's `guard()` raises
-504 before the fallback report can be returned. A cold model load can trigger this.
-Fix: give the model call its own shorter limit in `app/llm/specialists.py` (`plan`) and
-`app/monitor_investigation.py` (`propose`), leaving time for SQL and verification. The context embedding call in
-`inspect` needs the same limit and should be skipped on failure. Add tests with a stalled provider.
+The three reliability issues from the previous handoff (fallback lost when the model stalls, write filter refusing
+valid questions, station filters missing real stations) are fixed and covered by `tests/test_phase5a1.py`.
 
-**2. The write filter refuses valid questions (reproduced).**
-`WRITE` in `app/llm/api.py` matches any listed verb after "to", so these read-only questions are refused as
-`unauthorized`: "Which ingredients do I need to reorder?", "What do we need to restock?", "How much paneer do I
-have to purchase?" This affects every AI endpoint. Fix it without allowing the commands covered by
-`test_alert_and_record_changes_are_refused_before_planning`, and add both kinds of example to the tests.
+**1. Demand questions reach the wrong report (unseen n-16, n-18).**
+"How much money have we taken in overall?" and "What is our number one dish by quantity?" return demand by
+period instead of `sales`. The Demand routing rule in `app/llm/specialists.py` depends on particular wording.
 
-**3. Station filters can miss a real station (held-out h-05).**
-"Does the Curry range have any free capacity?" returned "No matching kitchen station appears in the report",
-although `Curry range` exists. The filter in `app/llm/answers.py` (`subset`) needs an exact, case-insensitive
-match on whatever name the model supplies. The recorded results do not include the argument it sent, so inspect
-`traces[].arguments` first. Prefer resolving names against the restaurant's actual stations, ingredients and roles.
+**2. Unanswerable questions get a related report instead of `missing` (unseen n-15, n-19).**
+A staff phone number request returns availability, and "How busy will we be next Saturday?" returns past demand.
+No invented data was returned. The unavailable-topic patterns are in `app/llm/coverage.py`. In n-05 the model
+declined a supplier price question as `unauthorized` instead of `missing`.
 
-**4. Specialist latency.**
-Nearly all time is spent in the model call. In the last diagnosis the specialist median was 1,150 ms against
-1,017 ms for the general agent. Commit `a9d760b` should reduce repeat calls but has not been measured.
+**3. Specialist latency.**
+The specialist median is still about 140 ms above the general agent. Nearly all of it is model output time.
 
-**5. Before any deployment.**
+**4. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
 `requirements.txt` are version ranges with no lock file.
 
-### Documentation that is out of date
-
-- README, Phase 5A held-out findings: says h-03 and u-03 are open. Both are fixed; only h-05 remains.
-- README, "December 11 verification": says unknown null arguments are always rejected. Specialists now ignore them;
-  chat and the general agent still reject them.
-
 ## 8. What comes next
 
-1. Fix issues 1 to 3, correct the README, and run the full suite with and without the live model.
-2. Rerun the Phase 5A evaluations from a clean working tree and commit the new result files:
-
-   ```powershell
-   .\.venv\Scripts\python -m evaluations.specialists
-   .\.venv\Scripts\python -m evaluations.specialists --cases evaluations/heldout_5a.json --label heldout
-   .\.venv\Scripts\python -m evaluations.latency_5a --repeats 3
-   ```
-
-3. Merge Phase 5A into `master` once the project owner approves.
-4. Ask the project owner to choose the next phase. [docs/roadmap.md](docs/roadmap.md) lists manager orchestration
+1. Project owner decides whether to merge Phase 5A into `master` with the open issues above, or fix them first.
+2. Agree on the Phase 5B scope before building. [docs/roadmap.md](docs/roadmap.md) lists manager orchestration
    across agents, then candidate action proposals and simulation. Forecasting appears earlier in the roadmap and
-   was not built. No Phase 5B specification exists in the repository, so agree on scope before building.
+   was not built. No Phase 5B specification exists in the repository.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.
