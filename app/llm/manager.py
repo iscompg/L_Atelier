@@ -86,6 +86,7 @@ NOT_INGREDIENTS = set("""stock stocks stocked ingredient ingredients item items 
     hand hands time room space capacity slot slots order orders money revenue sales do does did is are was were we i you they need have has must
     should can could would will to and or but before after for in on at by right now today tonight currently left
     restock reorder replenish replenishment replenishing buy purchase each every longer free load work kitchen team cover""".split())
+WHAT_IF = re.compile(r"\b(?:what (?:if|would happen|happens if)|simulate)\b", re.I)
 BALANCE = re.compile(r"\b(?:how (?:much|many)|balance|left|remaining|on hand)\b", re.I)
 REORDER = re.compile(r"\b(?:re-?order\w*|replenish\w*|restock\w*|buy|purchase|need|short\w*|below|under)\b", re.I)
 QUESTION = re.compile(
@@ -197,6 +198,8 @@ def needs(text, department, selection):
 def unrecorded(part, ingredients):
     """Requirements in a clause that no report can meet, so good evidence for the rest must not complete it."""
     text, gaps = part.text, []
+    if WHAT_IF.search(text):
+        gaps.append("a simulated outcome, which What-If Analysis provides,")
     if "demand" not in part.departments and HISTORY.search(text):
         gaps.append("history for this department")
     advice = ADVICE.search(text)

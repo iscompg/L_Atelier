@@ -15,11 +15,16 @@ from app.llm.agent import bound_queries
 from app.llm import collaboration
 from app.llm.planning import Work, describe
 from app.monitor_investigation import detect, investigate
+from app.simulation import LimitReached, ScenarioError
+from app.simulation_api import read_snapshot
+from app.what_if import Question, SECONDS as ANALYSIS_SECONDS, analyse
 
 router=APIRouter(prefix="/monitor")
 SCAN_SECONDS=25
 MAX_INVESTIGATIONS=2
-PLAN="collaboration_plan"  # alerts for plans a person submitted; scans neither resolve nor investigate them
+PLAN="collaboration_plan"
+WHAT_IF="what_if_analysis"
+SUBMITTED=[PLAN,WHAT_IF]  # alerts for work a person submitted; scans neither resolve nor investigate them
 RoleName=Annotated[str,StringConstraints(min_length=1,max_length=40,pattern=r"^[A-Za-z][A-Za-z -]*$")]
 
 class Settings(BaseModel):
@@ -41,6 +46,12 @@ class PlanSubmission(BaseModel):
     model_config=ConfigDict(extra="forbid")
     work: Work
     plan: str=Field(pattern=r"^[a-z_]{1,20}$")
+    fingerprint: str=Field(pattern=r"^[0-9a-f]{64}$")
+
+class AnalysisSubmission(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    question: Question
+    candidate: str=Field(pattern=r"^[a-z_]{1,40}$")
     fingerprint: str=Field(pattern=r"^[0-9a-f]{64}$")
 
 def audit(conn,rid,actor,event,aid=None,pid=None,**detail):
@@ -84,7 +95,7 @@ def finish_pending(conn,rid,aid,status,actor=None):
         audit(conn,rid,actor,status,aid,pid)
 
 def sync_alerts(conn,rid,signals,actor,deadline):
-    rows=conn.exec_driver_sql("SELECT * FROM monitor_alert WHERE restaurant_id=%s AND resolved_at IS NULL AND kind<>%s",(rid,PLAN)).mappings()
+    rows=conn.exec_driver_sql("SELECT * FROM monitor_alert WHERE restaurant_id=%s AND resolved_at IS NULL AND kind<>ALL(%s)",(rid,SUBMITTED)).mappings()
     opened={(r["kind"],r["resource"]):r for r in rows}
     for key,row in opened.items():
         if key not in signals:
@@ -131,10 +142,10 @@ def scan(engine,conn,config,request=None):
         signals=detect(scope.conn,config)
         sync_alerts(conn,rid,signals,actor,deadline)
         # One pending proposal per episode. A decision remains final for identical evidence.
-        candidates=conn.exec_driver_sql("""SELECT a.* FROM monitor_alert a WHERE restaurant_id=%s AND resolved_at IS NULL AND kind<>%s
+        candidates=conn.exec_driver_sql("""SELECT a.* FROM monitor_alert a WHERE restaurant_id=%s AND resolved_at IS NULL AND kind<>ALL(%s)
             AND next_review<=clock_timestamp() AND NOT EXISTS(SELECT FROM monitor_proposal p WHERE p.alert_id=a.id
             AND (p.status='pending' OR (p.status IN ('approved','rejected') AND p.evidence=a.evidence)))
-            ORDER BY next_review,id LIMIT %s""",(rid,PLAN,MAX_INVESTIGATIONS)).mappings().all()
+            ORDER BY next_review,id LIMIT %s""",(rid,SUBMITTED,MAX_INVESTIGATIONS)).mappings().all()
         for row in candidates:
             if monotonic()>=deadline:
                 break
@@ -175,6 +186,63 @@ def recompute(request,work,key,fingerprint):
         raise HTTPException(409,"Records changed. Plan again before review.")
     return plan,state
 
+def repeat_analysis(request,question,fingerprint):
+    """Simulate again from current records; only an identical analysis may be submitted or approved."""
+    s=request.state
+    with snapshot(request.app.state.db,s.restaurant_id) as scope:
+        records=read_snapshot(scope.conn,s.restaurant_id)
+    try:
+        result=analyse(records,question,monotonic()+ANALYSIS_SECONDS)
+    except (ScenarioError,LimitReached):
+        raise HTTPException(409,"The analysis can no longer be repeated. Run it again.") from None
+    with request.app.state.db.connect() as live:  # the simulation takes time, so check access again
+        current=session(live,request)
+    if (current.restaurant_id,current.user_id,current.role)!=(s.restaurant_id,s.user_id,s.role):
+        raise HTTPException(403,"Restaurant access changed.")
+    if result.fingerprint!=fingerprint:
+        raise HTTPException(409,"Records changed. Run the analysis again before review.")
+    return result
+
+def queue(request,config,kind,resource,evidence,action,trace,event,**detail):
+    """One pending proposal per submitted item. It is stored for review and never carried out."""
+    s=request.state
+    evidence=json.dumps(evidence)
+    aid=s.conn.exec_driver_sql("""SELECT id FROM monitor_alert WHERE restaurant_id=%s AND kind=%s AND resource=%s
+        AND resolved_at IS NULL""",(s.restaurant_id,kind,resource)).scalar()
+    if aid is None:
+        aid=s.conn.exec_driver_sql("""INSERT INTO monitor_alert(restaurant_id,kind,resource,severity,evidence)
+            VALUES(%s,%s,%s,'info',%s::jsonb) RETURNING id""",(s.restaurant_id,kind,resource,evidence)).scalar_one()
+    s.conn.exec_driver_sql("""UPDATE monitor_proposal SET status='expired' WHERE restaurant_id=%s AND alert_id=%s
+        AND status='pending' AND expires_at<=clock_timestamp()""",(s.restaurant_id,aid))
+    pid=s.conn.exec_driver_sql("SELECT id FROM monitor_proposal WHERE restaurant_id=%s AND alert_id=%s AND status='pending'",
+                               (s.restaurant_id,aid)).scalar()
+    if pid is None:
+        pid=s.conn.exec_driver_sql("""INSERT INTO monitor_proposal(restaurant_id,alert_id,action,evidence,trace,expires_at)
+            VALUES(%s,%s,%s,%s::jsonb,%s::jsonb,clock_timestamp()+%s*interval '1 minute') RETURNING id""",
+            (s.restaurant_id,aid,action,evidence,json.dumps(trace),config["expiry_minutes"])).scalar_one()
+        audit(s.conn,s.restaurant_id,s.user_id,event,aid,pid,**detail)
+    return {"proposal":pid,"status":"pending"}
+
+@router.post("/what-if")
+def submit_analysis(body: AnalysisSubmission, request: Request):
+    """Queue one simulated alternative for human review."""
+    config=lock_config(request.state.conn,request.state.restaurant_id)
+    result=repeat_analysis(request,body.question,body.fingerprint)
+    chosen=next((c for c in result.candidates if c.key==body.candidate and c.key!="no_change"),None)
+    if chosen is None:
+        raise HTTPException(409,"Choose one of the simulated alternatives.")
+    if chosen.feasibility=="infeasible":
+        raise HTTPException(409,"This alternative breaks a recorded limit and cannot be submitted.")
+    action=(f"Consider: {chosen.title}. {chosen.description} Simulated over {result.question.scenario.minutes} minutes; feasibility: {chosen.feasibility}."
+        +(f" Needs resources the restaurant does not have now: {'; '.join(chosen.needs_resources)}." if chosen.needs_resources else "")
+        +(" The analysis recommends this alternative." if result.recommendation.status=="recommended" and result.recommendation.candidate==chosen.key
+          else " The analysis does not recommend it without human review."))
+    evidence=dict(question=result.question.model_dump(mode="json"),fingerprint=result.fingerprint,snapshot_fingerprint=result.snapshot_fingerprint,
+        baseline=result.candidates[0].model_dump(mode="json"),candidate=chosen.model_dump(mode="json"),recommendation=result.recommendation.model_dump(mode="json"))
+    trace=[dict(node="assumptions",items=[a.model_dump(mode="json") for a in result.assumptions]),dict(node="limitations",items=result.limitations)]
+    return queue(request,config,WHAT_IF,f"{chosen.key}:{result.fingerprint}",evidence,action,trace,"what_if_submitted",
+                 candidate=chosen.key,feasibility=chosen.feasibility)
+
 @router.post("/plans")
 def submit_plan(body: PlanSubmission, request: Request):
     """Queue a collaboration plan for human review. It is stored as a proposal and never carried out."""
@@ -185,24 +253,10 @@ def submit_plan(body: PlanSubmission, request: Request):
         raise HTTPException(409,"This plan breaks a recorded limit and cannot be submitted.")
     if not (plan.start or plan.replenish or plan.review_cover):
         raise HTTPException(409,"This plan has no action to review.")
-    evidence=json.dumps(dict(work=body.work.model_dump(),plan=plan.model_dump()))
-    aid=s.conn.exec_driver_sql("""SELECT id FROM monitor_alert WHERE restaurant_id=%s AND kind=%s AND resource=%s
-        AND resolved_at IS NULL""",(s.restaurant_id,PLAN,plan.fingerprint)).scalar()
-    if aid is None:
-        aid=s.conn.exec_driver_sql("""INSERT INTO monitor_alert(restaurant_id,kind,resource,severity,evidence)
-            VALUES(%s,%s,%s,'info',%s::jsonb) RETURNING id""",(s.restaurant_id,PLAN,plan.fingerprint,evidence)).scalar_one()
-    s.conn.exec_driver_sql("""UPDATE monitor_proposal SET status='expired' WHERE restaurant_id=%s AND alert_id=%s
-        AND status='pending' AND expires_at<=clock_timestamp()""",(s.restaurant_id,aid))
-    pid=s.conn.exec_driver_sql("SELECT id FROM monitor_proposal WHERE restaurant_id=%s AND alert_id=%s AND status='pending'",
-                               (s.restaurant_id,aid)).scalar()
-    if pid is None:
-        trace=[dict(node=k,items=[x.model_dump(mode="json") for x in v]) for k,v in
-               (("conflicts",state["conflicts"].values()),("revisions",state["revisions"]),("evidence",state["evidence"]))]
-        pid=s.conn.exec_driver_sql("""INSERT INTO monitor_proposal(restaurant_id,alert_id,action,evidence,trace,expires_at)
-            VALUES(%s,%s,%s,%s::jsonb,%s::jsonb,clock_timestamp()+%s*interval '1 minute') RETURNING id""",
-            (s.restaurant_id,aid,describe(plan),evidence,json.dumps(trace),config["expiry_minutes"])).scalar_one()
-        audit(s.conn,s.restaurant_id,s.user_id,"plan_submitted",aid,pid,plan=plan.key,feasibility=plan.feasibility)
-    return {"proposal":pid,"status":"pending"}
+    trace=[dict(node=k,items=[x.model_dump(mode="json") for x in v]) for k,v in
+           (("conflicts",state["conflicts"].values()),("revisions",state["revisions"]),("evidence",state["evidence"]))]
+    return queue(request,config,PLAN,plan.fingerprint,dict(work=body.work.model_dump(),plan=plan.model_dump()),describe(plan),trace,
+                 "plan_submitted",plan=plan.key,feasibility=plan.feasibility)
 
 @router.post("/run")
 def trigger(request: Request):
@@ -247,6 +301,8 @@ def review(pid: int, body: Review, request: Request):
     if body.decision=="approved" and row["kind"]==PLAN:
         stored=row["evidence"]
         recompute(request,Work.model_validate(stored["work"]),stored["plan"]["key"],stored["plan"]["fingerprint"])
+    elif body.decision=="approved" and row["kind"]==WHAT_IF:
+        repeat_analysis(request,Question.model_validate(row["evidence"]["question"]),row["evidence"]["fingerprint"])
     elif body.decision=="approved":
         with snapshot(request.app.state.db,s.restaurant_id) as scope:
             current=detect(scope.conn,config).get((row["kind"],row["resource"]))
@@ -257,7 +313,7 @@ def review(pid: int, body: Review, request: Request):
         (body.decision,s.user_id,body.feedback,pid,s.restaurant_id)).scalar()
     if not updated:
         raise HTTPException(409,"Proposal expired.")
-    if row["kind"]==PLAN:
+    if row["kind"] in SUBMITTED:
         s.conn.exec_driver_sql("UPDATE monitor_alert SET resolved_at=clock_timestamp() WHERE restaurant_id=%s AND id=%s",
                                (s.restaurant_id,row["alert_id"]))
     audit(s.conn,s.restaurant_id,s.user_id,body.decision,row["alert_id"],pid,feedback=body.feedback)

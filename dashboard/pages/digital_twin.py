@@ -43,7 +43,7 @@ with st.form("simulate"):
     a, b, c = st.columns(3)
     minutes = a.number_input("Minutes to simulate", 10, 720, 120, 10)
     seeds = b.number_input("Random seeds", 1, 10, 5)
-    rate = c.number_input("New orders an hour (recorded queue scenario only)", 0, 120, 0)
+    rate = c.number_input("New orders an hour (0 uses the scenario's own rate)", 0, 120, 0)
     d, e, f = st.columns(3)
     ingredient = d.selectbox("Assumed delivery", [None, *(s["ingredient"] for s in snapshot["stock"])], format_func=lambda i: i or "None")
     amount = e.number_input("Delivery amount", 0.1, 10000.0, 5.0)

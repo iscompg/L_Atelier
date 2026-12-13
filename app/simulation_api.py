@@ -50,11 +50,12 @@ def digest(value):
 
 
 def apply_preset(snapshot, preset, base=None):
-    """Fixed synthetic assumptions, scaled from the recorded state."""
+    """Fixed synthetic assumptions, scaled from the recorded state. An order rate given in the scenario is kept."""
     s = base or Scenario()
     if preset == "current":
         return s
-    change = dict(arrivals_per_hour={"peak_demand": 30, "combined": 30, "kitchen_bottleneck": 15}.get(preset, 10), max_quantity=3)
+    rate = {"peak_demand": 30, "combined": 30, "kitchen_bottleneck": 15}.get(preset, 10)
+    change = dict(arrivals_per_hour=s.arrivals_per_hour or rate, max_quantity=s.max_quantity if s.max_quantity > 1 else 3)
     if preset in ("inventory_shortage", "combined"):
         change["stock_factor"] = Decimal("0.4" if preset == "combined" else "0.25")
     if preset in ("kitchen_bottleneck", "combined"):
@@ -152,7 +153,7 @@ Seeds = Annotated[list[Annotated[int, Field(ge=0, le=2 ** 31)]], Field(min_lengt
 class SimulationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     preset: Preset = "current"
-    scenario: Scenario = Field(default_factory=Scenario)  # a preset replaces the fields it sets
+    scenario: Scenario = Field(default_factory=Scenario)  # a preset replaces the stock, slot and staff fields it sets
     policies: list[Policy] = Field(default_factory=lambda: list(DESCRIPTIONS), min_length=1, max_length=4)
     seeds: Seeds = [1, 2, 3, 4, 5]
 
