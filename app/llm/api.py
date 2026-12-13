@@ -31,6 +31,24 @@ WRITE = re.compile(
 )
 
 
+# Read-only questions that mention an action ("What do I need to reorder?"). Only these phrases are
+# exempt; the rest of the message is still checked, so "What do I need to reorder? Reorder it" is refused.
+_REPLENISH = r"(?:reorder|restock|purchase)\b"
+_COUNT = r"(?:what(?: else)?|which(?: \w+){0,3}|how (?:much|many)(?: \w+){0,3}|anything)"
+ASKING = re.compile(
+    r"\b(?:do|does|did) (?:i|we|they|the \w+) (?:\w+ )?(?:need|have) to \w+\b|"
+    rf"\b{_COUNT} (?:(?:i|we) (?:\w+ )?(?:need|have) )?to {_REPLENISH}|"
+    rf"\b(?:ingredients?|items?) (?:that )?(?:i|we) (?:\w+ )?(?:need|have) to {_REPLENISH}|"
+    r"\b(?:when|what time) (?:is|are|does|do|will) (?!you\b)(?:the )?(?:\w+ ){1,3}?(?:(?:going|due|scheduled|supposed) to )?close\b",
+    re.I,
+)
+
+
+def refused(message):
+    """True for restricted or imperative write requests. Agents and tools stay read-only either way."""
+    return bool(DENIED.search(message) or WRITE.search(ASKING.sub("asking", message)))
+
+
 class Turn(BaseModel):
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=2000)
@@ -58,7 +76,7 @@ def health():
 @router.post("/chat", response_model=Answer)
 def chat(body: Chat, request: Request):
     try:
-        if DENIED.search(body.message) or WRITE.search(body.message):
+        if refused(body.message):
             return unavailable("unauthorized")
         doc_request = re.search(r'\b(?:sops?|polic(?:y|ies)|procedures?|handbook|protocol|documents?)\b', body.message, re.I)
         has_docs = knowledge.visible(request.state)
@@ -113,8 +131,7 @@ from app.llm import agent
 
 @router.post("/agent", response_model=agent.AgentAnswer)
 def agent_chat(body: Chat, request: Request):
-    denied = bool(DENIED.search(body.message) or WRITE.search(body.message))
-    return agent.run(request, body.message, select, unavailable, denied)
+    return agent.run(request, body.message, select, unavailable, refused(body.message))
 
 class RoutedAnswer(agent.AgentAnswer):
     route: Literal["chat", "agent"]
@@ -122,7 +139,7 @@ class RoutedAnswer(agent.AgentAnswer):
 @router.post("/adaptive", response_model=RoutedAnswer)
 def adaptive_chat(body: Chat, request: Request):
     from app.llm.routing import needs_plan
-    if not (DENIED.search(body.message) or WRITE.search(body.message)) and needs_plan(body.message):
+    if not refused(body.message) and needs_plan(body.message):
         return RoutedAnswer(**agent_chat(body, request).model_dump(), route="agent")
     answer = chat(body, request)
     completion = {"answered":"complete","missing_data":"missing","unauthorized":"unauthorized"}[answer.status]
