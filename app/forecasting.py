@@ -7,10 +7,11 @@ the forecast origin. The model is chosen on the validation window alone, then sc
 import hashlib
 import json
 from collections import OrderedDict
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from threading import Lock
 from time import perf_counter
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -131,6 +132,10 @@ def daily(conn, source="sales_history", item=None):
 
 def items(conn, source="sales_history"):
     return conn.exec_driver_sql(f"SELECT DISTINCT item FROM ({RECORDS[source]}) r ORDER BY item").scalars().all()
+
+
+def local_today():
+    return datetime.now(ZoneInfo(TIMEZONE)).date()  # the same calendar the records use
 
 
 def version(series):
@@ -287,7 +292,7 @@ def forecast(conn, restaurant_id, horizon=7, source="sales_history", item=None, 
         raise HTTPException(404, "No records for that item.")
     series = daily(conn, source, item)
     digest, checks = version(series), sufficiency(series, horizon)
-    today = today or datetime.now(timezone.utc).date()
+    today = today or local_today()
     cutoff = series[-1][0] if series else None
     age = (today - cutoff).days if cutoff else None
     base = dict(source=source, source_label=label(source, restaurant_id), item=item, horizon_days=horizon, dataset_version=digest,
@@ -380,7 +385,7 @@ def audit(conn, restaurant_id, source="sales_history", today=None):
     start, values = calendar(series)
     units, days = np.array([u for _, u in series]), np.array([d.weekday() for d, _ in series])
     out.first_date, out.last_date = series[0][0], series[-1][0]
-    out.days_since_last_record = ((today or datetime.now(timezone.utc).date()) - out.last_date).days
+    out.days_since_last_record = ((today or local_today()) - out.last_date).days
     out.calendar_days, out.dates_with_records, out.longest_gap_days = len(values), len(series), longest_gap(values)
     out.dates_without_records = [start + timedelta(days=int(i)) for i in np.flatnonzero(np.isnan(values))[:100]]
     if source == "sales_history":

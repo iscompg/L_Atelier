@@ -349,7 +349,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
             limits.append("The records do not support the requested forecast.")
         if any(STALE in e.detail for e in report.evidence):
             partial = True
-            limits.append("The sales records are out of date, so the forecast covers past dates.")
+            limits.append("The sales records end too early for the period asked. The forecast covers the days right after the last record.")
         return dict(report=report, calls=calls, limitations=limits, partial=partial, events=events,
                     outcome="executed" if report.status == "answered" else "missing")
 

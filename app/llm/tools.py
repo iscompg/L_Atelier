@@ -89,8 +89,11 @@ def forecast(state, args):
     details.append(f"On its {test.forecasts} test forecasts the {model} model was wrong by {test.mae} units on average"
                    + (f", or {test.wape_percent}% of recorded units." if test.wape_percent is not None else "."))
     details.append("These are recorded sales on days with records. Stockouts and lost sales are not recorded.")
-    if result.stale:
-        details.append(f"The records end on {result.training_cutoff}, {result.days_since_cutoff} days ago, so this forecast {STALE}.")
+    # The forecast starts the day after the last record, so older records miss the day or week that was asked about.
+    age = result.days_since_cutoff
+    if age > (0 if args.horizon == 1 else 1):
+        details.append(f"The records end on {result.training_cutoff}, {age} day{'s' if age != 1 else ''} ago, so this forecast {STALE}"
+                       + ("." if result.stale else " in full."))
     return Answer(status="answered", reply="", evidence=[Evidence(source=origin, detail=d) for d in details])
 
 

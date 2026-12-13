@@ -214,10 +214,15 @@ def test_agents_use_forecasts_and_say_when_records_are_old(db_engine, owner_clie
         # Historical questions never return forecasts.
         past = ask("/agents/manager", "Show weekly sales", selection="deterministic")
         assert past["completion"] == "complete" and not any("Forecast for" in e["detail"] for e in past["evidence"])
-        # With recent records the same question is complete.
-        monkeypatch.setattr(f, "STALE_DAYS", 10 ** 6)
-        fresh = ask("/agents/manager", "Forecast units for tomorrow", selection="deterministic")
-        assert fresh["completion"] == "complete" and "Forecast for 2023-03-31" in fresh["reply"]
+        # Complete only when the forecast date is the day asked about, on the restaurant's own calendar.
+        today = f.local_today()
+        for age, tomorrow, week in ((0, "complete", "complete"), (1, "partial", "complete"), (3, "partial", "partial")):
+            with db_engine.begin() as conn:
+                conn.exec_driver_sql("UPDATE balaji_sales SET sale_date=sale_date+(%s::date-(SELECT max(sale_date) FROM balaji_sales))",
+                                     (today - timedelta(days=age),))
+            day = ask("/agents/manager", "Forecast units for tomorrow", selection="deterministic")
+            assert day["completion"] == tomorrow and f"Forecast for {today + timedelta(days=1 - age)}" in day["reply"]
+            assert ask("/agents/manager", "Forecast units for next week", selection="deterministic")["completion"] == week
 
 
 def test_forecasting_page(db_engine, owner_client, owner_credentials, monkeypatch):
