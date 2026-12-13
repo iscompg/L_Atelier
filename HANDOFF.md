@@ -1,12 +1,12 @@
 # L'Atelier: development handoff
 
-State as of 2026-12-13. The project was called L'Atelier Arora until this date; its name is now **L'Atelier**.
+State as of 2026-12-14. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 5 are complete and merged into `master`. Latest release: `v0.8.0` (`ec998a3`). Commits after it contain
   only renaming, documentation and repository cleanup.
-- Active branch: `phase-6-predictive-intelligence`, level with `master`. Phase 6A (forecasting)
-  and 6B (digital twin) are built; see the last sections of [docs/phases.md](docs/phases.md).
+- Active branch: `phase-6-predictive-intelligence`, ahead of `master` and not merged or pushed. Phase 6 (forecasting, digital
+  twin, what-if analysis) is built and waits for review; see the last sections of [docs/phases.md](docs/phases.md).
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -56,9 +56,11 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 5B.2 | `e3db4fe` (tag `v0.7.0`) | Precise write refusals, stricter completion, several sales periods, order volume, `auto` selection |
 | 5C | `29b69e8` | Agents exchange proposals, conflicts are checked across the whole plan, candidate plans go to human review |
 | 5D | `93330a9` to `496bf96` (tag `v0.8.0`, `master`) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
+| 6A | `e81be84` | Demand forecasting with data checks, chronological evaluation and intervals |
+| 6B | `0263655`, `2d6507f` | Digital twin: kitchen simulator on copied records, four policies, synthetic scenarios |
+| 6C | `7609796` | What-if analysis: alternatives compared with no change, sent through the existing review |
 
-Not built: forecasting, open-ended agent negotiation, applying approved proposals, simulation,
-reinforcement learning, CI, containers and deployment.
+Not built: open-ended agent negotiation, applying approved proposals, reinforcement learning, CI, containers and deployment.
 
 ## 3. Code map
 
@@ -72,6 +74,10 @@ reinforcement learning, CI, containers and deployment.
 | `app/knowledge.py`, `app/knowledge_index.py`, `app/document_text.py` | Documents, embeddings, search, text extraction |
 | `app/memory.py`, `app/memory_sessions.py` | Approved memory and saved, recoverable agent runs |
 | `app/monitor.py`, `app/monitor_investigation.py`, `app/monitor_worker.py` | Scans and review, detectors and proposal graph, background process |
+| `app/forecasting.py` | Data audit, features, model comparison, cached forecast, `/forecasts` |
+| `app/simulation.py` | Event simulator and policies. No database, no model |
+| `app/simulation_api.py` | Reads the copied records, scenarios, `/simulation` |
+| `app/what_if.py` | Alternatives, paired comparison, recommendation, `/what-if/analyse` |
 | `app/llm/api.py` | `/ai/*` endpoints and the `DENIED` and `WRITE` refusal patterns |
 | `app/llm/tools.py` | Tool registry, argument validation, `select` (model call) and `execute` (reports) |
 | `app/llm/agent.py`, `app/llm/routing.py`, `app/llm/coverage.py` | General agent graph, adaptive routing, unavailable-topic and department patterns |
@@ -81,11 +87,11 @@ reinforcement learning, CI, containers and deployment.
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
 | `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
-| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D), frozen cases, oracles and recorded results |
+| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6), frozen cases, oracles and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
 `/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}` `/agents/manager` (dashboard default)
-and `/agents/collaborate`. `POST /monitor/plans` queues a collaboration plan for review.
+and `/agents/collaborate`. `POST /monitor/plans` and `POST /monitor/what-if` queue work for review.
 
 How a specialist request runs: `authorize` opens a read-only transaction bound to the restaurant, then
 `plan` (at most one selection step) -> `run_tools` -> `analyse` (typed findings) -> `verify`. The model only chooses
@@ -102,7 +108,8 @@ which reports to run (and, in the manager, which department takes a clause that 
 5. Agent nodes recheck the session and role as they run. Keep that check when adding nodes.
 6. A new read-only POST endpoint must be added to the path list in `app/auth.py` `authorize`, otherwise its
    transaction is opened read-write.
-7. Do not predict. Demand output describes past periods only until a forecasting feature is designed and evaluated.
+7. Predictions come only from `app/forecasting.py`, with their model, cutoff and limits. Never present past figures as a forecast.
+   Simulated figures come only from the simulator, and synthetic scenarios stay labelled synthetic. The model supplies neither.
 8. Migrations 0003 and 0004 are forward-only. Add 0009 onwards; do not edit applied migrations.
 9. Never overwrite recorded results or change frozen cases, oracle hashes or the scorer to improve a score.
    Runners write new timestamped files.
@@ -141,6 +148,22 @@ database, so the role needs permission to create schemas. Set `$env:RUN_LIVE_OLL
 that call the real model.
 
 ## 6. Verified state
+
+Phase 6, checked on 2026-12-14:
+
+- Full suite with `RUN_LIVE_OLLAMA=1` on the final code: 321 passed, none skipped, in about 10 minutes.
+- Over HTTP in a throwaway schema: the three new pages in a browser, forecasts, simulation, and a what-if analysis submitted and
+  approved. Approval was refused after a record changed. Operational tables were otherwise unchanged.
+- No migration was added. New dependencies: `scikit-learn` and `scipy`.
+- The Phase 5 question benchmarks were not rerun, although the Demand and Manager agents changed.
+
+| Set | Commit | Result |
+|---|---|---|
+| 6A forecasting | `e81be84` | No trained model beat a simple average on Balaji; 9.9 against 14.4 units error on synthetic series |
+| 6B simulator | `0263655`, then `2d6507f` | First run found a FIFO bug; after the fix 60 of 60 on the old and a new set |
+| 6C what-if | `7609796` | 19 recommendations, none wrong on new seeds; 5 gains missed |
+
+### Phase 5
 
 Checked on 2026-12-13 with the code at `8d83875`, unchanged in `v0.8.0`:
 
@@ -185,18 +208,23 @@ than 12 requests, `most_orders` uses a heuristic. It also counts a dish request 
 **6. "How many units make up sales?" is refused.**
 "Make up" is on the refusal list as a request to invent figures (benchmark case sales-07).
 
-**7. Before any deployment.**
+**7. Forecasts and simulations rest on thin data.**
+The Balaji sales end in March 2023, look random and are not linked to the demo menu. Their 80% intervals covered 73% of test
+dates. Simulated arrival rates are assumed, and FIFO is only an assumed current practice. Real order timestamps would fix most of this.
+
+**8. Leftover test schemas.**
+The configured database has two `test_arora_…` schemas of unknown origin. They were left alone; ask before dropping them.
+
+**9. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
 `requirements.txt` are version ranges with no lock file.
 
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Start Phase 6 on `phase-6-predictive-intelligence` by agreeing its scope. [docs/roadmap.md](docs/roadmap.md) lists demand
-   forecasting first. Known starting facts: the only sales history is 1,000 public Balaji transactions, which are not
-   linked to the demo menu; `reports.demand` in `app/analytics_service.py` already gives daily, weekly and monthly totals;
-   and rule 7 in section 4 forbids predictions until a forecasting feature is designed and evaluated on later dates
-   than it was fitted on.
+2. Review Phase 6, then merge it into `master` if it is accepted.
+3. Agree the scope of Phase 7 (reinforcement learning). The simulator's `reset`, `observe`, `apply` and `advance` are meant for it. Compare
+   any learned policy with feasible-first and collaborative, not only with FIFO, because both already do well.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.

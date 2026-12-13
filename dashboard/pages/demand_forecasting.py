@@ -71,7 +71,7 @@ with models:
         st.markdown(f"**Chosen: {words(result['model'])}.** {result['selection_rule']}")
         table = pd.DataFrame(result["validation"]).assign(model=lambda d: d["model"].map(words))
         st.altair_chart(alt.Chart(table).mark_bar(color=BLUE, cornerRadiusEnd=4, height=14).encode(
-            alt.X("mae:Q", title="Mean absolute error on validation dates (units, lower is better)"), alt.Y("model:N", sort="x", title=None),
+            alt.X("mae:Q", title="Mean absolute error on validation dates (units, lower is better)"), alt.Y("model:N", sort="x", title=None, axis=alt.Axis(labelLimit=220)),
             tooltip=["model", "mae", "rmse", "wape_percent", "bias"]).properties(height=28 * len(table)), use_container_width=True)
         for name, rows in (("Validation, used to choose", result["validation"]), ("Test, scored once after choosing", result["test"])):
             st.text(name)

@@ -74,4 +74,4 @@ if role in ("owner","manager"):
     names.extend(["Restaurant Setup", "Operations Center", "Agent Collaboration", "Demand Forecasting", "Digital Twin", "What-If Analysis"])
 pages = [st.Page(Path("pages") / (name.lower().replace(" ", "_").replace("-", "_") + ".py"), title=name,
                  default=name == names[0]) for name in names]
-st.navigation(pages).run()
+st.navigation(pages, expanded=True).run()

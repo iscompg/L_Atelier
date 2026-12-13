@@ -45,7 +45,7 @@ def test_dashboard_switch_clears_conversation(db_engine, owner_credentials, monk
     from app.main import create_app
 
     # Exercise entrypoint reruns independently of AppTest switching to a page script.
-    monkeypatch.setattr(st, "navigation", lambda pages: Mock())
+    monkeypatch.setattr(st, "navigation", lambda pages, **options: Mock())
     with db_engine.begin() as conn:
         conn.exec_driver_sql("INSERT INTO restaurants(name) VALUES ('Second')")
         conn.exec_driver_sql("INSERT INTO restaurant_memberships SELECT id,2,'manager' FROM users")

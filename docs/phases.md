@@ -943,3 +943,115 @@ Training takes about 3 seconds and is cached per restaurant and exact record set
 unknown dishes and other predictions stay unanswered. The forecast tool is chosen by rules and is never offered to the model. When
 the records are over seven days old, as here, the answer is `partial` and says it does not describe the coming days. The general
 `/ai/*` modes still decline forecasts.
+
+## Phase 6B: digital twin
+
+`app/simulation.py` is a discrete-event simulator of the kitchen. It works on a copy of the records and has no database access.
+`app/simulation_api.py` reads the copy and serves `GET /simulation/snapshot` and `POST /simulation/run`. Owners and managers only.
+No migration was needed.
+
+**What it models.** Orders arrive, wait, start when station slots and stock allow, hold their slots while they cook, and finish.
+Starting an order reserves its stock and slots together, as the real workflow does. Deliveries, shift changes and staffing minimums
+can change during a run. Every run is checked afterwards for negative stock, over-full stations, work started below a staffing minimum,
+and stock or orders that do not add up.
+
+**Interface.** `reset`, `observe`, `startable`, `apply` and `advance`. A policy is a function that picks from the startable orders, so a
+later phase can plug in a learned one.
+
+| Policy | Rule |
+|---|---|
+| FIFO | Strictly by arrival; later orders wait behind the oldest one that can still be served |
+| Feasible first | The oldest order that fits, passing those that cannot start yet |
+| Collaborative | The Phase 5C rules: start as many as possible at each moment |
+| Collaborative, protect stock | The same, but only work that keeps stock at or above reorder levels |
+
+**Scenarios.** `current` uses only the recorded queue. `normal`, `peak_demand`, `inventory_shortage`, `kitchen_bottleneck`,
+`staffing_shortage` and `combined` add synthetic orders and shortages, and are labelled synthetic. Arrivals are random but seeded, and every
+policy meets the same orders for a given seed.
+
+**Limits.** At most 2,880 minutes, 500 orders, 5,000 events, 10 seeds and 20 seconds a request.
+
+**Assumptions.** The records hold no arrival rates, so these are assumed. An order takes as long as its slowest dish. Waiting before
+the snapshot is not counted. Staffing is a minimum headcount, because skills are not linked to stations. The response lists these.
+
+**Agreement with an independent calculation.** Each set has 60 seeded random kitchens, run under four policies and compared with a
+separately written minute-by-minute calculation.
+
+| Run | Commit | Identical |
+|---|---|---|
+| First, `unseen_6b.json` | `0263655` | FIFO 58 of 60, the others 59 of 60 |
+| Same set after the fix | `2d6507f` | 60 of 60 for all four |
+| New set, `unseen_6b1.json` | `2d6507f` | 60 of 60 for all four |
+
+The first run found two faults. FIFO kept waiting behind an order whose stock had been taken by another order starting at the same
+moment; that was a simulator bug. The reference calculation also mishandled a kitchen that starts over capacity. Both were fixed, the first
+result was kept, and a new set was drawn.
+
+**Policies on the demo restaurant**, two hours, 20 seeds, completed orders as mean ± standard deviation:
+
+| Scenario | FIFO | Feasible first | Collaborative | Protect stock |
+|---|---:|---:|---:|---:|
+| Normal | 17.6 ± 2.4 | 18.1 ± 3.3 | 17.9 ± 3.0 | 8.2 ± 2.8 |
+| Peak demand | 21.9 ± 1.9 | 31.4 ± 3.4 | 32.4 ± 2.9 | 21.1 ± 2.7 |
+| Inventory shortage | 12.4 ± 2.4 | 12.2 ± 2.8 | 12.2 ± 2.7 | 0 |
+| Kitchen bottleneck | 16.1 ± 2.9 | 22.1 ± 4.0 | 21.8 ± 3.8 | 12.2 ± 3.8 |
+| Staffing shortage | 12.5 ± 2.3 | 15.9 ± 1.8 | 16.5 ± 2.5 | 8.1 ± 2.6 |
+| Combined | 10.8 ± 1.5 | 13.4 ± 1.1 | 13.4 ± 1.1 | 6.2 ± 0.9 |
+
+Letting orders pass helps when stations or staff are short. It does not help when stock is short. Feasible-first and collaborative are
+too close to separate. No hard limit was broken in 480 runs. FIFO is only an assumed current practice, so these are not gains over the
+real restaurant.
+
+## Phase 6C: counterfactual decisions
+
+`app/what_if.py` compares alternatives with no change. `POST /what-if/analyse` is read-only and for owners and managers.
+
+**Alternatives.** Always the other three policies. A delivery, extra station slots or earlier staff are added only when the question gives
+their details. Each alternative starts from the same copied records and meets the same orders for each seed.
+
+**How one is recommended.**
+
+1. Alternatives that break a hard limit are removed.
+2. The rest are compared on completed orders, waiting, stock and reorder levels. All figures and the alternatives not beaten on
+   every objective are shown.
+3. The best one on the chosen priority must beat no change with a paired 95% interval over at least 5 seeds.
+4. The gain must appear again on separate seeds. Otherwise the answer is to keep the current practice.
+
+If something needed to judge feasibility is missing, such as a staffing minimum, nothing is recommended: a clear gain goes to a person
+as `human_review`, and otherwise the current practice is kept. An alternative that needs resources the restaurant lacks is shown separately and never becomes the recommendation. No cost or profit is
+estimated, because none is recorded.
+
+**Wording.** Rules choose the scenario where the wording is clear. If `assist` is set, the model may choose from the fixed scenario names. It never
+supplies numbers, and the reply says when it was used.
+
+**Approval.** `POST /monitor/what-if` runs the analysis again on the server and queues it in the existing review workflow. Approval repeats it
+against current records and refuses it if they changed or it expired. Approving records a decision and changes nothing else.
+
+**Results** (`7609796`, 48 new synthetic restaurants, each judged afterwards on 200 other seeds):
+
+| Outcome | Cases |
+|---|---:|
+| Recommended, and better later | 19 |
+| Recommended, but not better later | 0 |
+| Sent to a person | 10 |
+| Kept current practice, correctly | 14 |
+| Kept current practice, but missed a clear gain | 5 |
+
+| Priority | Cases | Recommended | Always feasible first | Always collaborative |
+|---|---:|---:|---:|---:|
+| More completed orders | 6 | 5.74 | 5.26 | 5.68 |
+| Fewer minutes waiting | 12 | 9.72 | 9.56 | 9.50 |
+
+The advantage over always using one good policy is small. The value is in refusing to recommend when the evidence is weak. The recommended
+alternative was the best of the three in 15 of 19 cases. No hard limit was broken and all 48 repeated identically. Analysis took 341 ms at the
+median and 2.8 s at the 95th percentile.
+
+On 12 questions, rules chose the scenario correctly for 3 and left 9 open. Adding the model gave 9 of 12 right, so check the scenario shown
+before relying on the result.
+
+## Phase 6 final check
+
+All three dashboard pages were opened in a browser against a throwaway schema, from a clean clone. The operational tables were
+unchanged afterwards. All 321 tests passed with live Ollama, none skipped.
+
+That check found the new pages hidden behind "View 6 more" in the sidebar, so the menu now shows every page.

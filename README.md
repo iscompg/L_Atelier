@@ -5,8 +5,8 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 5 are complete (release `v0.8.0`). Phase 6 is in progress: demand forecasting (6A) and the digital twin (6B)
-are built.
+**Status:** Phases 1 to 5 are complete (release `v0.8.0`). Phase 6 (forecasting, digital twin and what-if analysis) is built and
+awaiting review.
 
 ## The problem
 
@@ -30,6 +30,9 @@ L'Atelier takes a stricter approach:
 - **AI assistant:** six modes, from simple tool calling to a Manager Agent that coordinates specialists.
 - **Collaborative planning:** agents propose work, detect conflicts, revise, and return plans labelled feasible, infeasible
   or unknown.
+- **Demand forecasting:** next-day and seven-day forecasts with intervals, refused when the records are insufficient.
+- **Digital twin:** simulates the kitchen on a copy of the records and compares ways of ordering the work.
+- **What-if analysis:** compares alternatives with no change and recommends one only when the simulated gain is clear.
 - **Knowledge base:** document upload, semantic search and cited answers.
 - **Monitoring:** scheduled scans, alerts, proposals, expiry and an audit log.
 
@@ -45,6 +48,13 @@ flowchart TD
     MGR --> AG[Inventory, Kitchen, Staff and Demand agents]
     COL --> AG
     COL --> RULES[Constraint and feasibility rules]
+    AUTH --> FC[Demand forecasting]
+    AUTH --> WI[What-if analysis]
+    WI --> SIM[Digital twin on copied records]
+    SIM --> RULES
+    AG --> FC
+    FC --> DB
+    WI -->|submitted by a person| REVIEW
     AUTH --> RAG[Knowledge base and memory]
     AG --> OPS
     MGR -.->|only for ambiguous wording| LLM[Ollama: qwen2.5:3b]
@@ -64,7 +74,7 @@ flowchart TD
 | Inventory | Stock against reorder levels, shortages and replenishment amounts |
 | Kitchen | Station load, free slots, order status and blocked orders |
 | Staff | Roles, shifts and availability |
-| Demand | Past sales by day, week or month. It does not predict |
+| Demand | Past sales by day, week or month, and forecasts up to seven days ahead |
 
 Each runs a LangGraph workflow with its own permitted tools, a deadline, and evidence for every finding.
 
@@ -80,6 +90,13 @@ For planning questions, agents exchange typed proposals. All proposals are check
 staffing minimums and reorder levels. The kitchen and inventory agents revise for at most three rounds, and the result is
 verified against a second read of the records. Conflicts the agents cannot fix, such as too few staff, go to a person.
 
+### Forecasting, digital twin and what-if analysis
+
+The forecaster compares simple averages with trained models on later dates and uses the simplest one that does well. The digital twin is a
+discrete-event simulator that never writes to the restaurant's records. What-if analysis runs each alternative on the same simulated
+orders. It recommends one only if it breaks no limit and its gain repeats on separate random seeds. Order rates and shortages in
+these scenarios are synthetic, and no profit is estimated.
+
 ### Knowledge base and memory
 
 Uploaded documents are split, embedded and stored in pgvector; answers cite the passage they quote. Agents can keep notes
@@ -92,7 +109,8 @@ Approval rechecks the current records, refuses stale or expired proposals, and i
 
 ## Technology
 
-Python 3.11, FastAPI, SQLAlchemy 2, Psycopg 3, Alembic, PostgreSQL 19 with pgvector, LangGraph, Ollama, Streamlit, pytest.
+Python 3.11, FastAPI, SQLAlchemy 2, Psycopg 3, Alembic, PostgreSQL 19 with pgvector, LangGraph, scikit-learn,
+Ollama, Streamlit, pytest.
 
 ## Getting started
 
@@ -154,7 +172,10 @@ Interactive documentation is at http://127.0.0.1:8000/docs. Sign in with `POST /
 | `POST /agents/manager` | Question across departments |
 | `POST /agents/{inventory, kitchen, staff, demand}` | Question to one specialist |
 | `POST /agents/collaborate` | Candidate plans for competing work |
-| `POST /monitor/plans` | Submit a plan for human review |
+| `GET /forecasts/demand`, `GET /forecasts/audit` | Forecast, and the quality of the records behind it |
+| `GET /simulation/snapshot`, `POST /simulation/run` | Digital twin |
+| `POST /what-if/analyse` | Compare alternatives with no change |
+| `POST /monitor/plans`, `POST /monitor/what-if` | Submit a plan or analysis for human review |
 | `POST /monitor/proposals/{id}/review` | Approve or reject |
 | `POST /ai/adaptive` | General assistant |
 | `/analytics/*`, `/orders`, `/inventory`, `/knowledge` | Operations, reports and documents |
@@ -167,7 +188,7 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. For `v0.8.0`, all 253 tests passed with live Ollama.
+schemas. On the Phase 6 branch, all 321 tests passed with live Ollama.
 
 ## Evaluation
 
@@ -200,6 +221,18 @@ These results show that the stated rules are applied correctly, not that they co
 - The gaps between manager modes are too small to be meaningful.
 - The questions were generated with AI assistance during development. **Evaluation by independent people is still pending.**
 
+**Phase 6**, on newly generated cases:
+
+| Part | Result |
+|---|---|
+| Forecasting, Balaji sales | No trained model beat a simple average. Average error 11.2 units a day, 47% of sales |
+| Forecasting, 24 synthetic series | Error 9.9 units, against 14.4 for a 28-day average; worse than it on three kinds of series |
+| Simulator, 120 random kitchens | Matches an independent calculation, after a first run that found and led to one bug fix |
+| What-if, 48 synthetic restaurants | 19 recommendations, all better on new seeds; 5 clear gains missed; 10 sent to a person |
+
+The Balaji forecast intervals were built for 80% coverage and reached 73%. These results test the software against its own
+assumptions, not against a real kitchen.
+
 Full tables are in [docs/phases.md](docs/phases.md) and raw results in [evaluations/](evaluations/). Recorded results cite
 original commit hashes, listed in [docs/commit-map.md](docs/commit-map.md).
 
@@ -214,7 +247,7 @@ original commit hashes, listed in [docs/commit-map.md](docs/commit-map.md).
 ## Repository structure
 
 ```text
-app/            API, operations, analytics, access control and monitoring
+app/            API, operations, analytics, forecasting, simulation, access control and monitoring
 app/llm/        Assistant modes, specialists, Manager Agent and collaborative planning
 dashboard/      Streamlit pages
 migrations/     Alembic database migrations
@@ -234,8 +267,8 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 3 | Tool calling and cited knowledge base | Complete |
 | 4 | Stateful agent, approved memory, monitoring and review | Complete |
 | 5 | Specialists, Manager Agent, collaborative planning and evaluation | Complete |
-| 6 | Demand forecasting | Not started |
-| Later | Simulation (digital twin), reinforcement learning, possibly multi-agent RL, deployment | Not started |
+| 6 | Demand forecasting, digital twin and what-if analysis | Built, awaiting review |
+| Later | Reinforcement learning, possibly multi-agent RL, deployment | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
 
@@ -244,6 +277,8 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - The Manager still misses some informal wording and can mark an incomplete answer as complete.
 - Command refusal relies on word lists. An unusual command may receive facts instead of a refusal, but agents cannot write.
 - Adaptive mode returns errors when the model is unavailable. The Manager keeps answering from rules.
+- The sales history ends in March 2023, so its forecast describes the days after that, not the coming days.
+- Simulated order rates are assumed, and first-come, first-served is only an assumed current practice.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
 - It is not ready for production: it has no CI or deployment configuration, and dependency versions are not pinned.
 
