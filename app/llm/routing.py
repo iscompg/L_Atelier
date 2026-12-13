@@ -12,7 +12,7 @@ SIGNALS = {**DEPARTMENTS,
     "kitchen": r"\b(?:kitchen|stations?|slots?)\b",
     "sales": r"\b(?:sales|revenue|turnover|takings|transactions?|units sold|top.selling)\b",
 }
-METRICS = {"revenue_inr":r"\b(?:revenue|turnover|takings|income|earnings)\b|\b(?:money|how much)\b.*\b(?:taken?|took|ma[dk]e|earn(?:ed)?|brought in)\b",
+METRICS = {"revenue_inr":r"\b(?:revenue|turnover|takings|income|earnings)\b|\b(?:money|how much)\b.*\b(?:taken?|took|ma[dk]e|earn(?:ed)?|brought in)\b|\bwhat\b.*\b(?:we|it|restaurant) (?:earn(?:ed)?|ma[dk]e|taken?)\b",
            "transactions":r"\btransactions?\b",
            "units":r"\bunits?\b","popular":r"\b(?:popular|best.selling|top.selling)\b"}
 
@@ -21,6 +21,11 @@ _BEST = r"(?:most|best|top|popular|number one|leading|favou?rite|highest)"
 RANKING = re.compile(rf"\b{_ITEM}\b.*\b{_BEST}\b|\b{_BEST}\b.*\b{_ITEM}\b", re.I)
 PERIODIC = re.compile(r"\b(?:demand|trends?|daily|weekly|monthly|days?|weeks?|months?|periods?|over time|recent(?:ly)?)\b", re.I)
 TOTAL = re.compile(r"\b(?:totals?|overall|all.time|altogether|so far|since|ever|to date)\b", re.I)
+
+ORDER_STATUS = re.compile(
+    r"\border (?:status(?:es)?|counts?)\b|"
+    r"\b(?:orders|tickets)\b[^?.;]*\b(?:status(?:es)?|counts?|breakdown|in progress|completed|finished|cancelled|preparing|being prepared|open)\b|"
+    r"\b(?:status(?:es)?|counts?|number|breakdown|how many|completed|finished|cancelled|preparing|open|active|outstanding)\b[^?.;]*\b(?:orders|tickets)\b", re.I)
 
 def sales_metrics(text):
     """All-time metrics named in the text. Each clause is read alone, so a ranking by units is not also a units total."""

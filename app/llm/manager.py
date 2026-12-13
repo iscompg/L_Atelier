@@ -1,7 +1,7 @@
 """Read-only Manager Agent (Phase 5B): splits a goal, delegates to the department agents, consolidates.
 
-plan -> delegate (one specialist per pass) -> verify -> synthesise. The model may only choose departments
-for clauses the deterministic signals cannot place; task text is always the user's own words. Specialists
+plan -> delegate (one specialist per pass) -> verify -> synthesise. The model is used only when rules are not
+enough: to choose departments for a clause they cannot place, or a report for a vague one; task text is always the user's own words. Specialists
 do not talk to each other. Each delegation rechecks the session, tenant and role before reading anything.
 """
 import json
@@ -21,7 +21,7 @@ from app.llm.answers import Answer, Evidence, Recommendation, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import BOUNDARY, DOC, RANKING
+from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, sales_metrics
 from app.llm.specialists import FALLBACK, Finding, REGISTRY, SpecialistAnswer, TimedEvent
 from app.llm.tools import RECORDS
 
@@ -38,9 +38,10 @@ SIGNALS = {name: re.compile(pattern, re.I) for name, pattern in {
     "inventory": r"\b(?:inventory|stock(?:s|ed|room)?|store ?room|pantry|shortages?|shortfalls?|ingredients?|re-?order\w*|"
                  r"replenish\w*|restock\w*|(?:run(?:ning)?|getting) (?:low|out)|low on|(?:need|have) to (?:buy|purchase)|"
                  r"short(?![- ](?:staffed|handed|(?:of|on) (?:staff|people|\w*(?:chef|waiter|server|cook)s?))))\b",
-    "kitchen": r"\b(?:kitchen|stations?|slots?|bottlenecks?|blocked|stuck|held up|capacity|pending (?:orders?|tickets?))\b",
+    "kitchen": r"\b(?:kitchen|stations?|slots?|bottlenecks?|blocked|stuck|held up|capacity|pending (?:orders?|tickets?)|"
+               r"the (?:pass|line)|cook ?line|back of house)\b|" + ORDER_STATUS.pattern,
     "staff": r"\b(?:staff(?:ing|ed)?|team|crew|roster\w*|shifts?|headcount|roles?|chefs?|waiters?|servers?|cooks?|"
-             r"employees?|personnel|people|who(?:'?s)?|short[- ]handed)\b",
+             r"employees?|personnel|people|who(?:'?s)?|short[- ]handed|the floor|front of house)\b",
     "demand": r"\b(?:demand|trends?|sales|sell(?:s|ing|ers?)?|sold|revenue|turnover|takings|income|earn(?:ed|ings)?|money|"
               r"transactions?|units|busiest|popular|daily|weekly|monthly)\b|" + RANKING.pattern,
 }.items()}
@@ -50,6 +51,24 @@ BROAD = re.compile(
     r"\b(?:overview|briefing|brief me|run.?down|status report|health check|overall health|full (?:picture|report)|"
     r"state of (?:the|my|our) \w+|how(?: are|'?s| is) (?:we|things|the restaurant|business|everything)|"
     r"(?:whole|entire) restaurant|everything|(?:every|all) departments?)\b", re.I)
+# Goals that name no department but depend on stock, kitchen capacity and staff together.
+IMPLIED = re.compile(
+    r"\b(?:ready|readiness|prepared|cope|handle|manage|accommodate|serv(?:e|ing|ice)|rush|"
+    r"(?:stop(?:ping)?|prevent(?:ing)?|hold(?:ing)?|slow(?:ing)?) (?:us|me|the restaurant)|open(?:ing)? (?:up|today|tonight|now)|to open|"
+    r"worr(?:y|ied|ying)|concerns?|concerned|attention|problems?|issues?|wrong|risks?|urgent|priorit\w+)\b", re.I)
+OPERATIONS = ["inventory", "kitchen", "staff"]
+# What each kind of request must find in the specialist's evidence before its clause counts as answered.
+PROOF = {topic: re.compile(pattern) for topic, pattern in {
+    "stock": r" on hand against a reorder level|^No ingredients are below|^No matching ingredient",
+    "stations": r" is using \d+ of \d+ slots", "blocked orders": r"^Order \d+ is blocked|^No pending orders are currently",
+    "order status": r"^Order counts by status", "staffing": r"^For the .+ role \(",
+    "revenue_inr": r"^Total revenue was", "transactions": r"^Recorded transactions", "units": r"^Total units sold",
+    "popular": r" leads by quantity sold", "sales trend": r"^The (?:day|week|month) starting ",
+    "sales": r"^Total |^Recorded transactions|^The (?:day|week|month) starting | leads by quantity"}.items()}
+BLOCKED = re.compile(r"\b(?:blocked|stuck|held up|hold(?:ing)? up|bottlenecks?|waiting to start)\b", re.I)
+LOAD = re.compile(r"\b(?:stations?|slots?|capacity|load(?:ed)?|busy|room|free|full|the (?:pass|line)|cook ?line)\b", re.I)
+BALANCE = re.compile(r"\b(?:how (?:much|many)|balance|left|remaining|on hand)\b", re.I)
+REORDER = re.compile(r"\b(?:re-?order\w*|replenish\w*|restock\w*|buy|purchase|need|short\w*|below|under)\b", re.I)
 QUESTION = re.compile(
     r"^(?:please\s+)?(?:show|list|report|check|summari[sz]e|give|find|tell|what|which|how|who|where|when|why|compare|"
     r"is|are|do|does|did|can|could|any)\b", re.I)
@@ -59,7 +78,10 @@ class Part(BaseModel):
     """One clause of the goal, in the user's words, and how completely it was answered."""
     text: str
     departments: list[Department] = Field(default_factory=list)
-    selection: Literal["signals", "records", "overview", "model", "none"] = "none"
+    selection: Literal["signals", "records", "implied", "overview", "model", "none"] = "none"
+    needs: dict[Department, list[str]] = Field(default_factory=dict)  # evidence each department must supply
+    records: dict[Department, list[str]] = Field(default_factory=dict)  # stations, ingredients or roles it names
+    uncovered: list[str] = Field(default_factory=list)
     status: Completion | Literal["pending", "limit"] = "pending"
 
 
@@ -69,7 +91,8 @@ class AgentTask(BaseModel):
     department: Department
     instruction: str
     parts: list[int]
-    assigned: bool  # placed by signals, records or overview rather than by the model
+    assigned: bool  # placed by a rule rather than by the model
+    use_model: bool  # rules could not settle which report the specialist should run
 
 
 class AgentResult(BaseModel):
@@ -139,6 +162,33 @@ def signals(text):
     return [name for name, pattern in SIGNALS.items() if pattern.search(text)]
 
 
+def needs(text, department, selection):
+    """Evidence topics a rule-placed clause asks one department for."""
+    if department == "kitchen" and selection not in ("overview", "implied"):
+        asked = [t for t, p in (("stations", LOAD), ("blocked orders", BLOCKED), ("order status", ORDER_STATUS)) if p.search(text)]
+        return asked or ["stations"]
+    if department == "demand":
+        trend = ["sales trend"] if PERIODIC.search(text) else []
+        return trend or sales_metrics(text) or ["sales"]
+    return [{"inventory": "stock", "kitchen": "stations", "staff": "staffing"}[department]]
+
+
+def uncovered(part, department, answer):
+    """Topics and named records the clause asked for that this specialist's evidence does not contain."""
+    found = [e.detail for e in answer.evidence]
+    gaps = [t for t in part.needs.get(department, ()) if not any(PROOF[t].search(d) for d in found)]
+    if any(t.resolved == [] for t in answer.traces):
+        gaps.append(f"a matching {department} record")
+    starts = {"kitchen": "{} is using ", "staff": "For the {} role ", "inventory": "{} has "}.get(department)
+    for name in part.records.get(department, ()):
+        if any(d.startswith(starts.format(name)) for d in found):
+            continue
+        if department == "inventory" and (REORDER.search(part.text) or not BALANCE.search(part.text)):
+            continue  # Absence from the shortage report answers "is it low?", but not "how much is left?"
+        gaps.append(name)
+    return gaps
+
+
 def off_report(text):
     return bool(UNAVAILABLE.search(text)) and not DOC.search(text)
 
@@ -153,7 +203,7 @@ def decompose(goal):
                 continue
             topic = ["unavailable"] if off_report(fragment) else signals(fragment)
             asks = bool(QUESTION.match(fragment))
-            if not topic and not asks and not parts and not BROAD.search(fragment):
+            if not topic and not asks and not parts and not BROAD.search(fragment) and not IMPLIED.search(fragment):
                 lead += fragment + ", "
             elif parts and not asks and (not topic or topic == parts[-1][1]):
                 parts[-1][0] += " and " + fragment
@@ -164,30 +214,30 @@ def decompose(goal):
 
 
 def place(conn, goal):
-    """Deterministic placement: department words, then this restaurant's record names, then a broad overview."""
+    """Deterministic placement: department words, record names, implied operational needs, then a broad overview."""
     texts = decompose(goal)
     parts = [Part(text=t) for t in texts[:MAX_PARTS]]
-    names = None
+    names = {d: conn.exec_driver_sql(sql).scalars().all() for d, sql in ENTITIES.items()}
     for part in parts:
         if off_report(part.text):
             part.status = "missing"
             continue
-        part.departments = signals(part.text)
-        if part.departments:
-            part.selection = "signals"
-            continue
-        if names is None:
-            names = {d: conn.exec_driver_sql(sql).scalars().all() for d, sql in ENTITIES.items()}
-        part.departments = [d for d, known in names.items()
-                            if any(re.search(rf"\b{re.escape(n)}s?\b", part.text, re.I) for n in known)]
-        if part.departments:
-            part.selection = "records"
+        named = {d: [n for n in known if re.search(rf"\b{re.escape(n)}s?\b", part.text, re.I)] for d, known in names.items()}
+        named = {d: found for d, found in named.items() if found}
+        for selection, departments in (("signals", signals(part.text)), ("records", list(named)),
+                                       ("implied", OPERATIONS if IMPLIED.search(part.text) and not BROAD.search(part.text) else [])):
+            if departments:
+                part.selection, part.departments = selection, list(departments)
+                break
+        part.records = {d: found for d, found in named.items() if d in part.departments}
     topical = any(p.departments for p in parts)
     for part in [p for p in parts if not p.departments and p.status == "pending" and BROAD.search(p.text)]:
         if topical:  # "How are things looking? Show stock and staff." asks only for the named departments.
             parts.remove(part)
         else:
             part.departments, part.selection = list(REGISTRY), "overview"
+    for part in parts:
+        part.needs = {d: needs(part.text, d, part.selection) for d in part.departments}
     return parts + [Part(text=t, status="limit") for t in texts[MAX_PARTS:]]
 
 
@@ -242,7 +292,10 @@ def run(request, goal, *, use_model=True, denied=False):
             if owned:
                 tasks.append(AgentTask(id=len(tasks) + 1, department=name, parts=owned,
                     instruction="; ".join(dict.fromkeys(parts[i].text for i in owned)),
-                    assigned=any(parts[i].selection != "model" for i in owned)))
+                    assigned=any(parts[i].selection != "model" for i in owned),
+                    # Default reports and the specialist's own rules cover every topic except vague sales wording.
+                    use_model=any(parts[i].selection == "model" or (parts[i].selection != "overview"
+                                  and parts[i].needs.get(name) == ["sales"]) for i in owned)))
         for part in parts:
             if not part.departments and part.status == "pending":
                 part.status = "missing"
@@ -266,7 +319,7 @@ def run(request, goal, *, use_model=True, denied=False):
                 with scope.conn.begin_nested():
                     answer = specialists.investigate(scope, agent, task.instruction, authorize=authorize,
                         deadline=monotonic() + share, reserve=min(specialists.RESERVE, share / 2),
-                        use_model=model_ok, assigned=task.assigned)
+                        use_model=model_ok and task.use_model, assigned=task.assigned)
                 completion = answer.completion
                 model_ok = model_ok and FALLBACK not in answer.limitations
             except (HTTPException, SQLAlchemyError) as exc:
@@ -285,10 +338,10 @@ def run(request, goal, *, use_model=True, denied=False):
             return {}
         authorize()
         events, limits = list(s["events"]), list(s["limitations"])
-        evidence, position, advice, findings, delegations, status = [], {}, [], [], [], {}
+        evidence, position, advice, findings, delegations, outcomes = [], {}, [], [], [], {}
         for result in s["results"]:
             task, answer, indices = result.task, result.answer, {}
-            status[task.department] = result.completion
+            outcomes[task.department] = result
             if answer:
                 permitted = {*REGISTRY[task.department].tools, "knowledge"}
                 if (answer.agent != task.department or any(t.tool not in permitted for t in answer.traces)
@@ -329,11 +382,25 @@ def run(request, goal, *, use_model=True, denied=False):
         documents = any(e.source == "Restaurant document" for e in evidence)
         for part in s["parts"]:
             if part.status == "pending":
-                got = [status[d] for d in part.departments]
-                answered = [g in ("complete", "partial") for g in got]
-                part.status = ("complete" if all(g == "complete" for g in got) else "partial" if any(answered)
-                               else "failed" if any(g in ("failed", "limit") for g in got)
+                got = [outcomes[d].completion for d in part.departments]
+                proven = False
+                for d in part.departments:
+                    answer = outcomes[d].answer
+                    if outcomes[d].completion not in ("complete", "partial"):
+                        part.uncovered += part.needs.get(d) or [d]
+                        continue
+                    gaps = uncovered(part, d, answer)
+                    part.uncovered += gaps
+                    proven |= len(gaps) < len(part.needs.get(d, ())) or not gaps
+                part.status = ("complete" if proven and not part.uncovered and all(g == "complete" for g in got)
+                               else "partial" if proven else "failed" if any(g in ("failed", "limit") for g in got)
                                else "unauthorized" if all(g == "unauthorized" for g in got) else "missing")
+                if part.status == "complete" and part.selection == "model":
+                    # Nothing in the wording confirms the model's choice, so its evidence may not answer the clause.
+                    part.status = "partial"
+                    limits.append("Departments were inferred by the model; the evidence may not fully answer: " + part.text)
+                elif part.uncovered:
+                    limits.append(f"No evidence of {', '.join(part.uncovered)} was found for: {part.text}")
                 if part.status == "complete" and DOC.search(part.text) and not documents:
                     part.status = "partial"
                     limits.append("No restaurant document passage was found for: " + part.text)

@@ -10,7 +10,9 @@ UNAVAILABLE = re.compile(
     r"\b(forecasts?|forecasting|predict(?:ion|ed)?s?|projections?|tomorrow|next (?:week|month|quarter|year)|"
     r"insurance|premiums?|payroll|wages?|salaries|profit(?:s|ability)?|margins?|customer (?:names?|emails?)|"
     r"(?:phone|mobile|contact|telephone) (?:numbers?|details?)|(?:home|e-?mail) address(?:es)?|"
-    r"suppliers?|vendors?|pric(?:es?|ing)|cheap(?:er|est)?|cook(?:ing)? times?|customer (?:reviews?|ratings?|complaints?)|weather)\b|"
+    r"suppliers?|vendors?|pric(?:es?|ing)|cheap(?:er|est)?|cook(?:ing)? times?|customer (?:reviews?|ratings?|complaints?)|weather|"
+    r"reservations?|bookings?|attendance|overtime|birthdays?|certificat(?:es?|ions?)|allergens?|calories|expiry|expir(?:es?|ed|ing)|"
+    r"wastage|spoilage|electricity|utilit(?:y|ies)|expenses?|invoices?)\b|"
     # A trading outcome in the future is a forecast however it is worded.
     rf"\b{_FUTURE}\b[^?.;]*\b{_TRADE}\b|\b{_TRADE}\b[^?.;]*\b{_FUTURE}\b", re.I)
 DEPARTMENTS = {

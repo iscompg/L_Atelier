@@ -22,7 +22,7 @@ def display(turn):
                                "Time (ms)": d["elapsed_ms"]} for d in answer["delegations"]], hide_index=True)
         open_parts = [p for p in answer.get("parts", []) if p["status"] != "complete"]
         if answer.get("evidence") and open_parts:
-            st.warning("Not fully answered: " + "; ".join(f"{p['text']} ({p['status']})" for p in open_parts))
+            st.warning("Not fully answered: " + "; ".join(f"{p['text']} ({p['status']}{', no ' + ', '.join(p['uncovered']) if p['uncovered'] else ''})" for p in open_parts))
         if not answer.get("evidence"):
             st.write(turn["content"])
             return

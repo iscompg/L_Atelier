@@ -21,7 +21,7 @@ from app.llm.answers import Answer, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import BOUNDARY, DOC, PERIODIC, RANKING, TOTAL, sales_metrics
+from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, TOTAL, sales_metrics
 from app.llm.tools import Knowledge, SelectionError, TOOLS, execute, select
 
 TIMEOUT = 30
@@ -172,6 +172,18 @@ def demand_refine(goal, calls):
     return [("sales", TOOLS["sales"].arguments(metrics=metrics))] if metrics else calls
 
 
+STATION = re.compile(r"\b(?:stations?|slots?|capacity|load(?:ed)?|busy|room|free|full|bottlenecks?|blocked|stuck|waiting|"
+                     r"hold(?:ing)? up|held up|start|kitchen)\b", re.I)
+
+
+def kitchen_refine(goal, calls):
+    """Order counts come from the orders report; station load and blocked orders from the kitchen report."""
+    if not ORDER_STATUS.search(goal):
+        return [c for c in calls if c[0] != "orders"] or [("kitchen", TOOLS["kitchen"].arguments())]
+    chosen = [c for c in calls if c[0] == "kitchen"] or [("kitchen", TOOLS["kitchen"].arguments())]
+    return [*(chosen if STATION.search(goal) else []), ("orders", TOOLS["orders"].arguments())]
+
+
 def spec(name, title, goal, focus, tools, roles, domain, analyse, constraints, limitations, refine=None):
     prompt = (f"You are the read-only {title} for the authenticated restaurant. Goal: {goal} {focus} "
               "Select only from the functions provided. Use an argument only when the question names that item. "
@@ -185,11 +197,11 @@ REGISTRY = {s.name: s for s in (
          ("owner", "manager", "monitor"), r"\b(?:inventory|stock|shortages?|ingredients?|reorder\w*|replenish\w*|run(?:ning)? (?:low|out))\b",
          inventory_findings, ("Replenishment amounts only restore the reorder level; supplier lead times are not modelled.",),
          ("Only ingredients below reorder level are reported.",)),
-    spec("kitchen", "Kitchen Agent", "Assess station capacity and pending orders blocked by stock, capacity or setup.",
-         "Use kitchen for station load, free slots and blocked orders.", ("kitchen",), ("owner", "manager", "monitor"),
-         r"\b(?:kitchen|stations?|slots?|capacity|bottlenecks?|blocked|grill|tandoor|line)\b",
+    spec("kitchen", "Kitchen Agent", "Assess station capacity, order counts by status, and pending orders blocked by stock, capacity or setup.",
+         "Use kitchen for station load, free slots and blocked orders. Use orders for order counts by status.", ("kitchen", "orders"), ("owner", "manager", "monitor"),
+         r"\b(?:kitchen|stations?|slots?|capacity|bottlenecks?|blocked|grill|tandoor|line)\b|" + ORDER_STATUS.pattern,
          kitchen_findings, ("Station load counts preparing orders only.",),
-         ("Cook times and queue order are not recorded.",)),
+         ("Cook times and queue order are not recorded.",), kitchen_refine),
     spec("staff", "Staff Agent", "Report availability and coverage gaps by role and shift.",
          "Use staff for headcount, availability, roles and shifts.", ("staff",), ("owner", "manager", "monitor"),
          r"\b(?:staff(?:ing)?|roster|shifts?|headcount|roles?|available|coverage|chefs?|waiters?|servers?|cooks?)\b",
@@ -230,6 +242,9 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         if monotonic() >= deadline:
             raise HTTPException(504, "Agent deadline reached.")
 
+    # A tool also needs the caller's role: the monitor may use the Kitchen Agent but not the orders report.
+    permitted = tuple(n for n in agent.tools if scope.role in TOOLS[n].roles)
+
     def plan(s):
         guard()
         events, limits = list(s["events"]), list(s["limitations"])
@@ -258,7 +273,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                 if not locked:
                     raise ProviderError(504, "Model busy.")
                 with model_window(until):
-                    mode, chosen = select(Ollama(), messages, allowed=agent.tools, drop_null_unknown=True)
+                    mode, chosen = select(Ollama(), messages, allowed=permitted, drop_null_unknown=True)
             except (ProviderError, SelectionError):
                 chosen, mode = None, "coverage"
                 limits.append(FALLBACK)
@@ -275,11 +290,11 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                 chosen, mode = None, "coverage"
             if chosen:
                 for name, _ in chosen:
-                    if name not in agent.tools:
+                    if name not in permitted:
                         events.append(TimedEvent(node="plan", tool=name, outcome="rejected: not permitted"))
-                calls = [c for c in chosen if c[0] in agent.tools][:MAX_TOOL_CALLS] or primary
+                calls = [c for c in chosen if c[0] in permitted][:MAX_TOOL_CALLS] or primary
         if agent.refine:
-            refined = agent.refine(goal, calls)
+            refined = [c for c in agent.refine(goal, calls) if c[0] in permitted] or calls
             if refined != calls:
                 events.append(TimedEvent(node="plan", outcome="refined to " + ", ".join(n for n, _ in refined)))
                 calls, mode = refined, "coverage"

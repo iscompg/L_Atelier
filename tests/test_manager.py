@@ -3,6 +3,7 @@ import json
 import os
 import socket
 from time import monotonic
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -67,7 +68,7 @@ def test_delegates_once_per_department_and_consolidates(db_engine, owner_client,
         answer = ask(client, "Which ingredients are short, how full are the kitchen stations, who is on shift, "
                              "what is total revenue, and how much stock must we replenish?")
     assert departments(answer) == ALL and answer["completion"] == "complete" and answer["status"] == "answered"
-    assert model.planned == 0 and model.native == 4
+    assert model.planned == model.native == 0  # rules were sufficient
     assert "replenish" in answer["delegations"][0]["instruction"]
     details = [(e["source"], e["detail"]) for e in answer["evidence"]]
     assert len(details) == len(set(details))
@@ -94,11 +95,13 @@ def test_broad_request_covers_every_department(owner_client, no_model):
 
 
 def test_model_places_only_unmatched_clauses(owner_client, model):
-    model.plan = {"Are we ready to open": ["kitchen", "staff"]}
+    model.plan = {"Is tonight looking good": ["kitchen", "staff"]}
     with owner_client() as client:
-        answer = ask(client, "Are we ready to open? Show inventory shortages")
+        answer = ask(client, "Is tonight looking good? Show inventory shortages")
         assert departments(answer) == ["inventory", "kitchen", "staff"] and model.planned == 1
         assert [p["selection"] for p in answer["parts"]] == ["model", "signals"]
+        # The model's choice is unconfirmed by the wording, so it never counts as complete.
+        assert [p["status"] for p in answer["parts"]] == ["partial", "complete"] and answer["completion"] == "partial"
         answer = ask(client, "What is the capital of France? Show inventory shortages")
         assert departments(answer) == ["inventory"] and answer["completion"] == "partial"
         assert answer["parts"][0]["status"] == "missing"
@@ -151,10 +154,14 @@ def test_stalled_model_is_waited_for_once_within_the_deadline(owner_client, monk
         monkeypatch.setenv("OLLAMA_BASE_URL", f"http://127.0.0.1:{server.getsockname()[1]}")
         with owner_client() as client:
             started = monotonic()
-            answer = ask(client, "Show stock, kitchen capacity and staff shifts")
-            assert monotonic() - started < 15 and answer["completion"] == "complete"
+            answer = ask(client, "How are sales? Show stock, kitchen capacity and staff shifts")
+            assert monotonic() - started < 15 and departments(answer) == ALL
             waits = [e["elapsed_ms"] for d in answer["delegations"] for e in d["trace"] if e["outcome"] == "model call"]
             assert len(waits) == 1
+            monkeypatch.setattr(manager, "PLAN_SECONDS", 2)
+            answer = ask(client, "Is tonight looking good? How are sales? Show stock")
+            assert departments(answer) == ["inventory", "demand"] and answer["completion"] == "partial"
+            assert not [e for d in answer["delegations"] for e in d["trace"] if e["outcome"] == "model call"]
 
 
 def test_exhausted_deadline_is_reported(owner_client, model, monkeypatch):
@@ -169,7 +176,7 @@ def test_planner_failure_keeps_named_departments(owner_client, monkeypatch):
         raise ProviderError(503, "down")
     monkeypatch.setattr(Ollama, "request", down)
     with owner_client() as client:
-        answer = ask(client, "Are we ready to open? Show inventory shortages")
+        answer = ask(client, "Is tonight looking good? Show inventory shortages")
         assert answer["completion"] == "partial" and departments(answer) == ["inventory"]
         assert any("planning model was unavailable" in x for x in answer["limitations"])
 
@@ -247,6 +254,81 @@ def test_unsupported_requests(text, missing):
 def test_reorder_level_is_not_a_command():
     assert not refused("Show stock and reorder levels")
     assert refused("Show stock and reorder paneer") and refused("Change the reorder level")
+
+
+def test_successful_delegation_without_the_asked_evidence_is_not_complete(owner_client, model, monkeypatch):
+    real = specialists.investigate
+    def other_report(scope, agent, goal, **kwargs):
+        return real(scope, agent, "station load" if agent.name == "kitchen" else goal, **kwargs)
+    monkeypatch.setattr(specialists, "investigate", other_report)
+    with owner_client() as client:
+        answer = ask(client, "How many orders are completed, and who is on shift?")
+        assert [d["completion"] for d in answer["delegations"]] == ["complete", "complete"]
+        assert answer["parts"][0]["status"] == "missing" and answer["parts"][0]["uncovered"] == ["order status"]
+        assert answer["completion"] == "partial" and any("No evidence of order status" in x for x in answer["limitations"])
+        both = ask(client, "Show station load and the order status counts")
+        assert both["completion"] == "partial" and both["parts"][-1]["uncovered"] == ["order status"]
+
+
+def test_order_status_goes_to_the_kitchen_agent(db_engine, owner_client, no_model):
+    with owner_client() as client:
+        answer = ask(client, "How many orders are in each status, and who is on shift?")
+        assert answer["completion"] == "complete" and departments(answer) == ["kitchen", "staff"]
+        assert [t["tool"] for t in answer["traces"]] == ["orders", "staff"]
+        answer = ask(client, "Show station load and order counts")
+        assert [t["tool"] for t in answer["traces"]] == ["kitchen", "orders"] and answer["completion"] == "complete"
+        assert [t["tool"] for t in ask(client, "Are any orders blocked?")["traces"]] == ["kitchen"]
+
+
+def test_orders_report_needs_owner_or_manager(db_engine, owner_client, monkeypatch):
+    """The monitor role may run the Kitchen Agent, but is neither offered nor given the orders report."""
+    offered = []
+    def native(self, messages, definitions):
+        offered.append([d["function"]["name"] for d in definitions])
+        return [{"name": "orders", "arguments": {}}]
+    monkeypatch.setattr(Ollama, "native", native)
+    with db_engine.connect() as conn:
+        scope = SimpleNamespace(role="monitor", restaurant_id=1, user_id=None, conn=conn)
+        answer = specialists.investigate(scope, specialists.REGISTRY["kitchen"], "Show order status counts",
+                                         authorize=lambda: None, deadline=monotonic() + 20)
+        assert [t.tool for t in answer.traces] == ["kitchen"] and "orders" not in offered[0]
+        assert "Order counts" not in answer.reply
+    with owner_client() as client:
+        direct = client.post("/agents/kitchen", json={"message": "Show order status counts"}).json()
+        assert [t["tool"] for t in direct["traces"]] == ["orders"] and direct["completion"] == "complete"
+
+
+def test_named_records_must_appear_in_the_evidence(db_engine, owner_client, no_model):
+    with db_engine.connect() as conn:
+        stocked = conn.exec_driver_sql("SELECT ingredient FROM inventory WHERE quantity>=reorder_level ORDER BY id").scalars().first()
+    with owner_client() as client:
+        answer = ask(client, f"How much {stocked} is left? Show staff shifts")
+        assert answer["parts"][0]["uncovered"] == [stocked] and answer["completion"] == "partial"
+        assert ask(client, f"Is {stocked} running low?")["completion"] == "complete"
+        assert ask(client, "How much paneer is left?")["completion"] == "complete"
+
+
+@pytest.mark.parametrize("message", ["Are we prepared for a large group?", "What are the biggest risks this evening?",
+                                     "Can the restaurant cope with a rush?"])
+def test_operational_goals_use_rules_not_the_model(owner_client, no_model, message):
+    with owner_client() as client:
+        for selection in ("model", "deterministic"):
+            answer = ask(client, message, selection=selection)
+            assert departments(answer) == ["inventory", "kitchen", "staff"] and answer["completion"] == "complete"
+            assert answer["parts"][0]["selection"] == "implied"
+        # A named department still narrows the goal.
+        assert departments(ask(client, "Any problems in the kitchen?")) == ["kitchen"]
+
+
+def test_model_runs_only_for_vague_sales_wording(db_engine, owner_client, model):
+    with db_engine.begin() as conn:
+        load_sales(conn)
+    with owner_client() as client:
+        ask(client, "Show total revenue and the top dish")
+        assert model.native == 0
+        assert ask(client, "How are sales?")["completion"] == "complete" and model.native == 1
+        ask(client, "How are sales?", selection="deterministic")
+        assert model.native == 1
 
 
 @pytest.mark.skipif(os.getenv("RUN_LIVE_OLLAMA") != "1", reason="Enable local Ollama integration")
