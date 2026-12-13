@@ -217,7 +217,7 @@ These results show that the stated rules are applied correctly, not that they co
 | **Manager, hybrid** | **22** | **7** | **63 ms** |
 | Manager, model-driven | 20 | 7 | 1144 ms |
 
-- These scores predate a later fix that refuses more kinds of command, and have not been rerun.
+- These scores predate a fix that refuses more kinds of command. A later rerun, as a regression check, gave the hybrid manager 25.
 - The gaps between manager modes are too small to be meaningful.
 - The questions were generated with AI assistance during development. **Evaluation by independent people is still pending.**
 

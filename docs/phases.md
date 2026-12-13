@@ -941,7 +941,7 @@ Training takes about 3 seconds and is cached per restaurant and exact record set
 
 **Agents.** The Demand and Manager agents use a forecast only for units, sales or demand within seven days. Months, revenue,
 unknown dishes and other predictions stay unanswered. The forecast tool is chosen by rules and is never offered to the model. When
-the records are over seven days old, as here, the answer is `partial` and says it does not describe the coming days. The general
+the records end too early to cover the day or week asked about, as here, the answer is `partial` and says it does not describe the coming days. The general
 `/ai/*` modes still decline forecasts.
 
 ## Phase 6B: digital twin

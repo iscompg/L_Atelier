@@ -5,7 +5,7 @@ State as of 2026-12-14. The project was called L'Atelier Arora until 2026-12-13;
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 5 are complete and merged into `master`. Latest release: `v0.8.0` (`ec998a3`). Commits after it contain
   only renaming, documentation and repository cleanup.
-- Active branch: `phase-6-predictive-intelligence`, ahead of `master` and not merged or pushed. Phase 6 (forecasting, digital
+- Active branch: `phase-6-predictive-intelligence`, ahead of `master`, pushed and not merged. Phase 6 (forecasting, digital
   twin, what-if analysis) is built and waits for review; see the last sections of [docs/phases.md](docs/phases.md).
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
@@ -155,7 +155,19 @@ Phase 6, checked on 2026-12-14:
 - Over HTTP in a throwaway schema: the three new pages in a browser, forecasts, simulation, and a what-if analysis submitted and
   approved. Approval was refused after a record changed. Operational tables were otherwise unchanged.
 - No migration was added. New dependencies: `scikit-learn` and `scipy`.
-- The Phase 5 question benchmarks were not rerun, although the Demand and Manager agents changed.
+- Phase 5 benchmarks rerun at `16351f9` as regression checks only; they are not new scores. No regression was found:
+
+| Set | Before | After |
+|---|---|---|
+| Specialists, three sets | 61 of 61 | 61 of 61 |
+| Manager (hybrid), Phase 5B.2 sets | 24 and 24 of 24 | 24 and 23 of 24 |
+| Manager (hybrid), 5D questions | 22 of 31 | 25 of 31 |
+| Manager (hybrid), model failing | 17 of 25 | 17 of 25 |
+
+  The 5D gain comes from the refusal fix already in `v0.8.0`, which the earlier run predates. Two hybrid cases were lost, `a-40` and `e-13`.
+  Asked 24 times on the old and new code, they passed 21 and 21 times, and 1 and 2 times, so this is model variation.
+- The review found one fault, now fixed. "Tomorrow" was answered as complete with the day after the last record, even when that was not
+  tomorrow. Such answers are now `partial`, and record age uses the restaurant's local date.
 
 | Set | Commit | Result |
 |---|---|---|
@@ -180,9 +192,9 @@ Evaluations. Each new set was frozen, then run once from a clean tree; [docs/pha
 | 5C planning, 24 scenarios | `93330a9` | Conflict F1 100% against 46% for independent aggregation; no plan wrongly labelled feasible |
 | 5D planning, 40 scenarios | `986bab8` | Conflict F1 100% against 47%; no plan wrongly labelled feasible; 1 of 102 startable requests left out |
 | 5D questions, 31 | `885ff6d` | Hybrid manager 22, rules 20, model-driven 20, general 17, adaptive 16, separate specialists 16 |
-| Phase 5B.2 regression sets | `e3db4fe` | Manager 24/24 on both; not rerun since |
+| Phase 5B.2 regression sets | `e3db4fe` | Manager 24/24 on both; rerun for Phase 6, see above |
 
-The refusal fix came after the 5D run and has tests, but no new evaluation score.
+The refusal fix came after this 5D run.
 
 ## 7. Known issues, in suggested order
 
@@ -210,7 +222,8 @@ than 12 requests, `most_orders` uses a heuristic. It also counts a dish request 
 
 **7. Forecasts and simulations rest on thin data.**
 The Balaji sales end in March 2023, look random and are not linked to the demo menu. Their 80% intervals covered 73% of test
-dates. Simulated arrival rates are assumed, and FIFO is only an assumed current practice. Real order timestamps would fix most of this.
+dates. A restaurant's own orders exclude today, so a "tomorrow" forecast
+from them is always `partial`. Simulated arrival rates are assumed, and FIFO is only an assumed current practice. Real order timestamps would fix most of this.
 
 **8. Leftover test schemas.**
 The configured database has two `test_arora_…` schemas of unknown origin. They were left alone; ask before dropping them.
