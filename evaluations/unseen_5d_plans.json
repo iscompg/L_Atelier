@@ -1,0 +1,2201 @@
+{
+ "scenarios": [
+  {
+   "id": "w-01",
+   "note": "random",
+   "orders": [
+    {
+     "4": 10
+    },
+    {
+     "1": 4,
+     "3": 9,
+     "2": 9
+    },
+    {
+     "3": 2
+    },
+    {
+     "2": 3,
+     "3": 1
+    },
+    {
+     "4": 10,
+     "2": 10
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [
+    {
+     "3": 1
+    },
+    {
+     "2": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "8",
+    "Chicken": "9",
+    "Rice": "1",
+    "Lentils": "5",
+    "Oil": "1.3",
+    "Cumin": "0.243"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "drop_recipe": [
+    2
+   ],
+   "drop_station": [
+    1
+   ],
+   "dishes": {
+    "4": 6
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 6 portions of Dal Tadka."
+  },
+  {
+   "id": "w-02",
+   "note": "random",
+   "orders": [
+    {
+     "2": 7,
+     "4": 5,
+     "1": 10,
+     "3": 8
+    },
+    {
+     "4": 3,
+     "2": 2,
+     "1": 10
+    },
+    {
+     "2": 2,
+     "3": 2,
+     "1": 7
+    },
+    {
+     "4": 5,
+     "2": 6,
+     "3": 3,
+     "1": 1
+    },
+    {
+     "1": 8
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "4": 1
+    },
+    {
+     "1": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 4,
+    "Rice cooker": 2,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "1",
+    "Chicken": "8",
+    "Rice": "5",
+    "Lentils": "2",
+    "Oil": "0.25",
+    "Cumin": "0.284"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_recipe": [
+    3
+   ],
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-03",
+   "note": "random",
+   "orders": [
+    {
+     "3": 2,
+     "1": 9,
+     "4": 9
+    },
+    {
+     "1": 8
+    },
+    {
+     "2": 2,
+     "3": 3,
+     "1": 3
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 2,
+    "Rice cooker": 4,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "5",
+    "Chicken": "2",
+    "Rice": "6",
+    "Lentils": "6",
+    "Oil": "2.6",
+    "Cumin": "0.246"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-04",
+   "note": "random",
+   "orders": [
+    {
+     "3": 1
+    },
+    {
+     "1": 6,
+     "4": 6
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 3,
+    "Rice cooker": 5,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "3",
+    "Chicken": "8",
+    "Rice": "6",
+    "Lentils": "5",
+    "Oil": "0.1",
+    "Cumin": "0.166"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "dishes": {
+    "3": 9
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 9 portions of Jeera Rice."
+  },
+  {
+   "id": "w-05",
+   "note": "random",
+   "orders": [
+    {
+     "2": 6
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "1": 1,
+     "2": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 4,
+    "Rice cooker": 3,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "2",
+    "Chicken": "11",
+    "Rice": "2",
+    "Lentils": "6",
+    "Oil": "2.1",
+    "Cumin": "0.201"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "drop_station": [
+    3
+   ],
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-06",
+   "note": "random",
+   "orders": [
+    {
+     "4": 5,
+     "3": 3,
+     "2": 4,
+     "1": 5
+    },
+    {
+     "3": 2,
+     "1": 10,
+     "2": 2,
+     "4": 10
+    },
+    {
+     "4": 4,
+     "2": 1,
+     "3": 3
+    },
+    {
+     "1": 8
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "4": 1,
+     "2": 1,
+     "1": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 5,
+    "Rice cooker": 2,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "2",
+    "Chicken": "2",
+    "Rice": "1",
+    "Lentils": "2",
+    "Oil": "1.45",
+    "Cumin": "0.246"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-07",
+   "note": "random",
+   "orders": [
+    {
+     "4": 5,
+     "2": 7,
+     "3": 7
+    },
+    {
+     "2": 1
+    },
+    {
+     "4": 10,
+     "1": 5,
+     "2": 3,
+     "3": 7
+    },
+    {
+     "2": 9,
+     "4": 6,
+     "3": 7
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 5,
+    "Rice cooker": 2,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "1",
+    "Chicken": "10",
+    "Rice": "7",
+    "Lentils": "5",
+    "Oil": "0.75",
+    "Cumin": "0.3"
+   },
+   "minimums": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "dishes": {
+    "3": 21
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 21 portions of Jeera Rice."
+  },
+  {
+   "id": "w-08",
+   "note": "random",
+   "orders": [
+    {
+     "1": 1
+    },
+    {
+     "4": 8,
+     "2": 2
+    },
+    {
+     "4": 1,
+     "2": 3
+    },
+    {
+     "2": 5,
+     "3": 4,
+     "4": 4
+    },
+    {
+     "1": 2,
+     "3": 3,
+     "4": 4
+    },
+    {
+     "4": 2,
+     "1": 9,
+     "2": 10
+    },
+    {
+     "4": 10
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 5,
+    "Rice cooker": 3,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "7",
+    "Chicken": "7",
+    "Rice": "4",
+    "Lentils": "5",
+    "Oil": "1.3",
+    "Cumin": "0.124"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "dishes": {
+    "3": 24
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 24 portions of Jeera Rice."
+  },
+  {
+   "id": "w-09",
+   "note": "random",
+   "orders": [
+    {
+     "3": 1,
+     "4": 10,
+     "2": 7,
+     "1": 5
+    },
+    {
+     "4": 10,
+     "2": 10,
+     "3": 1
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [
+    {
+     "2": 1
+    },
+    {
+     "2": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "8",
+    "Chicken": "10",
+    "Rice": "2",
+    "Lentils": "3",
+    "Oil": "1",
+    "Cumin": "0.192"
+   },
+   "minimums": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "dishes": {
+    "2": 31
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 31 portions of Chicken Curry."
+  },
+  {
+   "id": "w-10",
+   "note": "random",
+   "orders": [
+    {
+     "2": 3
+    },
+    {
+     "3": 1
+    },
+    {
+     "1": 9,
+     "2": 9
+    },
+    {
+     "2": 6,
+     "1": 3,
+     "3": 10,
+     "4": 2
+    },
+    {
+     "2": 6,
+     "3": 10,
+     "1": 7,
+     "4": 8
+    },
+    {
+     "4": 4,
+     "1": 7,
+     "2": 3,
+     "3": 1
+    },
+    {
+     "2": 3,
+     "1": 9
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 2,
+    "Rice cooker": 4,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "3",
+    "Chicken": "4",
+    "Rice": "7",
+    "Lentils": "2",
+    "Oil": "2.7",
+    "Cumin": "0.27"
+   },
+   "minimums": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels."
+  },
+  {
+   "id": "w-11",
+   "note": "random",
+   "orders": [
+    {
+     "4": 6
+    },
+    {
+     "3": 4,
+     "2": 6
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "3": 1
+    },
+    {
+     "4": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 4,
+    "Rice cooker": 5,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "3",
+    "Chicken": "10",
+    "Rice": "4",
+    "Lentils": "2",
+    "Oil": "1.15",
+    "Cumin": "0.249"
+   },
+   "minimums": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "drop_recipe": [
+    1
+   ],
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-12",
+   "note": "random",
+   "orders": [
+    {
+     "4": 2
+    },
+    {
+     "4": 2,
+     "2": 6
+    },
+    {
+     "2": 1,
+     "4": 10
+    },
+    {
+     "3": 8,
+     "2": 8,
+     "1": 7,
+     "4": 9
+    },
+    {
+     "4": 5
+    },
+    {
+     "2": 1,
+     "1": 1,
+     "4": 9
+    },
+    {
+     "3": 9,
+     "2": 4
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [
+    {
+     "2": 1
+    },
+    {
+     "2": 1,
+     "1": 1,
+     "4": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 2,
+    "Rice cooker": 4,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "7",
+    "Chicken": "9",
+    "Rice": "6",
+    "Lentils": "1",
+    "Oil": "2.75",
+    "Cumin": "0.175"
+   },
+   "minimums": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "dishes": {
+    "3": 18
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 18 portions of Jeera Rice."
+  },
+  {
+   "id": "w-13",
+   "note": "random",
+   "orders": [
+    {
+     "1": 6
+    },
+    {
+     "3": 1
+    },
+    {
+     "1": 1
+    },
+    {
+     "3": 10
+    },
+    {
+     "4": 2
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 2,
+    "Rice cooker": 3,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "5",
+    "Chicken": "8",
+    "Rice": "6",
+    "Lentils": "4",
+    "Oil": "2.8",
+    "Cumin": "0.21"
+   },
+   "minimums": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "drop_recipe": [
+    2
+   ],
+   "dishes": {
+    "4": 21
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 21 portions of Dal Tadka."
+  },
+  {
+   "id": "w-14",
+   "note": "random",
+   "orders": [
+    {
+     "4": 8,
+     "3": 3,
+     "1": 6
+    },
+    {
+     "2": 6
+    },
+    {
+     "4": 5
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 5,
+    "Rice cooker": 3,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "6",
+    "Chicken": "10",
+    "Rice": "6",
+    "Lentils": "6",
+    "Oil": "2.3",
+    "Cumin": "0.079"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_station": [
+    1
+   ],
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-15",
+   "note": "random",
+   "orders": [
+    {
+     "2": 9,
+     "1": 1,
+     "3": 7,
+     "4": 9
+    },
+    {
+     "4": 4
+    },
+    {
+     "4": 7
+    },
+    {
+     "2": 8
+    },
+    {
+     "2": 6,
+     "1": 4
+    },
+    {
+     "1": 5,
+     "3": 7,
+     "4": 1
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "5",
+    "Chicken": "2",
+    "Rice": "5",
+    "Lentils": "5",
+    "Oil": "2.55",
+    "Cumin": "0.13"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "dishes": {
+    "2": 39
+   },
+   "message": "Work through the pending orders, oldest first. We also want 39 portions of Chicken Curry."
+  },
+  {
+   "id": "w-16",
+   "note": "random",
+   "orders": [
+    {
+     "3": 10
+    },
+    {
+     "1": 4
+    },
+    {
+     "3": 10
+    },
+    {
+     "2": 9,
+     "3": 6,
+     "1": 9,
+     "4": 6
+    },
+    {
+     "2": 1,
+     "3": 8,
+     "4": 6,
+     "1": 6
+    },
+    {
+     "1": 4
+    },
+    {
+     "3": 7,
+     "1": 8
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 2,
+    "Rice cooker": 3,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "8",
+    "Chicken": "0",
+    "Rice": "8",
+    "Lentils": "5",
+    "Oil": "0.5",
+    "Cumin": "0.082"
+   },
+   "minimums": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels."
+  },
+  {
+   "id": "w-17",
+   "note": "random",
+   "orders": [
+    {
+     "3": 10,
+     "1": 7,
+     "2": 1
+    },
+    {
+     "2": 5
+    },
+    {
+     "2": 6,
+     "3": 4,
+     "1": 7,
+     "4": 2
+    },
+    {
+     "1": 2,
+     "4": 2,
+     "2": 6
+    },
+    {
+     "2": 3,
+     "4": 10,
+     "3": 5,
+     "1": 5
+    },
+    {
+     "2": 4,
+     "4": 5,
+     "3": 4
+    },
+    {
+     "1": 1
+    },
+    {
+     "3": 2,
+     "1": 7,
+     "2": 1
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "2": 1
+    },
+    {
+     "2": 1,
+     "1": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 2,
+    "Rice cooker": 5,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "2",
+    "Chicken": "0",
+    "Rice": "8",
+    "Lentils": "1",
+    "Oil": "1.5",
+    "Cumin": "0.029"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "drop_station": [
+    3
+   ],
+   "dishes": {
+    "3": 29
+   },
+   "message": "Work through the pending orders, oldest first. We also want 29 portions of Jeera Rice."
+  },
+  {
+   "id": "w-18",
+   "note": "random",
+   "orders": [
+    {
+     "3": 10
+    },
+    {
+     "4": 5
+    },
+    {
+     "4": 4
+    },
+    {
+     "1": 2,
+     "3": 2,
+     "2": 4,
+     "4": 3
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "3": 1,
+     "1": 1,
+     "4": 1
+    },
+    {
+     "2": 1,
+     "1": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 5,
+    "Rice cooker": 3,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "4",
+    "Chicken": "4",
+    "Rice": "5",
+    "Lentils": "2",
+    "Oil": "0.5",
+    "Cumin": "0.16"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_recipe": [
+    3
+   ],
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-19",
+   "note": "random",
+   "orders": [
+    {
+     "4": 7,
+     "1": 4,
+     "2": 4,
+     "3": 5
+    },
+    {
+     "1": 4,
+     "3": 9,
+     "2": 9
+    },
+    {
+     "3": 5,
+     "4": 10,
+     "2": 2,
+     "1": 3
+    },
+    {
+     "1": 3,
+     "2": 8,
+     "3": 7
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "4": 1
+    },
+    {
+     "1": 1,
+     "4": 1,
+     "3": 1,
+     "2": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 3,
+    "Rice cooker": 4,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "6",
+    "Chicken": "2",
+    "Rice": "2",
+    "Lentils": "3",
+    "Oil": "2.25",
+    "Cumin": "0.26"
+   },
+   "minimums": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_station": [
+    4
+   ],
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-20",
+   "note": "random",
+   "orders": [
+    {
+     "2": 1,
+     "3": 2,
+     "4": 5,
+     "1": 3
+    },
+    {
+     "3": 7,
+     "1": 4,
+     "2": 3,
+     "4": 3
+    },
+    {
+     "4": 8,
+     "1": 1,
+     "3": 1
+    },
+    {
+     "1": 7,
+     "3": 3,
+     "4": 4
+    },
+    {
+     "1": 1
+    },
+    {
+     "4": 5
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 2,
+    "Rice cooker": 5,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "4",
+    "Chicken": "8",
+    "Rice": "1",
+    "Lentils": "5",
+    "Oil": "1.8",
+    "Cumin": "0.06"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_recipe": [
+    3
+   ],
+   "dishes": {
+    "4": 12
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 12 portions of Dal Tadka."
+  },
+  {
+   "id": "w-21",
+   "note": "random",
+   "orders": [
+    {
+     "2": 5,
+     "3": 2,
+     "1": 2
+    },
+    {
+     "2": 1,
+     "3": 5,
+     "4": 5,
+     "1": 3
+    },
+    {
+     "1": 4
+    },
+    {
+     "4": 7
+    },
+    {
+     "4": 6
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 4,
+    "Rice cooker": 2,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "0",
+    "Chicken": "11",
+    "Rice": "3",
+    "Lentils": "4",
+    "Oil": "0.95",
+    "Cumin": "0.245"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_recipe": [
+    4
+   ],
+   "drop_station": [
+    3
+   ],
+   "dishes": {
+    "2": 30
+   },
+   "message": "Work through the pending orders, oldest first. We also want 30 portions of Chicken Curry."
+  },
+  {
+   "id": "w-22",
+   "note": "random",
+   "orders": [
+    {
+     "3": 8
+    },
+    {
+     "2": 8,
+     "3": 4,
+     "1": 1
+    },
+    {
+     "1": 1
+    },
+    {
+     "3": 9,
+     "4": 4,
+     "1": 5,
+     "2": 1
+    },
+    {
+     "4": 7
+    },
+    {
+     "2": 8
+    },
+    {
+     "2": 8,
+     "4": 9,
+     "3": 1
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 4,
+    "Rice cooker": 4,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "0",
+    "Chicken": "4",
+    "Rice": "5",
+    "Lentils": "2",
+    "Oil": "0.2",
+    "Cumin": "0.259"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "drop_station": [
+    4
+   ],
+   "dishes": {
+    "2": 31
+   },
+   "message": "Start as many of the pending orders as possible. We also want 31 portions of Chicken Curry."
+  },
+  {
+   "id": "w-23",
+   "note": "random",
+   "orders": [
+    {
+     "4": 9
+    },
+    {
+     "1": 4,
+     "2": 9,
+     "4": 10
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 5,
+    "Rice cooker": 5,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "3",
+    "Chicken": "6",
+    "Rice": "1",
+    "Lentils": "6",
+    "Oil": "1.8",
+    "Cumin": "0.019"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "drop_station": [
+    2
+   ],
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-24",
+   "note": "random",
+   "orders": [
+    {
+     "4": 1
+    },
+    {
+     "4": 10,
+     "1": 4,
+     "3": 6
+    },
+    {
+     "2": 4
+    },
+    {
+     "3": 4,
+     "1": 1,
+     "2": 3
+    },
+    {
+     "1": 9,
+     "3": 6,
+     "2": 1,
+     "4": 5
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "4": 1
+    },
+    {
+     "1": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 4,
+    "Rice cooker": 3,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "8",
+    "Chicken": "3",
+    "Rice": "3",
+    "Lentils": "5",
+    "Oil": "0.45",
+    "Cumin": "0.135"
+   },
+   "minimums": {
+    "chef": 2
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "dishes": {
+    "4": 14
+   },
+   "message": "Start as many of the pending orders as possible. We also want 14 portions of Dal Tadka."
+  },
+  {
+   "id": "w-25",
+   "note": "random",
+   "orders": [
+    {
+     "4": 3,
+     "2": 2
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [
+    {
+     "4": 1,
+     "2": 1,
+     "1": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 4,
+    "Rice cooker": 4,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "4",
+    "Chicken": "5",
+    "Rice": "1",
+    "Lentils": "2",
+    "Oil": "2.85",
+    "Cumin": "0.17"
+   },
+   "minimums": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "drop_station": [
+    1
+   ],
+   "message": "Plan the pending orders but keep stock above reorder levels."
+  },
+  {
+   "id": "w-26",
+   "note": "random",
+   "orders": [
+    {
+     "3": 3
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "4": 1
+    },
+    {
+     "2": 1,
+     "3": 1,
+     "4": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 2,
+    "Rice cooker": 3,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "8",
+    "Chicken": "5",
+    "Rice": "5",
+    "Lentils": "3",
+    "Oil": "2.3",
+    "Cumin": "0.121"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-27",
+   "note": "random",
+   "orders": [
+    {
+     "2": 9,
+     "1": 9
+    },
+    {
+     "2": 3
+    },
+    {
+     "4": 3
+    },
+    {
+     "1": 6
+    },
+    {
+     "3": 10
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "4": 1
+    },
+    {
+     "2": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 4,
+    "Rice cooker": 2,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "8",
+    "Chicken": "2",
+    "Rice": "4",
+    "Lentils": "2",
+    "Oil": "0.25",
+    "Cumin": "0.06"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-28",
+   "note": "random",
+   "orders": [
+    {
+     "2": 9
+    },
+    {
+     "2": 3,
+     "3": 3,
+     "4": 1,
+     "1": 7
+    },
+    {
+     "4": 4
+    },
+    {
+     "3": 7
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [
+    {
+     "4": 1,
+     "2": 1,
+     "3": 1,
+     "1": 1
+    },
+    {
+     "2": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 2,
+    "Rice cooker": 3,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "0",
+    "Chicken": "2",
+    "Rice": "5",
+    "Lentils": "2",
+    "Oil": "0.25",
+    "Cumin": "0.164"
+   },
+   "minimums": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-29",
+   "note": "random",
+   "orders": [
+    {
+     "4": 2
+    },
+    {
+     "4": 4,
+     "3": 10,
+     "2": 6,
+     "1": 9
+    },
+    {
+     "3": 8,
+     "2": 8
+    },
+    {
+     "2": 5,
+     "1": 9
+    },
+    {
+     "4": 4
+    },
+    {
+     "4": 8
+    },
+    {
+     "1": 6
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "2": 1
+    },
+    {
+     "2": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 2,
+    "Rice cooker": 5,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "3",
+    "Chicken": "2",
+    "Rice": "4",
+    "Lentils": "5",
+    "Oil": "2.4",
+    "Cumin": "0.052"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "drop_station": [
+    2
+   ],
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-30",
+   "note": "random",
+   "orders": [
+    {
+     "3": 10
+    },
+    {
+     "2": 9
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 3,
+    "Rice cooker": 4,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "7",
+    "Chicken": "12",
+    "Rice": "6",
+    "Lentils": "4",
+    "Oil": "2.6",
+    "Cumin": "0.278"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-31",
+   "note": "random",
+   "orders": [
+    {
+     "2": 5
+    },
+    {
+     "4": 10,
+     "1": 4
+    },
+    {
+     "4": 3,
+     "2": 3,
+     "1": 2,
+     "3": 5
+    },
+    {
+     "2": 1,
+     "3": 9,
+     "4": 10
+    },
+    {
+     "1": 2
+    },
+    {
+     "4": 7
+    },
+    {
+     "3": 10,
+     "4": 6
+    },
+    {
+     "4": 1,
+     "2": 4
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "2": 1,
+     "4": 1
+    },
+    {
+     "4": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 3,
+    "Rice cooker": 4,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "4",
+    "Chicken": "1",
+    "Rice": "7",
+    "Lentils": "2",
+    "Oil": "1.1",
+    "Cumin": "0.242"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "drop_station": [
+    1
+   ],
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-32",
+   "note": "random",
+   "orders": [
+    {
+     "1": 7,
+     "3": 2,
+     "4": 9
+    },
+    {
+     "3": 9
+    },
+    {
+     "2": 4
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 5,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "7",
+    "Chicken": "10",
+    "Rice": "4",
+    "Lentils": "2",
+    "Oil": "0.1",
+    "Cumin": "0.287"
+   },
+   "minimums": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "drop_recipe": [
+    1
+   ],
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-33",
+   "note": "random",
+   "orders": [
+    {
+     "4": 2,
+     "1": 10,
+     "2": 4,
+     "3": 10
+    },
+    {
+     "3": 4
+    },
+    {
+     "2": 8
+    },
+    {
+     "4": 6,
+     "2": 3,
+     "1": 2
+    },
+    {
+     "2": 8
+    },
+    {
+     "3": 4
+    },
+    {
+     "4": 3,
+     "1": 7,
+     "2": 7,
+     "3": 10
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 3,
+    "Rice cooker": 5,
+    "Dal range": 2
+   },
+   "stock": {
+    "Paneer": "3",
+    "Chicken": "3",
+    "Rice": "8",
+    "Lentils": "5",
+    "Oil": "2.55",
+    "Cumin": "0.25"
+   },
+   "minimums": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "dishes": {
+    "1": 8
+   },
+   "message": "Start as many of the pending orders as possible. We also want 8 portions of Paneer Tikka."
+  },
+  {
+   "id": "w-34",
+   "note": "random",
+   "orders": [
+    {
+     "2": 10
+    },
+    {
+     "2": 7
+    },
+    {
+     "3": 9
+    },
+    {
+     "3": 10,
+     "2": 1,
+     "4": 10
+    },
+    {
+     "2": 9,
+     "3": 10
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 4,
+    "Curry range": 4,
+    "Rice cooker": 3,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "6",
+    "Chicken": "3",
+    "Rice": "1",
+    "Lentils": "2",
+    "Oil": "2.55",
+    "Cumin": "0.132"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels."
+  },
+  {
+   "id": "w-35",
+   "note": "random",
+   "orders": [
+    {
+     "2": 5,
+     "1": 5,
+     "3": 10
+    },
+    {
+     "2": 4,
+     "3": 10,
+     "1": 8,
+     "4": 1
+    },
+    {
+     "2": 1,
+     "3": 2
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 4,
+    "Rice cooker": 5,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "0",
+    "Chicken": "3",
+    "Rice": "3",
+    "Lentils": "6",
+    "Oil": "1.4",
+    "Cumin": "0.083"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 1,
+    "waiter": 2
+   },
+   "dishes": {
+    "2": 26
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 26 portions of Chicken Curry."
+  },
+  {
+   "id": "w-36",
+   "note": "random",
+   "orders": [
+    {
+     "4": 6
+    }
+   ],
+   "objective": "most_orders",
+   "preparing": [
+    {
+     "2": 1,
+     "3": 1,
+     "1": 1,
+     "4": 1
+    },
+    {
+     "1": 1,
+     "3": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 2,
+    "Rice cooker": 5,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "2",
+    "Chicken": "9",
+    "Rice": "2",
+    "Lentils": "4",
+    "Oil": "1.95",
+    "Cumin": "0.064"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "message": "Start as many of the pending orders as possible."
+  },
+  {
+   "id": "w-37",
+   "note": "random",
+   "orders": [
+    {
+     "4": 6,
+     "3": 3
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 3,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 4
+   },
+   "stock": {
+    "Paneer": "5",
+    "Chicken": "3",
+    "Rice": "7",
+    "Lentils": "4",
+    "Oil": "2.5",
+    "Cumin": "0.26"
+   },
+   "minimums": null,
+   "available": {
+    "chef": 2,
+    "waiter": 1
+   },
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-38",
+   "note": "random",
+   "orders": [
+    {
+     "1": 3
+    },
+    {
+     "1": 10
+    },
+    {
+     "1": 5,
+     "3": 1,
+     "2": 8
+    },
+    {
+     "1": 5,
+     "2": 6,
+     "4": 8
+    },
+    {
+     "1": 8,
+     "2": 3,
+     "3": 2
+    }
+   ],
+   "objective": "oldest_first",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 5
+   },
+   "stock": {
+    "Paneer": "4",
+    "Chicken": "5",
+    "Rice": "1",
+    "Lentils": "1",
+    "Oil": "0.9",
+    "Cumin": "0.243"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 2,
+    "waiter": 2
+   },
+   "drop_recipe": [
+    2
+   ],
+   "message": "Work through the pending orders, oldest first."
+  },
+  {
+   "id": "w-39",
+   "note": "random",
+   "orders": [
+    {
+     "2": 3,
+     "3": 2,
+     "1": 8,
+     "4": 4
+    },
+    {
+     "1": 8,
+     "4": 5,
+     "2": 7,
+     "3": 5
+    },
+    {
+     "4": 5
+    },
+    {
+     "3": 9,
+     "2": 3
+    },
+    {
+     "2": 6,
+     "3": 4,
+     "1": 4
+    },
+    {
+     "1": 6
+    },
+    {
+     "4": 3,
+     "3": 3,
+     "1": 4,
+     "2": 2
+    },
+    {
+     "3": 7,
+     "1": 5,
+     "4": 4
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 3,
+    "Rice cooker": 5,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "2",
+    "Chicken": "7",
+    "Rice": "6",
+    "Lentils": "4",
+    "Oil": "2.75",
+    "Cumin": "0.174"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "dishes": {
+    "3": 31
+   },
+   "message": "Plan the pending orders but keep stock above reorder levels. We also want 31 portions of Jeera Rice."
+  },
+  {
+   "id": "w-40",
+   "note": "random",
+   "orders": [
+    {
+     "1": 2
+    },
+    {
+     "4": 9
+    },
+    {
+     "2": 5
+    },
+    {
+     "3": 10,
+     "2": 8
+    },
+    {
+     "1": 1,
+     "3": 10
+    },
+    {
+     "2": 5
+    },
+    {
+     "4": 10,
+     "1": 1,
+     "2": 5,
+     "3": 7
+    }
+   ],
+   "objective": "protect_stock",
+   "preparing": [
+    {
+     "4": 1
+    }
+   ],
+   "capacity": {
+    "Grill": 2,
+    "Curry range": 5,
+    "Rice cooker": 4,
+    "Dal range": 3
+   },
+   "stock": {
+    "Paneer": "4",
+    "Chicken": "5",
+    "Rice": "5",
+    "Lentils": "1",
+    "Oil": "0.4",
+    "Cumin": "0.253"
+   },
+   "minimums": {
+    "chef": 1
+   },
+   "available": {
+    "chef": 1,
+    "waiter": 1
+   },
+   "drop_recipe": [
+    2
+   ],
+   "message": "Plan the pending orders but keep stock above reorder levels."
+  }
+ ],
+ "assist": []
+}
