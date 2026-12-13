@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import onboarding, knowledge, memory, memory_sessions, monitor
+from app import forecasting, onboarding, knowledge, memory, memory_sessions, monitor
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -53,6 +53,7 @@ def create_app(engine=None):
     protected.include_router(collaboration_router)
     protected.include_router(manager_router)
     protected.include_router(agents_router)
+    protected.include_router(forecasting.router)
     protected.include_router(router)
     protected.include_router(analytics_router)
 

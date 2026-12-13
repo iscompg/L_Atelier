@@ -1,4 +1,4 @@
-"""Independent read-only department agents (Phase 5A). No writes or forecasts.
+"""Independent read-only department agents (Phase 5A). No writes. Forecasts come only from app.forecasting.
 
 Each agent owns a goal, prompt, permitted tools and analyser. Facts come only from the shared
 read-only report tools; findings are typed views over that evidence and must cite it.
@@ -21,8 +21,8 @@ from app.llm.answers import Answer, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import DOC, ORDER_STATUS, PERIODIC, RANKING, periods, sales_metrics, trend_metrics
-from app.llm.tools import Knowledge, SelectionError, TOOLS, execute, select
+from app.llm.routing import DOC, ORDER_STATUS, PERIODIC, RANKING, periods, sales_metrics, split_forecast, trend_metrics
+from app.llm.tools import Knowledge, STALE, SelectionError, TOOLS, execute, select
 
 TIMEOUT = 30
 RESERVE = 10  # seconds of the deadline the planner's model call cannot use: reports, findings, verification
@@ -109,7 +109,12 @@ def staff_findings(conn, evidence, calls):
 
 def demand_findings(conn, evidence, calls):
     named = [a.period for n, a in calls if n == "demand"] or ["month"]
-    return [f for period in named for f in period_findings(conn, evidence, period)]
+    found = [f for period in named for f in period_findings(conn, evidence, period)]
+    days = [i for i, e in enumerate(evidence) if e.detail.startswith("Forecast for ")]
+    if days:
+        found.append(Finding(kind="forecast", severity="info", evidence=days,
+            statement=f"A forecast of units is available for {len(days)} day{'s' if len(days) > 1 else ''}."))
+    return found
 
 
 def period_findings(conn, evidence, period):
@@ -205,13 +210,13 @@ REGISTRY = {s.name: s for s in (
          staff_findings, ("Availability is a snapshot flag; the agent cannot change rosters.",),
          ("Payroll, wages and individual employee details are not available.",)),
     spec("demand", "Demand Agent", "Describe historical sales demand by day, week or month.",
-         "Use demand for trends over periods and sales for all-time totals or the top-selling item.", ("demand", "sales"),
+         "Use demand for trends over periods and sales for all-time totals or the top-selling item.", ("demand", "sales", "forecast"),
          ("owner", "manager"), r"\b(?:demand|trends?|sales|revenue|transactions?|units|busiest|period|daily|weekly|monthly|"
          r"months?|weeks?|days?|popular|top.selling|best.sell(?:ing|ers?)|sell(?:s|ing|ers?)?|sold|turnover|takings|earn(?:ed|ings)?|money)\b|"
          + RANKING.pattern,
-         demand_findings, ("Historical sales only; no predictive model is used.",),
-         ("No forecast is produced; trends describe past periods only.",
-          "The most recent period bucket may be partial."), demand_refine),
+         demand_findings, ("Trends and totals are historical. Forecasts cover units for at most seven days after the last record.",),
+         ("No forecast is included unless one is listed; trends describe past periods only.",
+          "The most recent period bucket may be partial."), demand_refine, ("forecast",)),
 )}
 
 
@@ -248,20 +253,31 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         primary = [(agent.tools[0], TOOLS[agent.tools[0]].arguments())]
         if denied:
             return dict(outcome="unauthorized", events=[*events, TimedEvent(node="plan", outcome="unauthorized")])
-        if UNAVAILABLE.search(goal) and not DOC.search(goal):
+        # Supported forecasts are placed by rules; the rest of the goal is planned as usual.
+        wanted, text = None, goal
+        if "forecast" in permitted:
+            wanted, text = split_forecast(goal, scope.conn.exec_driver_sql("SELECT name FROM balaji_items").scalars().all())
+        ahead = [("forecast", TOOLS["forecast"].arguments(horizon=wanted[0], item=wanted[1]))] if wanted else []
+        if ahead:
+            events.append(TimedEvent(node="plan", tool="forecast", outcome="rule"))
+        if UNAVAILABLE.search(text) and not DOC.search(text):
             limits.append("The request needs data or predictions outside the historical reports.")
+            if ahead:
+                return dict(calls=ahead, mode="coverage", outcome="planned", partial=True, limitations=limits, events=events)
             return dict(outcome="missing", limitations=limits, events=[*events, TimedEvent(node="plan", outcome="unavailable")])
+        if ahead and not (text and agent.domain.search(text)):
+            return dict(calls=ahead, mode="coverage", outcome="planned", events=events)
         # A question that names another department but not this one is out of scope, whatever the model picks.
-        own = assigned or agent.domain.search(goal)
+        own = assigned or agent.domain.search(text)
         foreign = [] if own else [
-            n for n, other in REGISTRY.items() if n != agent.name and other.domain.search(goal)]
+            n for n, other in REGISTRY.items() if n != agent.name and other.domain.search(text)]
         if foreign:
             limits.append(f"The question belongs to the {', '.join(foreign)} department; ask that agent instead.")
             return dict(outcome="missing", limitations=limits,
                         events=[*events, TimedEvent(node="plan", outcome="outside department: " + ", ".join(foreign))])
         calls, mode = primary, "coverage"
         if use_model:
-            messages = [{"role": "system", "content": agent.prompt}, {"role": "user", "content": goal}]
+            messages = [{"role": "system", "content": agent.prompt}, {"role": "user", "content": text}]
             until = deadline - reserve
             waiting = perf_counter()
             locked = MODEL_LOCK.acquire(timeout=max(0, until - monotonic()))
@@ -291,10 +307,11 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                         events.append(TimedEvent(node="plan", tool=name, outcome="rejected: not permitted"))
                 calls = [c for c in chosen if c[0] in permitted][:MAX_TOOL_CALLS] or primary
         if agent.refine:
-            refined = [c for c in agent.refine(goal, calls) if c[0] in permitted] or calls
+            refined = [c for c in agent.refine(text, calls) if c[0] in permitted] or calls
             if refined != calls:
                 events.append(TimedEvent(node="plan", outcome="refined to " + ", ".join(n for n, _ in refined)))
                 calls, mode = refined, "coverage"
+        calls = [*ahead, *calls][:MAX_TOOL_CALLS]
         if DOC.search(goal) and knowledge.visible(scope):
             calls = [*calls[:MAX_TOOL_CALLS - 1], ("knowledge", Knowledge(query=goal[:500]))]
         events.extend(TimedEvent(node="plan", tool=n, outcome=mode) for n, _ in calls)
@@ -316,7 +333,7 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
                 return None
 
         calls, events, limits = s["calls"], list(s["events"]), list(s["limitations"])
-        report, partial = attempt(calls), False
+        report, partial = attempt(calls), s["partial"]
         reports_only = [c for c in calls if c[0] != "knowledge"]
         if report is None and len(reports_only) < len(calls):
             # A failed document search must not take the department report down with it.
@@ -327,6 +344,12 @@ def investigate(scope, agent, goal, *, authorize, deadline, use_model=True, deni
         if report is None:
             return dict(outcome="failed", limitations=limits, events=[*events, TimedEvent(node="execute", outcome="failed")])
         events += [TimedEvent(node="execute", tool=t.tool, outcome=t.outcome) for t in report.traces]
+        if any(t.tool == "forecast" and t.status != "answered" for t in report.traces):
+            partial = True
+            limits.append("The records do not support the requested forecast.")
+        if any(STALE in e.detail for e in report.evidence):
+            partial = True
+            limits.append("The sales records are out of date, so the forecast covers past dates.")
         return dict(report=report, calls=calls, limitations=limits, partial=partial, events=events,
                     outcome="executed" if report.status == "answered" else "missing")
 

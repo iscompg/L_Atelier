@@ -21,7 +21,7 @@ from app.llm.answers import Answer, Evidence, Recommendation, synthesize
 from app.llm.api import Chat, refused, unavailable
 from app.llm.coverage import UNAVAILABLE
 from app.llm.ollama import Ollama, ProviderError, model_window, request_deadline
-from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, periods, sales_metrics, trend_metrics
+from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, PERIODIC, RANKING, forecast_request, periods, sales_metrics, trend_metrics
 from app.llm.specialists import FALLBACK, Finding, REGISTRY, SpecialistAnswer, TimedEvent
 from app.llm.tools import RECORDS
 
@@ -63,7 +63,7 @@ PROOF = {topic: re.compile(pattern) for topic, pattern in {
     "stations": r" is using \d+ of \d+ slots", "blocked orders": r"^Order \d+ is blocked|^No pending orders are currently",
     "order status": r"^Order counts by status", "staffing": r"^For the .+ role \(",
     "revenue_inr": r"^Total revenue was", "transactions": r"^Recorded transactions", "units": r"^Total units sold",
-    "popular": r" leads by quantity sold", "sales trend": r"^The (?:day|week|month) starting ",
+    "popular": r" leads by quantity sold", "forecast": r"^Forecast for \d{4}-", "sales trend": r"^The (?:day|week|month) starting ",
     "daily sales": r"^The day starting ", "weekly sales": r"^The week starting ", "monthly sales": r"^The month starting ",
     "sales": r"^Total |^Recorded transactions|^The (?:day|week|month) starting | leads by quantity"}.items()}
 BLOCKED = re.compile(r"\b(?:blocked|stuck|held up|hold(?:ing)? up|bottlenecks?|waiting to start)\b", re.I)
@@ -247,7 +247,7 @@ def off_report(text):
     return bool(UNAVAILABLE.search(text)) and not DOC.search(text)
 
 
-def decompose(goal):
+def decompose(goal, items=()):
     """Split into clauses that each ask for something different; a clause with no topic joins its neighbour."""
     parts, lead = [], ""
     for sentence in re.split(r"(?<=[.!?])\s+", goal.strip()):
@@ -255,7 +255,11 @@ def decompose(goal):
             fragment = re.sub(r"^(?:and|but|also|then)\s+", "", fragment.strip(" .,;?!"), flags=re.I)
             if not fragment:
                 continue
-            topic = ["unavailable"] if off_report(fragment) else signals(fragment)
+            if parts and parts[-1][1] == ["forecast"] and forecast_request(f"{parts[-1][0]} and {fragment}", items):
+                parts[-1][0] += " and " + fragment
+                continue
+            topic = (["forecast"] if forecast_request(fragment, items) else ["unavailable"] if off_report(fragment)
+                     else signals(fragment))
             asks = bool(QUESTION.match(fragment))
             if not topic and not asks and not parts and not BROAD.search(fragment) and not IMPLIED.search(fragment):
                 lead += fragment + ", "
@@ -269,10 +273,14 @@ def decompose(goal):
 
 def place(conn, goal):
     """Deterministic placement: department words, record names, implied operational needs, then a broad overview."""
-    texts = decompose(goal)
+    items = conn.exec_driver_sql("SELECT name FROM balaji_items").scalars().all()
+    texts = decompose(goal, items)
     parts = [Part(text=t) for t in texts[:MAX_PARTS]]
     names = {d: conn.exec_driver_sql(sql).scalars().all() for d, sql in ENTITIES.items()}
     for part in parts:
+        if forecast_request(part.text, items):
+            part.selection, part.departments, part.needs = "signals", ["demand"], {"demand": ["forecast"]}
+            continue
         if off_report(part.text):
             part.status = "missing"
             continue
@@ -291,7 +299,7 @@ def place(conn, goal):
         else:
             part.departments, part.selection = list(REGISTRY), "overview"
     for part in parts:
-        part.needs = {d: needs(part.text, d, part.selection) for d in part.departments}
+        part.needs = part.needs or {d: needs(part.text, d, part.selection) for d in part.departments}
         if part.departments:
             part.uncovered = unrecorded(part, names["inventory"])
     return parts + [Part(text=t, status="limit") for t in texts[MAX_PARTS:]]

@@ -71,7 +71,7 @@ if role == "service_staff":
     names = ["Orders"]
 names.extend(["Knowledge Base", "Agent Memory", "Add Restaurant"])
 if role in ("owner","manager"):
-    names.extend(["Restaurant Setup", "Operations Center", "Agent Collaboration"])
+    names.extend(["Restaurant Setup", "Operations Center", "Agent Collaboration", "Demand Forecasting"])
 pages = [st.Page(Path("pages") / (name.lower().replace(" ", "_") + ".py"), title=name,
                  default=name == names[0]) for name in names]
 st.navigation(pages).run()

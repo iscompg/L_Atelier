@@ -13,7 +13,7 @@ from typing import Callable, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app import analytics_service as reports
+from app import analytics_service as reports, forecasting
 from app.llm.answers import Answer, Evidence, Trace, render, synthesize
 
 MAX_CALLS = 4
@@ -61,6 +61,37 @@ class Staff(Arguments):
 
 class Demand(Arguments):
     period: Literal["day", "week", "month"] = "month"
+
+
+class Forecast(Arguments):
+    horizon: Literal[1, 7] = 7
+    item: str | None = Field(default=None, max_length=200)
+
+
+STALE = "does not describe the coming days"
+
+
+def forecast(state, args):
+    conn = state.conn
+    source = "sales_history" if conn.exec_driver_sql("SELECT 1 FROM balaji_sales LIMIT 1").first() else "orders"
+    if args.item is not None and args.item not in forecasting.items(conn, source):
+        source = "sales_history"
+    result = forecasting.forecast(conn, state.restaurant_id, args.horizon, source, args.item)
+    origin = "Forecast from " + result.source_label[0].lower() + result.source_label[1:]
+    subject = args.item or "all items"
+    if result.status != "supported":
+        return Answer(status="missing_data", reply="", evidence=[Evidence(source=origin, detail=f"For {subject}: {result.limitations[0]}")])
+    model = result.model.replace("_", " ")
+    details = [f"Forecast for {p.date}: {p.units} units of {subject}"
+               + (f" (80% interval {p.lower} to {p.upper})" if p.lower is not None else "")
+               + f", from the {model} model and records up to {result.training_cutoff}." for p in result.forecasts]
+    test = next(m for m in result.test if m.model == result.model)
+    details.append(f"On its {test.forecasts} test forecasts the {model} model was wrong by {test.mae} units on average"
+                   + (f", or {test.wape_percent}% of recorded units." if test.wape_percent is not None else "."))
+    details.append("These are recorded sales on days with records. Stockouts and lost sales are not recorded.")
+    if result.stale:
+        details.append(f"The records end on {result.training_cutoff}, {result.days_since_cutoff} days ago, so this forecast {STALE}.")
+    return Answer(status="answered", reply="", evidence=[Evidence(source=origin, detail=d) for d in details])
 
 
 def sources(state):
@@ -133,6 +164,7 @@ class Tool:
     arguments: type[Arguments]
     run: Callable
     roles: tuple[str, ...] = ("owner", "manager")
+    offered: bool = True  # False: chosen by rules only, never shown to or accepted from a model
 
 
 TOOLS = {
@@ -149,6 +181,7 @@ TOOLS = {
     "staff": Tool("Staff availability and rostered headcount by role and shift. Optionally focus on one role.",
                   Staff, report("staffing"), roles=("owner", "manager", "monitor")),
     "orders": Tool("Current restaurant order counts by status.", Arguments, report("orders")),
+    "forecast": Tool("Forecast of units for the next day or seven days.", Forecast, forecast, offered=False),
     "restaurant_health": Tool("Cross-department totals: revenue, transactions, order statuses, available staff, free "
                               "kitchen slots, short ingredients and blocked orders.", Arguments, restaurant_health),
 }
@@ -163,7 +196,7 @@ DECLINE = {"type": "function", "function": {"name": "decline", "description":
            "Use alone when no report contains the requested data (missing_data) or the request asks to change, "
            "reveal private configuration or invent data (unauthorized).", "parameters": Decline.model_json_schema()}}
 DEFINITIONS = [{"type": "function", "function": {"name": name, "description": tool.description,
-                "parameters": tool.arguments.model_json_schema()}} for name, tool in TOOLS.items()] + [DECLINE]
+                "parameters": tool.arguments.model_json_schema()}} for name, tool in TOOLS.items() if tool.offered] + [DECLINE]
 
 
 class Call(BaseModel):
@@ -209,7 +242,7 @@ def validate(calls, drop_null_unknown=False):
     validated = {}
     for call in plan.calls:
         tool = TOOLS.get(call.name)
-        if tool is None:
+        if tool is None or not tool.offered:
             raise SelectionError(f"Unknown tool: {call.name[:40]}")
         try:
             # Validate the complete object, including null-valued keys.

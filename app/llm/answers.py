@@ -22,7 +22,9 @@ class Citation(BaseModel):
 
 class Evidence(BaseModel):
     citation: Citation | None = None
-    source: Literal["Synthetic demo", "Historical Balaji sales (all dates)", "Restaurant operations", "Restaurant sales (all dates)", "Restaurant document", "Knowledge base"]
+    source: Literal["Synthetic demo", "Historical Balaji sales (all dates)", "Restaurant operations", "Restaurant sales (all dates)", "Restaurant document", "Knowledge base",
+                    "Forecast from historical Balaji sales", "Forecast from restaurant sales history",
+                    "Forecast from synthetic demo orders", "Forecast from restaurant orders"]
     detail: str
 
 

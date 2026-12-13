@@ -54,6 +54,35 @@ def trend_metrics(text):
     clauses = [c for c in BOUNDARY.split(text) if RANKING.search(c) or (TOTAL.search(c) and not PERIODIC.search(c))]
     return [m for m in METRICS if any(m in sales_metrics(c) for c in clauses)]
 
+# A supported forecast request: units sold within the next seven days. Anything else it mentions (revenue, months,
+# weather, an unknown dish) leaves the request to the unavailable-topic rules.
+_AHEAD = re.compile(r"\b(?:forecast(?:s|ed|ing)?|predict(?:s|ed|ions?)?|projections?|expect(?:ed|ing)?|will|shall|going to|likely|"
+                    r"tomorrow(?:'s)?|next day(?:'s)?|(?:next|(?:this )?coming) week(?:'s)?|(?:next|coming) (?:(?:seven|7) )?days)\b", re.I)
+_SOLD = re.compile(r"\b(?:sales|demand|units|sell|sold)\b", re.I)
+_PLAIN = set("""a an and about are at be can could daily day days demand do for from give have how i in is it many me my next number of on
+    our over please restaurant restaurant's s sales sell show sold tell that the there this to total units us we what what's would you""".split())
+
+def forecast_request(text, items=()):
+    """(horizon in days, item or None) when the whole text asks only for a supported kind of forecast, else None."""
+    item = next((i for i in sorted(items,key=len,reverse=True) if re.search(rf"\b{re.escape(i)}s?\b",text,re.I)),None)
+    rest = re.sub(rf"\b{re.escape(item)}s?\b"," ",text,flags=re.I) if item else text
+    if not _AHEAD.search(rest) or not _SOLD.search(rest):
+        return None
+    if set(re.findall(r"[a-z0-9']+",_AHEAD.sub(" ",rest).lower())) - _PLAIN:
+        return None
+    days = re.search(r"\btomorrow|\bnext day\b",rest,re.I) and not re.search(r"\bweek|\bdays\b",rest,re.I)
+    return (1 if days else 7),item
+
+def split_forecast(text, items=()):
+    """A supported forecast request and the rest of the text."""
+    if whole := forecast_request(text,items):
+        return whole,""
+    parts = BOUNDARY.split(text)
+    asked = [r for p in parts if (r := forecast_request(p,items))]
+    if not asked:
+        return None,text
+    return max(asked,key=lambda r: r[0]),"; ".join(p for p in parts if not forecast_request(p,items))
+
 def domains(text):
     if DOC.search(text):
         return {"knowledge"}
