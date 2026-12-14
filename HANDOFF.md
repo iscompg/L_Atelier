@@ -1,13 +1,13 @@
 # L'Atelier: development handoff
 
-State as of 2026-12-14. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
+State as of 2026-12-15. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
-- Phases 1 to 6 are complete and merged into `main`. Latest release: `v0.9.0`.
-- Phase 6.1 (conversational AI Manager) is substantially implemented on `phase-6.1-manager-intelligence`, branched from `v0.9.0`.
-  **Work in progress:** the branch is pushed as a backup, final verification is pending (section 6), and it is not merged or released.
+- Phases 1 to 6.1 are complete and merged into `main`. Latest release: `v0.9.1`.
+- Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
+  and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` was created from `main` and has no work in it. Phase 7 has not started.
+- `phase-7-reinforcement-learning` starts from the `v0.9.1` state of `main` and has no work in it. Phase 7 has not started.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -59,8 +59,8 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 5D | `93330a9` to `496bf96` (tag `v0.8.0`, `master`) | Comparison of all architectures, fault injection, refusal of three missed command wordings |
 | 6A | `e81be84` | Demand forecasting with data checks, chronological evaluation and intervals |
 | 6B | `0263655`, `2d6507f` | Digital twin: kitchen simulator on copied records, four policies, synthetic scenarios |
-| 6C | `7609796` (tag `v0.9.0`, `main`) | What-if analysis: alternatives compared with no change, sent through the existing review |
-| 6.1 | `50fa3f1` onwards (branch `phase-6.1-manager-intelligence`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
+| 6C | `7609796` (tag `v0.9.0`) | What-if analysis: alternatives compared with no change, sent through the existing review |
+| 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`, `main`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
 
 Not built: open-ended agent negotiation, applying approved proposals, reinforcement learning, CI, containers and deployment.
 
@@ -155,20 +155,17 @@ that call the real model.
 
 ## 6. Verified state
 
-Phase 6.1, work in progress on 2026-12-14. **Final verification is pending.** Method and full table are in [docs/phases.md](docs/phases.md).
+Phase 6.1, checked on 2026-12-15. Method and full tables are in [docs/phases.md](docs/phases.md).
 
-- **Full suite on the final code (`ae9a0f1`): no result.** The last run was stopped before it finished. The 321 passes below are for Phase 6, not 6.1.
+- Full suite with `RUN_LIVE_OLLAMA=1` on the released code (`98d1456`): 394 passed, none skipped, in 11 minutes. An earlier run that day had 1 failure
+  and 2 setup errors, all memory allocation errors on a computer short of memory and disk space. Nothing was changed between the runs.
 - 104 frozen questions, run once at `c2f85eb`: 97 correct, against 39 for the earlier Manager and 28 for Adaptive. Marked complete but wrong: 3 of 66. This is the held-out score.
 - The same questions after fixes, at `49d8281`: 103 of 104. This is a regression check, not a held-out score.
-- `app/llm/assistant.py`, `app/llm/intent.py` and the dashboard page changed after `49d8281`, so neither evaluation covers the final code.
-- Phase 5B manager benchmark rerun: 24 of 24, so the earlier Manager is unchanged.
-- Dashboard driven in a browser on a throwaway schema: nine questions, a suggestion button, follow-ups and the reset. Operational tables unchanged.
+- `app/llm/assistant.py`, `app/llm/intent.py` and the dashboard page changed after `49d8281`, so neither score measures the released code. The questions were not run again.
+- Phase 5B manager benchmark rerun on 2026-12-14: 24 of 24, so the earlier Manager is unchanged.
+- Dashboard code driven against a running API on a throwaway schema: eight questions with follow-ups, every page, roles, separation between
+  restaurants and a refused command. Operational tables unchanged. The browser check was on 2026-12-14, before the last wording fix.
 - No migration or dependency was added.
-
-Still to do for Phase 6.1:
-
-1. Run the full suite with `RUN_LIVE_OLLAMA=1` on the final code and record the result here and in `README.md`.
-2. Review the changes made after `49d8281`, then decide on the merge into `main` and release `v0.9.1`.
 
 Phase 6, checked on 2026-12-14:
 
@@ -249,7 +246,8 @@ dates. A restaurant's own orders exclude today, so a "tomorrow" forecast
 from them is always `partial`. Simulated arrival rates are assumed, and FIFO is only an assumed current practice. Real order timestamps would fix most of this.
 
 **8. Leftover test schemas.**
-The configured database has two `test_arora_…` schemas of unknown origin. They were left alone; ask before dropping them.
+The configured database has three `test_arora_…` schemas. Two are of unknown origin; the third is probably from a test run that was stopped.
+They were left alone; ask before dropping them.
 
 **9. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in

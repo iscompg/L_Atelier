@@ -12,7 +12,8 @@
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
 Phase 6.1, also on 2026-12-14: the AI Manager was rebuilt to understand everyday questions, use only the agents needed and check that the
-question was answered. It improves V4 and V5 and adds no new milestone. Final verification is pending. Phase 7 has not started.
+question was answered. It improves V4 and V5 and adds no new milestone. It was verified on 2026-12-15 and
+released as `v0.9.1`. Phase 7 has not started.
 
 Status on 2026-12-14: V5 is complete (release `v0.9.0`): forecasting (6A, planned for V2), simulation (6B) and
 what-if decisions (6C). Not started: reinforcement learning and deployment. The entry below is the earlier status.

@@ -1058,7 +1058,7 @@ That check found the new pages hidden behind "View 6 more" in the sidebar, so th
 
 ## Phase 6.1: conversational AI Manager
 
-Work in progress: the full test suite has not yet been completed on the final code.
+Complete, released as `v0.9.1`. The release check is at the end of this section.
 
 ### What was wrong
 
@@ -1123,7 +1123,28 @@ How to read this:
 
 The run exposed five general defects, since fixed: spelling repair turned "recorded" into "reorder", "slammed" was not read as a rush, added slots had no result of their own,
 bare "forecast" needed the model, and "what did we take" was unclear. One further miss (h-48) was a correct answer that a too strict pattern rejected. The same questions then gave 103 of 104.
-That is a regression check, not a held-out score.
+That is a regression check, not a held-out score. The code changed again after it, so neither score measures the released code.
 
 Driving the dashboard in a browser found more: a suggested question was read as a follow-up to the forecast before it, another suggestion needed the model, and simulated answers were labelled
 as records. All suggestions are now tested to work from rules alone.
+
+### Release check, 2026-12-15
+
+- The full suite with live Ollama at `98d1456`, the released code: 394 passed, none skipped, in 11 minutes. An earlier run the same day gave 391 passed,
+  1 failure and 2 setup errors. All three were memory allocation errors, on a computer with 0.3 GB of free disk and little free memory. Nothing was changed between the runs.
+- The dashboard code was driven against a running API on a throwaway schema, through Streamlit's test interface and not a browser. The AI Manager was the default mode, every page
+  opened without an error, and operational tables were unchanged.
+
+| Question | Agents used | Result |
+|---|---|---|
+| What are the sales expectations? | Demand | Partial: says the records are too old to forecast, shows past averages as history |
+| What can we expect next week? | Demand | Partial, as above |
+| Which ingredients are running low? | Inventory | Complete |
+| Which of them should I prioritize? | Inventory | Complete, read as a follow-up |
+| Why are orders getting delayed? | Kitchen, Staff | Partial: no cause is recorded |
+| Are we prepared for peak hours? | Inventory, Kitchen, Staff | Complete, with a list of what is not known |
+| What happens if kitchen capacity increases? | None | Asks which change to simulate |
+| 2 extra slots at the Dal range | Simulation | Complete, read as the answer to that question |
+
+- Access: no token gives 401, no membership or another restaurant gives 403, and a signed-out token gives 401. Kitchen staff cannot use the Manager or forecasts.
+  A second restaurant saw none of the first one's records, even when it sent the first one's conversation context. "Delete order 3" was refused.

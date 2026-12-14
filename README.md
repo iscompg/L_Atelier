@@ -5,7 +5,7 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 6 are complete (release `v0.9.0`). Phase 6.1 adds an AI Manager that understands everyday questions and follow-ups; it is in progress, with final verification pending.
+**Status:** Phases 1 to 6.1 are complete (release `v0.9.1`). Phase 6.1 added an AI Manager that understands everyday questions and follow-ups.
 
 ## The problem
 
@@ -190,7 +190,7 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. For `v0.9.0`, all 321 tests passed with live Ollama. The full suite has not yet been completed for Phase 6.1.
+schemas. For `v0.9.1`, all 394 tests passed with live Ollama. The test process needs about 1.2 GB of memory, besides the model.
 
 ## Evaluation
 
@@ -232,7 +232,7 @@ These results show that the stated rules are applied correctly, not that they co
 | **AI Manager** | **97** | **3 of 66** | **0** | **30 ms** |
 
 The AI assistant that built the system also wrote these questions, which favours the new Manager. The grader also rejected the wording of 8 correct refusals by the earlier
-Manager and 7 by Adaptive.
+Manager and 7 by Adaptive. The code changed after this run, so the score does not measure `v0.9.1` exactly.
 
 **Phase 6**, on newly generated cases:
 
@@ -281,7 +281,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 4 | Stateful agent, approved memory, monitoring and review | Complete |
 | 5 | Specialists, Manager Agent, collaborative planning and evaluation | Complete |
 | 6 | Demand forecasting, digital twin and what-if analysis | Complete |
-| 6.1 | Conversational AI Manager | Implemented, final verification pending |
+| 6.1 | Conversational AI Manager | Complete |
 | Later | Reinforcement learning, possibly multi-agent RL, deployment | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
