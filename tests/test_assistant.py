@@ -54,6 +54,7 @@ def topics(text, context=None):
     (REPORTED, ["sales_forecast"]), ("how much business can we expect", ["sales_forecast"]), ("are we gonna be slammed on friday", ["sales_forecast"]),
     ("sales outlook for next week", ["sales_forecast"]), ("hows buisness been", ["sales_trend"]),
     ("what sells the least", ["top_items"]), ("how is Panipuri selling", ["top_items"]), ("how did we do in march", ["sales_history"]),
+    ("What can we expect next week?", ["sales_forecast"]), ("what deliveries can we expect next week", ["suppliers"]),
     ("What are we running out of?", ["shortages"]), ("who supplies cumin", ["suppliers"]), ("who worked last week", ["staffing"]),
     ("Can the kitchen manage more orders?", ["station_load"]), ("What is causing the delay?", ["delay"]), ("Are we ready for tonight?", ["readiness"]),
     ("How can we improve operations?", ["improve"]), ("What if we have a rush?", ["what_if"]), ("show revenue and stock shortages", ["sales_history", "shortages"]),

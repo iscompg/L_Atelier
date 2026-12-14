@@ -421,6 +421,8 @@ def topics_of(text, when, records):
         return ["overview"]
     if not found and not re.search(r"\bwho\b", text, re.I) and any(w.direction == "past" and w.start for w in when) and not any(getattr(records, f) for f in Records.model_fields):
         return ["sales_history"]  # only sales are recorded by date, so "how did we do in March" can mean nothing else
+    if not found and re.search(r"\bwhat\b.{0,20}\bexpect\b", text, re.I) and any(w.direction == "future" and w.start for w in when) and not any(getattr(records, f) for f in Records.model_fields):
+        return ["sales_forecast"]  # likewise for "what can we expect next week"
     extreme, period = r"\b(?:best|worst|busiest|quietest|slowest|strongest|weakest)\b", r"\b(?:days?|weeks?|months?)\b"
     if not found and re.search(f"{extreme}.{{0,15}}{period}|{period}.{{0,15}}{extreme}", text, re.I):
         return ["sales_trend"]

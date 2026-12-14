@@ -119,6 +119,7 @@ def test_forecasts_are_never_negative():
 
 
 def test_balaji_forecast_api(db_engine, owner_client):
+    f.CACHE.clear()  # shared by the process, and other tests forecast the same records
     with db_engine.begin() as conn:
         load_sales(conn)
     with owner_client() as client:
