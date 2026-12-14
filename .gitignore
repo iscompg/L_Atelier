@@ -33,3 +33,6 @@ __pycache__/
 
 # Not licensed for redistribution, see data/README.md
 data/raw/indian_food.csv
+
+# Training outputs, reproducible with python -m rl.train
+artifacts/
