@@ -7,8 +7,8 @@ State as of 2026-12-16. The project was called L'Atelier Arora until 2026-12-13;
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` holds Phases 7A and 7B, built on `v0.9.1`. It is not pushed, merged or released. Phase 7C (multi-agent) has not started
-  and needs a review of the 7B result first.
+- `phase-7-reinforcement-learning` holds Phases 7A, 7B and 7B.1, built on `v0.9.1`. It is not merged or released. 7A and 7B were pushed on 2026-12-16;
+  7B.1 was not pushed when this was written. Multi-agent learning was assessed and is not recommended.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -63,6 +63,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 6C | `7609796` (tag `v0.9.0`) | What-if analysis: alternatives compared with no change, sent through the existing review |
 | 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`, `main`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
 | 7A, 7B | `f527b97` to `19c6742` (branch only) | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
+| 7B.1 | `939db11` onwards (branch only) | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
 
 Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, CI, containers and deployment.
 
@@ -82,7 +83,7 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/simulation.py` | Event simulator and policies. No database, no model |
 | `app/simulation_api.py` | Reads the copied records, scenarios, `/simulation` |
 | `app/what_if.py` | Alternatives, paired comparison, recommendation, `/what-if/analyse` |
-| `rl/` | Phase 7 environment, scenarios, Q-learning and training. Separate from `app/`, which must never import it |
+| `rl/` | Phase 7 experiments, separate from `app/`, which must never import it. `environment.py`, `qlearning.py`, `scenarios.py`, `train.py` for 7B; `kitchen.py` (fast state and search), `orders.py`, `order_scenarios.py`, `order_train.py` for 7B.1 |
 | `app/llm/api.py` | `/ai/*` endpoints and the `DENIED` and `WRITE` refusal patterns |
 | `app/llm/tools.py` | Tool registry, argument validation, `select` (model call) and `execute` (reports) |
 | `app/llm/agent.py`, `app/llm/routing.py`, `app/llm/coverage.py` | General agent graph, adaptive routing, unavailable-topic and department patterns |
@@ -96,7 +97,7 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
 | `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
-| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` for 7), frozen cases, oracles and recorded results |
+| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` and `rl_orders.py` for 7), frozen cases, oracles and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
 `/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}`, `/agents/assistant` (dashboard default), `/agents/manager`
@@ -158,6 +159,13 @@ database, so the role needs permission to create schemas. Set `$env:RUN_LIVE_OLL
 that call the real model.
 
 ## 6. Verified state
+
+Phase 7B.1, checked on 2026-12-16:
+
+- Full suite without the live model: 431 passed, 8 skipped (the live Ollama tests). 22 of the tests are new.
+- 600 frozen test scenarios, run once at `99c86b2`. The order-level agent minus shortest first: reward +0.16 (+0.07 to +0.26). Minus replanning: -0.01 (-0.11 to +0.09).
+- No limit broken in 14,280 test episodes. `app/`, the dashboard, migrations and dependencies are still unchanged from `v0.9.1`.
+- Checkpoints are in `artifacts/rl_orders`; `python -m rl.order_train` recreates them. The test run also needs the Phase 7B checkpoint `artifacts/rl/standard-3.json`.
 
 Phase 7A and 7B, checked on 2026-12-16:
 
@@ -268,8 +276,9 @@ The configured database role is the `postgres` superuser; use a restricted role.
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Review the Phase 7B result before any multi-agent work. The recommendation is to first let one agent choose individual orders or wait, and to
-   measure by search how far Collaborative is from the best schedule. Compare any learned policy with Collaborative, not only with FIFO.
+2. Decide whether to offer shortest first or replanning as further alternatives in what-if analysis. Test them with uncertain preparation times first. They
+   beat Collaborative in simulation without any training, but make the longest wait longer. Compare any later learned policy with replanning.
+3. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.

@@ -1244,6 +1244,7 @@ policies have made their proposals. The outputs are under 1 MB. No dependency wa
 **Limits of this result.**
 
 - Kitchens, demand and reward weights are all assumed. Nothing here says what would happen in a real restaurant.
+- Found later, in Phase 7B.1: starting stock was set from the scenario's own orders, so it hinted at future demand. The agent gained nothing from it.
 - Many scenarios are overloaded: fewer than half of the orders finish under any policy. Lighter demand was tested only in `normal`.
 - The agent can only pick among four rules. It cannot choose an order or deliberately wait, so a better schedule may exist that it cannot express.
 - Training discounts later rewards and evaluation does not, so the two goals differ slightly.
@@ -1254,3 +1255,119 @@ policies have made their proposals. The outputs are under 1 MB. No dependency wa
 **Phase 7C, multi-agent learning: not recommended yet.** More agents choosing among the same rules would meet the same ceiling. First let one agent pick
 individual orders or wait, and measure by search how far Collaborative is from the best schedule. Continue only if that gap is worth closing.
 Raw results: `evaluations/results_7b_20261215T195631Z.csv` and the matching summary, at `84c55b0`.
+
+## Phase 7B.1: choosing individual orders
+
+Phase 7B could only pick among four rules. This phase asked whether better schedules exist, and then let an agent choose the orders itself.
+
+```powershell
+python -m evaluations.rl_orders --feasibility   # search against the policies, about 2.5 minutes
+python -m rl.order_train                        # five seeds, about 12 minutes on one core, to artifacts/rl_orders (ignored by Git)
+python -m evaluations.rl_orders                 # validation, then the frozen test set, about 4 minutes
+python -m pytest -q tests/test_rl_orders.py
+```
+
+### Summary
+
+- **Better schedules exist.** On light, moderate and busy kitchens the best schedule found is worth +0.78 (+0.62 to +0.93) more reward than Collaborative.
+- **Simple changes capture 40 to 50% of what was found.** On the test set, starting the shortest order first gains +0.63 over Collaborative, and replanning the visible queue by search gains +0.80. Neither needs training.
+- **The agent learned something, but not enough.** It beats the strongest rule, shortest first, by +0.16 (+0.07 to +0.26). Against replanning it is level: -0.01 (-0.11 to +0.09).
+- **It is not a candidate for integration.** The rule fixed beforehand required beating both.
+- **Multi-agent learning is not recommended.** See the end of this section.
+
+### Scenarios
+
+`rl/order_scenarios.py` replaces the Phase 7B generator, which stays unchanged for its own results. The audit found two faults there:
+
+- **Starting stock gave away future demand.** It was a multiple of what the scenario's own orders would use. Its correlation with later use was 0.68. Stock is now planned from
+  ordinary expected demand, and the correlation is 0.01 (0.09 between the ingredients of one kitchen, against 0.65).
+- **Most kitchens were overloaded.** Load is now the expected use of the busiest station: light 50%, moderate 70%, busy 90%, overloaded 130%, and 80% for the stock and staffing shortages.
+
+The Phase 7B conclusion stands: its agent found no advantage even with that information, and on these scenarios it also does not beat Collaborative.
+
+### Is there room for improvement?
+
+`rl/kitchen.py` keeps a fast copy of the simulator's state for search. Every schedule it finds is replayed through the real Simulator and must give the same reward. Search is told the future, so its results are
+bounds and not policies. A development run of 600 full-size and 240 small kitchens:
+
+- **Exhaustive search (small kitchens, up to 20 orders).** The optimum was proven in 228 of 240. Collaborative was already optimal in 141 of those, shortest first in 148 and replanning in 182.
+- **Beam search (all sizes, approximate).** It had found the proven optimum in 226 of the 228. On larger kitchens nothing proves how close it is, so the room may be larger than shown.
+
+| Load | Best found | Shortest first | Replanning | Best found: completed | Best found: mean wait |
+|---|---:|---:|---:|---:|---:|
+| Light | +0.26 | +0.09 | +0.18 | +0.05 | -0.8 min |
+| Moderate | +0.84 | +0.33 | +0.59 | +0.29 | -0.9 min |
+| Busy | +1.23 | +0.52 | +0.87 | +0.41 | -1.3 min |
+| Overloaded | +3.03 | +1.74 | +1.99 | +1.15 | -1.7 min |
+| Stock short | +2.25 | +0.42 | +0.35 | +0.76 | -1.8 min |
+| Staff short | +1.69 | +0.57 | +0.95 | +0.54 | -1.3 min |
+
+All columns are differences from Collaborative; the first three are reward. The amounts are modest: in a busy kitchen, perfect knowledge of the evening completes 0.4 more orders.
+
+### Environment and learning
+
+`rl/orders.py`. At a decision point at least one waiting order can start. The agent starts one, and is asked again at the same moment, or it waits for the next event.
+
+- **Choices.** Up to 12 orders, the six oldest and six shortest that can start, plus waiting. Unused rows are masked.
+- **Waiting on purpose** is limited to 15 minutes for each order that could start. After that, waiting is no longer offered while that order can still start.
+- **Features.** 15 describe the choice: waiting time, preparation time, stations, share of scarce stock, queue pressure, orders it would displace and so on. Eight describe the moment.
+  Future arrivals, deliveries and staffing changes are never included, and a test checks this.
+- **Limits.** Every start goes through `Simulator.apply`, as before. The reward is the Phase 7B one.
+- **Algorithm.** Approximate policy iteration. At sampled moments every choice is tried on the same simulated future and the current policy finishes the episode. A network of 32 hidden units learns
+  how much each choice gained or lost. The agent leaves the previous policy's choice only for a predicted gain above 0.2. It starts from shortest first and runs two rounds of 9,000 scenarios.
+  The number of choices varies, which a table cannot represent. scikit-learn was already installed; nothing was added.
+
+### Results on 600 frozen test scenarios
+
+| Policy | Reward | Completed | Completion | Mean wait | 90th pct. wait | Longest wait | Unfinished | Over 60 min |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| FIFO | -3.93 | 10.26 | 66.6% | 22.8 min | 45.5 min | 50.8 min | 5.71 | 1.58 |
+| Feasible first | -0.33 | 11.14 | 70.8% | 18.6 min | 43.7 min | 50.7 min | 4.83 | 1.23 |
+| Collaborative | -0.23 | 11.17 | 70.9% | 18.5 min | 43.9 min | 51.5 min | 4.80 | 1.27 |
+| Collaborative, protect stock | -1.56 | 10.84 | 68.7% | 20.1 min | 46.2 min | 53.5 min | 5.13 | 1.44 |
+| Phase 7B Q-learning | -0.31 | 11.15 | 70.8% | 18.6 min | 43.9 min | 51.1 min | 4.82 | 1.26 |
+| Least slot time first | 0.08 | 11.32 | 71.8% | 17.6 min | 48.7 min | 63.9 min | 4.65 | 1.52 |
+| Shortest first | 0.40 | 11.38 | 72.1% | 17.4 min | 47.1 min | 59.6 min | 4.58 | 1.41 |
+| **Replanning the visible queue** | 0.57 | 11.41 | 72.2% | 17.6 min | 44.6 min | 55.1 min | 4.56 | 1.21 |
+| **Order-level agent** | 0.56 | 11.43 | 72.4% | 17.5 min | 46.1 min | 58.4 min | 4.54 | 1.31 |
+| Best schedule found, knows the future | 1.32 | 11.68 | 73.7% | 17.0 min | 44.8 min | 56.5 min | 4.29 | 1.16 |
+
+"Oldest feasible order" is the same rule as feasible first, which a test confirms, so it has no row of its own.
+
+- **Against Collaborative** the agent gains +0.79 (+0.62 to +0.96), 0.26 more orders and one minute less mean wait. Starting shortest first already gives most of that.
+- **Some customers wait longer.** The agent's longest wait is 7 minutes above Collaborative's and its 90th percentile 2.2 minutes above. Replanning has the same reward with fewer long waits: 0.10 fewer orders
+  over 60 minutes and 3.3 minutes less for the longest.
+- **Where learning helped.** With stock short the agent beats replanning by +0.58 (+0.20 to +0.96). On development kitchens it left shortest first in 175 of 929 decisions there:
+  87 times to wait, and 88 times for another order, which in 75 cases took a smaller share of the scarcest stock. It is slightly behind at light, moderate and busy loads.
+  This is one of six conditions, looked at afterwards.
+- **Unseen conditions** (300 scenarios): level with shortest first, -0.01 (-0.09 to +0.07), and worse than replanning, -0.14 (-0.23 to -0.05). The gain over simple rules did not carry over.
+- **Demo restaurant** (120 runs): +5.8 over Collaborative, level with shortest first and replanning. Most of it comes from `combined`, where all three gain about 30.
+- **Training seeds.** All five beat shortest first (+0.13 to +0.18, every interval above zero) and none differs from replanning (-0.04 to +0.00).
+- **Limits:** none broken in 14,280 test episodes or 6,720 feasibility schedules.
+- **Cost.** Training took about 2.5 minutes a seed and 300 MB of memory. A decision takes 0.05 ms for the agent and 0.8 ms for replanning. The checkpoints are 200 KB.
+
+### Limits of this result
+
+- Everything is synthetic. Preparation times are exact in the simulator and never are in a kitchen. Shortest first, replanning and the agent all rely on them, so their advantage would shrink by an unknown amount.
+- The period has a fixed end that the planner and the agent know. Some of their gain comes from choosing work that still finishes in time.
+- The reward weights are assumed. Other weights would change how much a long wait matters, and were not tested again here.
+- Phase 7B.1 settings were developed on throwaway seeds: two data sizes, two network sizes, two starting rules, and a few margins. The test set was scored once and nothing was changed afterwards.
+
+### Multi-agent learning: not recommended
+
+Cooperative agents need separate decisions, goals that can conflict, and something to gain by coordinating.
+
+| Possible agent | Own decision here? | Own goal that the records support? |
+|---|---|---|
+| Kitchen scheduling | Yes, which order starts | Yes, completion and waiting |
+| Inventory allocation | No. Starting an order is what allocates its stock | No. There is no replenishment cost, spoilage or shortage cost |
+| Staffing | No. Only a minimum headcount exists | No. Skills and productivity are not recorded |
+
+Splitting one decision between two agents with the same reward adds a coordination problem and no new ability. The room left is also small: 0.76 reward between the agent and a
+schedule that knows the future, and part of that can never be reached without knowing it. Scarce stock is the one place where learning helped, and one agent handles it.
+
+**Recommendation.** Stop the learning track here. If anything is taken further, take replanning or shortest first. They need no training and can be explained. Offer them first as further alternatives in what-if
+analysis, with the existing human approval, after testing them with uncertain preparation times. Return to multi-agent learning only if the restaurant records purchasing costs and lead times, spoilage, or staff
+skills, so that a second agent would have a real decision and a goal of its own.
+
+Raw results: `evaluations/results_7b1_*.csv` and the matching summaries, at `e16f218` (feasibility) and `99c86b2` (test).

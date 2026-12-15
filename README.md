@@ -247,6 +247,10 @@ Manager and 7 by Adaptive. The code changed after this run, so the score does no
 strongest existing policy (reward +0.04, 95% interval -0.06 to +0.15). It beat first-come, first-served, but so does that policy. It stays an experiment and is not used
 by the application.
 
+**Phase 7B.1**, an agent that chooses individual orders, on 600 new synthetic scenarios: better than the strongest simple rule (shortest order first) by 0.16 reward
+(95% interval 0.07 to 0.26), but level with replanning the visible queue by search, which needs no training (-0.01, -0.11 to +0.09). Both complete about 2% more orders than the existing
+Collaborative policy, and the longest wait is longer. Also an experiment only.
+
 The Balaji forecast intervals were built for 80% coverage and reached 73%. These results test the software against its own
 assumptions, not against a real kitchen.
 
@@ -288,7 +292,8 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 6 | Demand forecasting, digital twin and what-if analysis | Complete |
 | 6.1 | Conversational AI Manager | Complete |
 | 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; not released |
-| Later | Multi-agent RL if a later study supports it, deployment | Not started |
+| 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; not released |
+| Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
 

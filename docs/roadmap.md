@@ -12,8 +12,9 @@
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
 Status on 2026-12-16: V6 has been built and evaluated on the branch `phase-7-reinforcement-learning`, and is not released. A single Q-learning agent matched the strongest
-existing heuristic and did not beat it, so no learned policy is in use. Multi-agent learning has not started. It waits for a review of this
-result and, as recommended in [phases.md](phases.md), for evidence that a better schedule exists.
+existing heuristic and did not beat it, so no learned policy is in use. Phase 7B.1 then let an agent choose
+individual orders. It beat the strongest simple rule but not a planner that needs no training, so it is not in use either. Multi-agent learning is not recommended: the records
+give a second agent no decision or goal of its own. See [phases.md](phases.md).
 
 Phase 6.1, also on 2026-12-14: the AI Manager was rebuilt to understand everyday questions, use only the agents needed and check that the
 question was answered. It improves V4 and V5 and adds no new milestone. It was verified on 2026-12-15 and
