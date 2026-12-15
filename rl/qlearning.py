@@ -90,8 +90,10 @@ def train(config=Config(), weights=Weights(), progress=None, every=500, families
     """Learn from synthetic episodes. Returns (agent, metrics).
 
     With `reference`, each step's reward has subtracted from it what feasible-first earned over the same minutes of the same
-    episode. No action changes that amount, so the ranking of actions is unchanged, while most of the noise from random
-    arrivals cancels. It affects the training signal only. The agent never observes it and evaluation does not use it.
+    episode. No action changes that amount, so over a whole episode it cancels exactly without discounting, and most of the noise
+    from random arrivals goes with it. With discounting it is credited at step starts, which depend on the actions, so the
+    ranking of actions can shift slightly. It affects the training signal only. The agent never observes it and evaluation
+    does not use it.
     """
     agent, env, rng = QAgent(config, weights), SchedulingEnv(weights), random.Random(config.seed)
     base, metrics, window = SchedulingEnv(weights), [], []
