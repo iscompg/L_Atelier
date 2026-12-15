@@ -243,6 +243,10 @@ Manager and 7 by Adaptive. The code changed after this run, so the score does no
 | Simulator, 120 random kitchens | Matches an independent calculation, after a first run that found and led to one bug fix |
 | What-if, 48 synthetic restaurants | 19 recommendations, all better on new seeds; 5 clear gains missed; 10 sent to a person |
 
+**Phase 7**, a Q-learning agent that picks among the four scheduling policies, on 360 new synthetic scenarios: no measurable gain over the
+strongest existing policy (reward +0.04, 95% interval -0.06 to +0.15). It beat first-come, first-served, but so does that policy. It stays an experiment and is not used
+by the application.
+
 The Balaji forecast intervals were built for 80% coverage and reached 73%. These results test the software against its own
 assumptions, not against a real kitchen.
 
@@ -262,6 +266,7 @@ original commit hashes, listed in [docs/commit-map.md](docs/commit-map.md).
 ```text
 app/            API, operations, analytics, forecasting, simulation, access control and monitoring
 app/llm/        Assistant modes, specialists, Manager Agent and collaborative planning
+rl/             Reinforcement learning experiments in the simulator, separate from the API
 dashboard/      Streamlit pages
 migrations/     Alembic database migrations
 evaluations/    Frozen cases, runners, checks and recorded results
@@ -282,7 +287,8 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 5 | Specialists, Manager Agent, collaborative planning and evaluation | Complete |
 | 6 | Demand forecasting, digital twin and what-if analysis | Complete |
 | 6.1 | Conversational AI Manager | Complete |
-| Later | Reinforcement learning, possibly multi-agent RL, deployment | Not started |
+| 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; not released |
+| Later | Multi-agent RL if a later study supports it, deployment | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
 

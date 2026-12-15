@@ -1148,3 +1148,109 @@ as records. All suggestions are now tested to work from rules alone.
 
 - Access: no token gives 401, no membership or another restaurant gives 403, and a signed-out token gives 401. Kitchen staff cannot use the Manager or forecasts.
   A second restaurant saw none of the first one's records, even when it sent the first one's conversation context. "Delete order 3" was refused.
+
+## Phase 7A: reinforcement learning environment
+
+`rl/environment.py` turns the Phase 6B simulator into a learning problem. It adds no second simulator: every order starts through
+`Simulator.apply`, which enforces stock, slot and staffing limits. Nothing in `app/` imports `rl/`, and `rl/` opens no database.
+
+**Formulation.** A partially observable semi-Markov decision process. The hidden state is the whole simulator, including future arrivals,
+deliveries and staffing changes. At a decision point the agent names one of the four existing policies and that policy's orders are
+started. Time then runs to the next point where the policies disagree. Where they agree, the work is started without asking.
+An episode always lasts the whole scenario, so no action can end it early or loop.
+
+**Actions.** FIFO, feasible first, collaborative, and collaborative with stock protection. There is no separate wait action.
+Choosing stock protection or FIFO can already hold work back, and time moves on after every choice. All four are always safe, so the mask only closes at the end of the episode.
+
+**Observation.** 19 numbers, each divided by a fixed scale and clipped to 0..1. The scales are in `FEATURES`.
+
+| Group | Features |
+|---|---|
+| Time and queue | Time left, orders waiting and preparing, oldest and mean wait, arrivals in the last 30 minutes |
+| Stations | Slots in use, busiest station, full stations, queue per slot at the most demanded station |
+| Stock | Share of waiting orders with ingredients on hand, lowest cover for the queue, ingredients below reorder level |
+| Staff | Available against the minimum, whether every minimum is met |
+| Choices | How many orders each policy would start now |
+
+**Access to the future.** The audit found one policy with privileged access. The simulator's FIFO keeps a place for an order that a scheduled delivery will
+rescue. Here FIFO cannot see deliveries either. The effect was too small to measure: -0.07 completed orders (-0.17 to +0.04).
+
+**Reward.** Computed from arrival, start and finish times only.
+
+| Part | Weight |
+|---|---|
+| Each completed order | +1 |
+| Each order unfinished at the end | -1 |
+| Each minute an order waits | -1/60 |
+| Each minute it waits beyond 30 | a further -1/60 |
+| Busy slot-hours | 0; available for the sensitivity check only, because it would pay for choosing slow dishes |
+
+The weights and the 30 minutes are assumptions; the restaurant records no target. Delaying work only adds cost, long waits cost more than short
+ones, and the end penalty cannot be avoided. Breaking a limit is not penalised because it is impossible.
+
+## Phase 7B: tabular Q-learning
+
+```powershell
+python -m rl.train            # eight runs, about 45 minutes on one CPU core, to artifacts/rl (ignored by Git)
+python -m evaluations.rl      # scores the checkpoints, about 7 minutes; needs a clean tree
+python -m pytest -q tests/test_rl.py
+```
+
+**Method** (`rl/qlearning.py`). Eight features are cut into 1,296 possible states, of which 360 to 380 were visited. Each run has 10,000 synthetic
+episodes from `rl/scenarios.py`. The learning rate starts at 0.5 and falls with visits. The discount is 0.995 per simulated minute. Exploration falls
+from 100% to 5% over the first 70%. One step updates every action that would have started the same orders.
+The training signal is the reward minus what feasible first earned on the same episode, which removes noise. Evaluation uses the plain reward and no exploration.
+
+**Protocol**, fixed in `a55970e` before training. Training, validation and test seeds do not overlap. The strongest existing policy and the best of five training seeds
+were both picked on validation. The agent counts as better only if the paired 95% interval of its test reward minus that policy's is above zero.
+
+### Result: no improvement over the strongest existing policy
+
+Collaborative was the strongest on validation. On 360 test scenarios the agent scored **+0.04 (-0.06 to +0.15)** against it: the two cannot be told apart.
+
+| 360 test scenarios | Reward | Completed | Completion | Mean wait | 90th pct. wait | Unfinished | Waited over 60 min |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| FIFO | -52.80 | 10.77 | 34.7% | 40.9 min | 73.3 min | 24.73 | 10.75 |
+| Random | -36.44 | 14.97 | 44.9% | 33.6 min | 69.8 min | 20.53 | 7.95 |
+| Feasible first | -35.74 | 15.17 | 45.5% | 33.1 min | 69.4 min | 20.34 | 7.85 |
+| Collaborative, protect stock | -38.06 | 14.56 | 43.8% | 34.1 min | 71.7 min | 20.94 | 8.31 |
+| **Collaborative** | -34.83 | 15.40 | 46.2% | 32.5 min | 70.4 min | 20.11 | 7.78 |
+| What-if analysis, told the true arrival rate | -34.80 | 15.41 | 46.2% | 32.5 min | 70.4 min | 20.09 | 7.78 |
+| Q-learning | -34.78 | 15.42 | 46.2% | 32.5 min | 70.4 min | 20.08 | 7.78 |
+
+- **It mostly learned to copy Collaborative.** The orders it started differed in 4% of decisions. It clearly beats FIFO (+18.0), random (+1.7) and feasible
+  first (+0.95), but so does Collaborative.
+- **No condition stood out.** The interval includes zero in all six test conditions.
+- **Unseen conditions** (larger kitchens, time per portion, surprise deliveries; 180 scenarios): -0.04 (-0.22 to +0.14).
+- **Training seeds:** the five scored -0.15 to +0.04 and every interval includes zero. The one reported was the best on validation.
+- **Other reward weights:** completion only, triple waiting cost, and paid utilization gave -0.03, -0.06 and -0.14. Every interval includes zero.
+- **Limits:** none broken in 7,260 episodes, including random choices.
+
+**Demo restaurant**, six presets with 20 seeds each: +0.12 (-1.23 to +1.48) overall, which hides two opposite results. The agent was worse than Collaborative
+in five presets, by 1.2 to 4.2, and better in `combined` by 11.8. That gain should not be relied on. Only one of the five training seeds shows it, the other
+four scored between 2.3 lower and 0.2 lower, and random choice also gains 7.5 there. It comes from holding orders back through stock protection. Across the
+six presets, 31% of the agent's decisions differ from Collaborative, against 4% on the test set.
+
+**Why there was little to learn.** Picking the best fixed policy for each test scenario with hindsight would add at most 0.4 reward in any condition. The actions are four rules that usually start
+almost the same work.
+
+**DQN: not built.** At 1,329 decision points every action was tried on the same future. Choosing from all 19 features with gradient boosting gained -0.03 (-0.07 to 0.00), and from the table's
+states -0.01 (-0.04 to +0.02). Even perfect knowledge of the future gained only +0.19 for one changed decision. A richer state did not help, so a neural network
+has no case here. These intervals treat points from one episode as independent and are somewhat too narrow.
+
+**Resources.** Training took 43 minutes for all eight runs on one core with 58 MB of memory; evaluation took 7 minutes and 317 MB. Choosing an action takes 6 microseconds at the median, after the four
+policies have made their proposals. The outputs are under 1 MB. No dependency was added and the GPU was not used. Two runs repeated from scratch gave identical tables.
+
+**Limits of this result.**
+
+- Kitchens, demand and reward weights are all assumed. Nothing here says what would happen in a real restaurant.
+- Many scenarios are overloaded: fewer than half of the orders finish under any policy. Lighter demand was tested only in `normal`.
+- The agent can only pick among four rules. It cannot choose an order or deliberately wait, so a better schedule may exist that it cannot express.
+- Training discounts later rewards and evaluation does not, so the two goals differ slightly.
+- One setting of the learning parameters was trained. It was not tuned after the result.
+
+**Use.** The learned policy is not available in the API, the dashboard or what-if analysis, and nothing should adopt it.
+
+**Phase 7C, multi-agent learning: not recommended yet.** More agents choosing among the same rules would meet the same ceiling. First let one agent pick
+individual orders or wait, and measure by search how far Collaborative is from the best schedule. Continue only if that gap is worth closing.
+Raw results: `evaluations/results_7b_20261215T195631Z.csv` and the matching summary, at `84c55b0`.

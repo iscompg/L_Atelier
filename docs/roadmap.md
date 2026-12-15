@@ -11,9 +11,13 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
+Status on 2026-12-16: V6 has been built and evaluated on the branch `phase-7-reinforcement-learning`, and is not released. A single Q-learning agent matched the strongest
+existing heuristic and did not beat it, so no learned policy is in use. Multi-agent learning has not started. It waits for a review of this
+result and, as recommended in [phases.md](phases.md), for evidence that a better schedule exists.
+
 Phase 6.1, also on 2026-12-14: the AI Manager was rebuilt to understand everyday questions, use only the agents needed and check that the
 question was answered. It improves V4 and V5 and adds no new milestone. It was verified on 2026-12-15 and
-released as `v0.9.1`. Phase 7 has not started.
+released as `v0.9.1`.
 
 Status on 2026-12-14: V5 is complete (release `v0.9.0`): forecasting (6A, planned for V2), simulation (6B) and
 what-if decisions (6C). Not started: reinforcement learning and deployment. The entry below is the earlier status.
