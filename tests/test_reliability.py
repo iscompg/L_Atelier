@@ -1,5 +1,6 @@
 """Phase 8D: sign-in protection, access changes, request limits, outages and diagnostics."""
 import logging
+import re
 import secrets
 
 import pytest
@@ -7,6 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from app import auth, diagnostics
+from app.db import ROOT
+from app.forecasting import TIMEZONE, local_today
 from app.llm.ollama import Ollama, ProviderError
 from app.main import create_app
 from tests.test_onboarding import account
@@ -151,3 +154,31 @@ def test_upgrade_from_the_released_schema_keeps_every_row():
         with admin.begin() as conn:
             conn.exec_driver_sql(f"DROP SCHEMA {schema} CASCADE")
         admin.dispose()
+
+
+def test_each_request_is_logged_with_its_time_and_without_its_contents(db_engine, caplog):
+    with caplog.at_level(logging.INFO, "uvicorn.error"), TestClient(create_app(db_engine)) as client:
+        client.get("/orders/123?question=secret")
+        client.post("/auth/login", json={"username": "somebody", "password": "a wrong password"})
+    lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("request ")]
+    assert re.fullmatch(r"request POST /auth/login 401 \d+ ms", lines[-1]) and len(lines) == 2
+    assert not re.search("secret|somebody|123|wrong", " ".join(lines))
+
+
+def test_pilot_metrics_query(db_engine, owner_client):
+    """docs/pilot_metrics.sql must run on the current schema and count only what was recorded."""
+    with owner_client() as client:
+        order = client.post("/orders", json={"items": [{"menu_id": 3, "quantity": 1}]}).json()["order_id"]
+        for status in ("preparing", "completed"):
+            assert client.patch(f"/orders/{order}/status", json={"status": status}).status_code == 200
+    sql = re.sub(r"^--.*$", "", (ROOT / "docs" / "pilot_metrics.sql").read_text(encoding="utf-8"), flags=re.M)
+    today = local_today()
+    for name, value in {"restaurant": 1, "since": today, "until": today, "tz": TIMEZONE}.items():
+        sql = sql.replace(f":'{name}'", f"'{value}'")
+    with db_engine.connect() as conn:
+        raw = conn.connection.driver_connection
+        for statement in filter(str.strip, sql.split(";")[1:3]):
+            rows = raw.execute(statement).fetchall()
+    found = {metric: (value, records) for metric, value, records in rows}
+    assert found["preparation, mean minutes"][1] == 1 and found["wait before start, longest"][1] == 1
+    assert found["recommendations approved, percent of reviewed"] == (None, 0)

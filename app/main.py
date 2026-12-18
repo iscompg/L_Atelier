@@ -1,5 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
+from time import perf_counter
 from datetime import datetime, timezone
 from sqlalchemy import text
 from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as PoolTimeout
@@ -19,6 +20,7 @@ from app.db import database_engine
 from app.analytics import router as analytics_router
 from app.operations import router, start_preparation
 
+LOG = logging.getLogger("uvicorn.error")  # the server's own log, so nothing extra has to be set up
 MAX_BODY = 4_000_000  # bytes; the largest allowed upload is 1 MiB, sent as base64
 
 class OrderLine(BaseModel):
@@ -85,7 +87,13 @@ def create_app(engine=None):
         length = request.headers.get("content-length", "0")
         if not length.isdigit() or int(length) > MAX_BODY or "chunked" in request.headers.get("transfer-encoding", "").lower():
             return JSONResponse({"detail":"Request too large or without a length."}, status_code=413)
-        response = await call_next(request)
+        began, status = perf_counter(), 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+        finally:  # the route's pattern, never the path, query or body, which can hold names and questions
+            route = getattr(request.scope.get("route"), "path", "unknown")
+            LOG.info("request %s %s %s %.0f ms", request.method, route, status, 1000 * (perf_counter() - began))
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"
         return response
