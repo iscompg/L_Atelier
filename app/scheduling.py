@@ -7,30 +7,40 @@ changes, and it never learns the true duration of a running order before it fini
 Simulator.apply.
 
 Replanning searches the visible queue for a good order, as if no more orders were coming. It is a port of the Phase 7B.1
-research planner, made work-conserving: it never leaves a slot empty on purpose. Its search has a fixed budget counted in
-search steps, so a run repeats exactly. Past the budget it falls back to shortest first for that decision.
+research planner, made work-conserving: it never leaves a slot empty on purpose. It plans at most the PLANNED oldest waiting
+orders, and its search has a fixed budget counted in feasibility checks, so a run repeats exactly whatever the computer. Past the
+budget it falls back to shortest first for that decision.
 """
 import heapq
 
 from app.llm.planning import fits
 
+
 AGE_MINUTES = 30  # waiting after which an order goes ahead of shorter ones; assumed, nothing is recorded
 WIDTH = 3  # plans kept at each step of the search
-BUDGET = 2000  # partial plans finished per decision before falling back
+BUDGET = 20_000  # orders checked for a free slot and stock, over every plan the search tries, before falling back
+PLANNED = 40  # oldest waiting orders a plan covers, the same as DECISION_QUEUE in app.simulation
 # The plan's objective, per order: +1 if it finishes within the period, -1 if not; minus 1/60 for each minute waiting and a further
 # 1/60 for each minute beyond AGE_MINUTES. The same assumed weights as the Phase 7 research.
 OVERDUE = AGE_MINUTES * 60
+
+
+def _fill(sim, keys):
+    """Each listed order that still fits next to those already chosen, in the order listed. Only chosen orders use resources, so
+    each check needs only them."""
+    records, picked = sim.records(), {}
+    for key in keys:
+        item = sim.waiting[key]
+        if key not in picked and not item.unknown and fits(records, [*picked.values(), item], {**dict.fromkeys(picked, 1), key: 1}):
+            picked[key] = item
+    return list(picked)
 
 
 def _greedy(sim, key):
     """Start orders in `key` order, each one that still fits next to those already chosen."""
     if not sim.staffed():
         return []
-    records, items, chosen = sim.records(), list(sim.waiting.values()), {}
-    for item in sorted(items, key=key):
-        if not item.unknown and fits(records, items, {**chosen, item.id: 1}):
-            chosen[item.id] = 1
-    return list(chosen)
+    return _fill(sim, [item.id for item in sorted(sim.waiting.values(), key=key)])
 
 
 def _ranked(sim):
@@ -58,14 +68,14 @@ def shortest_first_aging(sim):
 
 class _Plan:
     """What the kitchen can see now, as numbers, for search. Never holds future events."""
-    __slots__ = ("end", "clock", "orders", "free", "stock", "waiting", "running", "total", "log")
+    __slots__ = ("end", "clock", "orders", "free", "stock", "waiting", "running", "total", "log", "work")
 
     @classmethod
     def of(cls, sim):
         p = cls()
-        p.end, p.clock, p.total, p.log = sim.end, sim.clock, 0.0, None
+        p.end, p.clock, p.total, p.log, p.work = sim.end, sim.clock, 0.0, None, [0]
         p.orders, p.waiting = {}, []
-        for key, item in sim.waiting.items():
+        for key, item in list(sim.waiting.items())[:PLANNED]:
             if item.unknown:
                 continue  # cannot start; it costs the same in every plan
             p.orders[key] = (sim.orders[key]["arrived"], tuple(item.stations), sim._length(sim.orders[key]["lines"]),
@@ -86,7 +96,7 @@ class _Plan:
 
     def copy(self):
         p = _Plan()
-        p.end, p.clock, p.orders, p.total, p.log = self.end, self.clock, self.orders, self.total, self.log
+        p.end, p.clock, p.orders, p.total, p.log, p.work = self.end, self.clock, self.orders, self.total, self.log, self.work
         p.free, p.stock, p.waiting, p.running = dict(self.free), dict(self.stock), self.waiting[:], self.running[:]
         return p
 
@@ -97,6 +107,7 @@ class _Plan:
         return (1 if done else -1) - waited / 60 - max(waited - AGE_MINUTES, 0) / 60
 
     def startable(self):
+        self.work[0] += len(self.waiting)
         out = []
         for key in self.waiting:
             _, stations, _, uses = self.orders[key]
@@ -142,10 +153,11 @@ class _Plan:
         return out[::-1]
 
 
-def _search(root, width=WIDTH, budget=BUDGET):
+def _search(root, width=WIDTH, budget=None):
     """Best plan found, or None when the budget runs out."""
+    budget = budget or BUDGET
     best = root.copy().finish()
-    frontier, used = [root], 1
+    frontier = [root]
     while frontier:
         seen = {}
         for p in frontier:
@@ -164,8 +176,7 @@ def _search(root, width=WIDTH, budget=BUDGET):
             for n in following:
                 state = (n.clock, frozenset(n.waiting), tuple(sorted((f, s) for f, _, s in n.running)), tuple(n.stock.values()))
                 if state not in seen:
-                    used += 1
-                    if used > budget:
+                    if root.work[0] > budget:
                         return None
                     done = n.copy().finish()
                     seen[state] = (done.total, len(seen), n)
@@ -187,15 +198,9 @@ def replanning(sim):
         return shortest_first(sim)
     order = [key for _, key in plan.schedule()]
     now = [key for at, key in plan.schedule() if at == sim.clock]
-    records, items, chosen = sim.records(), list(sim.waiting.values()), {}
-    # Work-conserving: if the plan holds everything back, start what it starts first; then whatever still fits, in plan order.
-    for key in now or order:
-        if fits(records, items, {**chosen, key: 1}):
-            chosen[key] = 1
-    for key in order:
-        if key not in chosen and fits(records, items, {**chosen, key: 1}):
-            chosen[key] = 1
-    return list(chosen)
+    # Work-conserving: what the plan starts now, then whatever still fits in plan order, then the orders beyond the plan, shortest first.
+    rank = _ranked(sim)
+    return _fill(sim, [*now, *order, *sorted((k for k in sim.waiting if k not in root.orders), key=rank.get)])
 
 
 STRATEGIES = {"shortest_first": shortest_first, "shortest_first_aging": shortest_first_aging, "replanning": replanning}

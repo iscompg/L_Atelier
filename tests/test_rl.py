@@ -211,4 +211,4 @@ def test_learning_code_is_separate_from_the_application():
     code = "import sys, rl.train; bad = [m for m in ('app.db', 'app.main', 'app.llm.ollama') if m in sys.modules]; print(bad)"
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     assert out == "[]"
-    assert set(POLICIES) == set(ACTIONS)
+    assert set(POLICIES) == {*ACTIONS, "replanning"}  # replanning is a search over the visible queue, not a learned policy (Phase 7C)

@@ -6,10 +6,10 @@ from dashboard.api import APIError, request
 
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 MEASURES = {"completed": "Completed orders", "throughput_per_hour": "Completed per hour", "mean_wait": "Mean wait (min)",
-            "p90_wait": "90th percentile wait (min)", "blocked_at_end": "Blocked at end", "shortage_ingredients": "Short ingredients",
+            "p90_wait": "90th percentile wait (min)", "max_wait": "Longest wait (min)", "blocked_at_end": "Blocked at end", "shortage_ingredients": "Short ingredients",
             "below_reorder": "Below reorder level", "kitchen_utilization": "Kitchen use %", "hard_violations": "Hard limits broken"}
 POLICIES = {"fifo": "Strictly by arrival (FIFO)", "feasible_first": "Oldest order that fits", "collaborative": "As many orders as possible",
-            "collaborative_protect_stock": "Protect stock"}
+            "collaborative_protect_stock": "Protect stock", "replanning": "Replanning (search)"}
 
 
 def show(value):

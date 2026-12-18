@@ -259,4 +259,4 @@ def test_digital_twin_page(db_engine, owner_client, owner_credentials, monkeypat
         next(b for b in app.button if b.label == "Simulate").click().run()
         assert not app.exception and not app.error and "assumed conditions" in app.warning[0].value
         table = next(d.value for d in app.dataframe if "Measure" in d.value.columns)
-        assert list(table.columns) == ["Measure", "FIFO", "Feasible first", "Collaborative", "Collaborative, protect stock"]
+        assert list(table.columns) == ["Measure", "FIFO", "Feasible first", "Collaborative", "Collaborative, protect stock", "Replanning"]

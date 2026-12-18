@@ -6,8 +6,8 @@ from dashboard.api import APIError, request
 
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 LABELS = {"fifo": "FIFO", "feasible_first": "Feasible first", "collaborative": "Collaborative",
-          "collaborative_protect_stock": "Collaborative, protect stock"}
-METRICS = {"completed": "Completed", "throughput_per_hour": "Completed per hour", "mean_wait": "Mean wait (min)", "p90_wait": "90th percentile wait (min)",
+          "collaborative_protect_stock": "Collaborative, protect stock", "replanning": "Replanning"}
+METRICS = {"completed": "Completed", "throughput_per_hour": "Completed per hour", "mean_wait": "Mean wait (min)", "p90_wait": "90th percentile wait (min)", "max_wait": "Longest wait (min)",
            "mean_completion": "Mean completion (min)", "waiting_at_end": "Waiting at end", "blocked_at_end": "Blocked at end",
            "shortage_ingredients": "Short ingredients", "below_reorder": "Below reorder level", "kitchen_utilization": "Kitchen use %",
            "hard_violations": "Hard limits broken"}
