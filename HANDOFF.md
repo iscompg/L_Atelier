@@ -3,11 +3,12 @@
 State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
-- Phases 1 to 7 are complete and merged into `main`. Latest release: `v0.10.0`.
+- Phases 1 to 8 are complete and merged into `main`. Latest release: `v0.11.0`.
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
-- `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. Not pushed, merged or released. It needs migration 0009, which is **not**
-  applied to the configured database; see [docs/operations.md](docs/operations.md).
+- `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. It was merged through pull request #3 (`e1ba292`) and
+  released as `v0.11.0`.
+- **The configured database is still at migration 0008, and `v0.11.0` needs 0009.** Do not start the API or the worker on it before the upgrade in [docs/operations.md](docs/operations.md).
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
 - `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It was merged through pull request #2 and released as `v0.10.0`.
   7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
@@ -67,7 +68,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 7A, 7B | `f527b97` to `19c6742` | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
 | 7B.1 | `939db11` to `c0688a3` | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
 | 7C | `0df416d` to `647d1ba` (released in `v0.10.0`) | Replanning tested with uncertain preparation times and added to the digital twin, what-if, the Manager and a new page |
-| 8 | `32597c7` to the end of `phase-8-production-readiness` | Recorded order times, deliveries and waste; imports of past data; data quality, calibration readiness and replay; sign-in protection, outage handling, CI, backup test, pilot guide |
+| 8 | `b3a0723` to `65fcd2a` (released in `v0.11.0`) | Recorded order times, deliveries and waste; imports of past data; data quality, calibration readiness and replay; sign-in protection, outage handling, CI, backup test, pilot guide |
 
 Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, attendance records, containers and deployment.
 
@@ -183,6 +184,7 @@ Phase 8, checked on 2026-12-19. Method and tables are in [docs/phases.md](docs/p
   AI Manager fix was checked by a test only.
 - **Response times** on the demo restaurant, median of 15: orders and stock 4 ms, data quality 22 ms, replay of 14 orders 13 ms, readiness 2 ms, diagnostics 161 ms (it asks Ollama). Pages opened in 0.2 to 3.2 seconds. A
   scheduling comparison took 4.7 seconds. `v0.10.0` was not measured in the same way, so there is no comparison.
+- **GitHub CI**, separately from the local results: [run 50390830951](https://github.com/iscompg/L_Atelier/actions/runs/50390830951) passed on `65fcd2a`, on Linux without a model. For the release only the version number, the CI trigger and documents changed.
 - **Migration 0009** was applied to a restored copy of the configured database and kept every row. The configured database itself is still at 0008.
 - No dependency or model was added.
 
@@ -311,14 +313,15 @@ from them is always `partial`. Simulated arrival rates are assumed, and FIFO is 
 The configured database has three `test_arora_…` schemas. Two are of unknown origin; the third is probably from a test run that was stopped.
 They were left alone; ask before dropping them.
 
-**9. CI has not run on GitHub.**
-The workflow was only checked by running the same steps locally, on Windows. The first run may show differences on Linux.
+**9. CI actions are dated.**
+The workflow passes, but GitHub warns that `actions/checkout@v4` and `actions/setup-python@v5` target an old Node.js version. CI never runs the 8 live Ollama tests.
 
 **10. Before any deployment.**
 [docs/operations.md](docs/operations.md) has the list. First: the configured database role is the `postgres` superuser, there is no HTTPS, and the sign-in limit is kept in one process.
 
 ## 8. What comes next
 
+0. Upgrade the configured database to 0009, as described in [docs/operations.md](docs/operations.md), before using `v0.11.0`.
 1. Collect the independent human evaluation described in section 7, item 1.
 2. Run a pilot with [docs/pilot.md](docs/pilot.md) to collect real start and finish times, deliveries and waste. Replanning's advantage depends on how accurate the menu's preparation times are, which is unknown.
    Then read the calibration tab, replay past days, and only then decide whether the simulator needs changing.

@@ -69,9 +69,29 @@ disposable copy, migration 0009 kept every row there, and the API reported `read
 
 This version needs migration 0009. It adds three tables and changes no existing row, and it cannot be undone except by restoring a backup. Until it is applied, `/health/ready` answers `not_ready`.
 
-1. Back up, and restore into a disposable database.
-2. Run `python -m alembic upgrade head` on the copy and check it.
-3. Stop the API and the worker, run the same command on the real database, and start them again.
+Do not start the `v0.11.0` API or worker before step 5: starting an order, deliveries, waste and the data quality page need the new tables. Use the database name and user from `.env`.
+
+1. Stop the API, the dashboard and the worker, also any started with `--reload`.
+2. Back up as described above, and check that the file exists and is not empty.
+3. Restore it into a disposable database, and try the upgrade there. `DB_NAME` set in the terminal takes precedence over `.env`:
+
+   ```powershell
+   $env:DB_NAME = "latelier_restored"
+   python -m alembic upgrade head
+   python -m alembic current        # must show 0009 (head)
+   Remove-Item Env:DB_NAME          # back to the database in .env
+   ```
+
+4. Upgrade the real database:
+
+   ```powershell
+   python -m alembic current        # must show 0008
+   python -m alembic upgrade head
+   python -m alembic current        # must show 0009 (head)
+   ```
+
+5. Start the API and open `/health/ready`, which must answer `ready`. Then start the dashboard and the worker, and compare the number of orders and the stock with what they were.
+6. If something is wrong, stop everything and restore the backup into a new database. To run `v0.10.0` again, check out that tag. Delete the disposable database when all is well.
 
 ## Security review, 2026-12-19
 

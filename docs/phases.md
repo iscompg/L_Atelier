@@ -1564,8 +1564,7 @@ Both are built and tested with made-up records. **With real records both are blo
 - The forms on What-If Analysis and Intelligent Scheduling keep the settings of the displayed result, as the Digital Twin already did. A failed run removes the old result.
 - Sign-in pauses a username after 10 failures in 5 minutes. Users can change their password, and owners can remove members. Requests above 4 MB are refused.
 - A database outage gives a short 503 answer and the API recovers by itself. `GET /health/ready`, `GET /diagnostics` and one timed log line per request show the state without private details.
-- `.github/workflows/tests.yml` runs the tests without a language model, on an empty PostgreSQL 19 database. `constraints.txt` pins the versions. The same steps passed locally in a clean copy; **the workflow has not yet
-  run on GitHub.**
+- `.github/workflows/tests.yml` runs the tests without a language model, on an empty PostgreSQL 19 database. `constraints.txt` pins the versions. The same steps passed locally in a clean copy and then on GitHub.
 - Backup and restore were tested on a disposable database. See [operations.md](operations.md), which also has the security review and what remains to be done before deployment.
 
 ### 8E: pilot documents
@@ -1584,6 +1583,8 @@ and human overrides are not recorded by the system.
 - **Response times** on the demo restaurant, median of 15: orders and stock 4 ms, data quality 22 ms, replay of 14 orders 13 ms, readiness 2 ms, diagnostics 161 ms (it asks Ollama). Pages opened in 0.2 to 3.2 seconds. A
   scheduling comparison took 4.7 seconds. `v0.10.0` was not measured in the same way, so there is no comparison.
 - **Migration 0009** was applied to a restored copy of the configured database and kept every row. The configured database itself is still at 0008.
+- **GitHub CI**, separately from the local results: [run 50390830951](https://github.com/iscompg/L_Atelier/actions/runs/50390830951) passed on `65fcd2a`. Phase 8 was then merged through pull request #3 and released as `v0.11.0`, which
+  changes only the version number, the CI trigger and documents.
 - No dependency or model was added.
 
 ### Limits
