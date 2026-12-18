@@ -246,7 +246,7 @@ class Simulator:
             self.used[ingredient] += quantity
         record["started"] = self.clock
         self.preparing.add(order)
-        self._push(self.clock + self._length(record["lines"]), COMPLETE, order)
+        self._push(self.clock + self._duration(order), COMPLETE, order)
         self._log("start", item.subject, ", ".join(item.stations))
         self._mark()
 
@@ -289,6 +289,10 @@ class Simulator:
     def _length(self, lines):
         portions = self.scenario.preparation_time == "per_portion"
         return max(60 * self.base["minutes"][m] * (q if portions else 1) for m, q in lines.items())
+
+    def _duration(self, order):
+        """Seconds a started order really takes. Equal to the estimate here; a replay of past orders uses what was recorded."""
+        return self._length(self.orders[order]["lines"])
 
     def _arrivals(self, seed):
         """Generated before the run from the seed alone, so every policy and alternative meets the same customers."""
@@ -423,7 +427,7 @@ def verify(sim):
         if any(sum(a <= start < b for a, b, _ in held) > capacity for start, _, running in held if not running):
             found.append(f"{station} exceeds its capacity")
     for r in new:
-        due, subject = r["started"] + sim._length(r["lines"]), r["item"].subject
+        due, subject = r["started"] + sim._duration(r["item"].id), r["item"].subject
         if r["started"] < r["arrived"]:
             found.append(f"{subject} started before it arrived")
         if r["finished"] != (due if due <= sim.end else None):
@@ -431,14 +435,14 @@ def verify(sim):
     return found
 
 
-def simulate(snapshot, scenario, policy, seed=0, deadline=None):
+def simulate(snapshot, scenario, policy, seed=0, deadline=None, kind=Simulator, decide=None):
     """Run one policy to the end of the scenario."""
-    sim = Simulator(snapshot, scenario)
+    sim, decide = kind(snapshot, scenario), decide or POLICIES[policy]
     sim.reset(seed)
     while True:
         if deadline and monotonic() >= deadline:
             raise LimitReached("The simulation reached its time limit. Use a shorter or smaller scenario.")
-        for order in POLICIES[policy](sim):
+        for order in decide(sim):
             sim.apply(order)
         for item in sim.waiting.values():  # Remember each ingredient that stopped an order, even if a delivery fixes it later.
             sim.shortages.update(g for g, q in item.uses.items() if not item.unknown and q > sim.stock[g])

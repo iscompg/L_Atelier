@@ -1,5 +1,11 @@
 """Synthetic restaurant operations on the existing demo menu."""
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Annotated, Literal
+
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy.exc import IntegrityError
 
 router = APIRouter(prefix="/operations")
 
@@ -54,6 +60,57 @@ def suppliers(request: Request):
         SELECT s.id, s.name, p.ingredient_id, p.lead_days FROM suppliers s
         JOIN inventory_suppliers p ON p.supplier_id=s.id ORDER BY s.id, p.ingredient_id
     """)
+
+
+class Movement(BaseModel):
+    """Stock that arrived or was thrown away, as a person saw it."""
+    model_config = ConfigDict(extra="forbid")
+    ingredient_id: int = Field(gt=0)
+    kind: Literal["delivery", "waste"]
+    quantity: Decimal = Field(gt=0, le=10 ** 7, decimal_places=6)
+    occurred_at: AwareDatetime | None = None  # None: now
+    ordered_at: AwareDatetime | None = None  # deliveries only; gives the actual lead time
+    supplier_id: int | None = Field(default=None, gt=0)
+    cost_paise: int | None = Field(default=None, ge=0, le=10 ** 12)
+    reference: Annotated[str, Field(min_length=1, max_length=100, pattern=r"^[^\x00-\x1f\x7f]+$")] | None = None  # delivery note; the same one cannot be recorded twice
+    reason: Literal["spoiled", "expired", "damaged", "preparation_error", "other"] | None = None
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if self.kind == "waste" and (self.ordered_at or self.supplier_id or self.cost_paise is not None):
+            raise ValueError("Only a delivery has an order time, supplier or cost.")
+        if (self.kind == "waste") != (self.reason is not None):
+            raise ValueError("Waste needs a reason; a delivery takes none.")
+        now = datetime.now(timezone.utc)
+        if (self.occurred_at or now) > now or (self.ordered_at and self.ordered_at > (self.occurred_at or now)):
+            raise ValueError("Times must be in the past and in order.")
+        return self
+
+
+@router.get("/movements")
+def movements(request: Request):
+    return read(request, """SELECT m.id,i.ingredient,m.kind,m.quantity,i.unit,m.occurred_at,m.ordered_at,s.name AS supplier,m.cost_paise,m.reference,m.reason
+        FROM inventory_movements m JOIN inventory i ON i.id=m.ingredient_id LEFT JOIN suppliers s ON s.id=m.supplier_id ORDER BY m.occurred_at DESC,m.id DESC LIMIT 200""")
+
+
+@router.post("/movements", status_code=201)
+def record_movement(body: Movement, request: Request):
+    """Record a delivery or waste and adjust the stock level by the same amount, in one transaction."""
+    conn, change = request.state.conn, body.quantity if body.kind == "delivery" else -body.quantity
+    stock = conn.exec_driver_sql("SELECT quantity FROM inventory WHERE id=%s FOR UPDATE", (body.ingredient_id,)).scalar()
+    if stock is None:
+        raise HTTPException(404, "Ingredient not found.")
+    if stock + change < 0:
+        raise HTTPException(409, "More waste than the recorded stock. Check the stock level first.")
+    try:
+        with conn.begin_nested():
+            number = conn.exec_driver_sql("""INSERT INTO inventory_movements(ingredient_id,kind,quantity,occurred_at,ordered_at,supplier_id,cost_paise,reference,reason,recorded_by)
+                VALUES (%s,%s,%s,coalesce(%s,now()),%s,%s,%s,%s,%s,%s) RETURNING id""", (body.ingredient_id, body.kind, body.quantity, body.occurred_at,
+                body.ordered_at, body.supplier_id, body.cost_paise, body.reference, body.reason, request.state.user_id)).scalar_one()
+    except IntegrityError:
+        raise HTTPException(409, "This reference is already recorded for the ingredient, or the supplier is unknown.") from None
+    quantity = conn.exec_driver_sql("UPDATE inventory SET quantity=quantity+%s WHERE id=%s RETURNING quantity", (change, body.ingredient_id)).scalar_one()
+    return {"id": number, "quantity": quantity}
 
 
 def start_preparation(conn, order_id):

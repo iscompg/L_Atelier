@@ -5,7 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
+from app import data_quality, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -26,6 +26,7 @@ class OrderCreate(BaseModel):
 
 class StatusUpdate(BaseModel):
     status: Literal['preparing','completed','cancelled']
+    reason: Literal['customer_request','out_of_stock','kitchen_delay','entry_mistake','other'] | None = None  # cancellations only
 
 TRANSITIONS = {'pending': {'preparing','cancelled'}, 'preparing': {'completed','cancelled'}, 'completed': set(), 'cancelled': set()}
 
@@ -57,6 +58,7 @@ def create_app(engine=None):
     protected.include_router(agents_router)
     protected.include_router(forecasting.router)
     protected.include_router(simulation_api.router)
+    protected.include_router(data_quality.router)
     protected.include_router(what_if.router)
     protected.include_router(router)
     protected.include_router(analytics_router)
@@ -130,7 +132,8 @@ def create_app(engine=None):
     @protected.patch('/orders/{order_id}/status')
     def update_status(order_id: int, body: StatusUpdate, request: Request):
         conn = request.state.conn
-
+        if body.reason and body.status != 'cancelled':
+            raise HTTPException(422, 'Only a cancellation takes a reason.')
         if ((request.state.role == "kitchen_staff" and body.status == "cancelled")
                 or (request.state.role == "service_staff" and body.status != "cancelled")):
             raise HTTPException(403, "Insufficient restaurant permissions.")
@@ -142,6 +145,9 @@ def create_app(engine=None):
         if body.status == 'preparing':
             start_preparation(conn, order_id)
         conn.exec_driver_sql('UPDATE orders SET status=%s WHERE id=%s',(body.status,order_id))
+        # The time this change was saved, for later calibration. It is an observation, never an estimate.
+        conn.exec_driver_sql('INSERT INTO order_events(order_id,status,recorded_by,reason) VALUES (%s,%s,%s,%s)',
+                             (order_id,body.status,request.state.user_id,body.reason))
         return {'order_id':order_id,'status':body.status}
 
     app.include_router(protected)
