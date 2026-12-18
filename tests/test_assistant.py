@@ -149,6 +149,8 @@ def test_past_and_coming_sales_in_one_question_are_answered_separately(db_engine
     assert topics("How much did we sell last month, and what do you think we will sell this weekend?") == ["sales_history", "sales_forecast"]
     assert topics("what did we take last week and what do you expect next week") == ["sales_history", "sales_forecast"]
     assert topics("What should we do first?") == ["order_plan"] and topics("what do we cook next") == ["order_plan"]
+    old = ask("What were our sales last week and what do you expect next week?")
+    assert [("sales records for last week" in p["missing"]) for p in old["parts"]] == [True, False]
     age_records(db_engine, 0)
     a = ask("What were our sales last week and what do you expect next week?")
     history, coming = [f for f in a["facts"] if f["kind"] == "period"], [f for f in a["facts"] if f["kind"] == "forecast"]

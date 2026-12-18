@@ -5,8 +5,8 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 7 are complete (release `v0.10.0`). Phase 7 tested reinforcement learning, which gave no reason to use a learned policy, and added
-replanning and an Intelligent Scheduling page.
+**Status:** Phases 1 to 7 are complete (release `v0.10.0`). Phase 8, on the branch `phase-8-production-readiness`, prepares for a first pilot: it records real order times, deliveries and waste,
+checks the quality of the records, imports past data, and adds recovery and security measures. No pilot has taken place.
 
 ## The problem
 
@@ -35,6 +35,8 @@ L'Atelier takes a stricter approach:
 - **Digital twin:** simulates the kitchen on a copy of the records and compares ways of ordering the work.
 - **What-if analysis:** compares alternatives with no change and recommends one only when the simulated gain is clear.
 - **Intelligent scheduling:** compares ways of choosing the next order, including replanning the visible queue, and shows who waits longer.
+- **Records of what really happened:** start and finish times, deliveries and waste, with a report of what the records can and cannot support, and replay of a past day.
+- **Safe imports:** setup files, past sales and past orders from CSV or Excel, previewed first and saved completely or not at all.
 - **Knowledge base:** document upload, semantic search and cited answers.
 - **Monitoring:** scheduled scans, alerts, proposals, expiry and an audit log.
 
@@ -127,14 +129,15 @@ git clone https://github.com/iscompg/L_Atelier.git
 cd L_Atelier
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements.txt -c constraints.txt
 ```
 
 **2. Configure.** Create an empty PostgreSQL database, then copy the template and enter your own database details. `.env` is
-ignored by Git.
+ignored by Git. The vector extension must exist before the next steps; a database administrator can create it.
 
 ```powershell
 Copy-Item .env.example .env
+psql -U postgres -d latelier -c "CREATE EXTENSION IF NOT EXISTS vector"
 ```
 
 **3. Get the models**
@@ -181,6 +184,8 @@ Interactive documentation is at http://127.0.0.1:8000/docs. Sign in with `POST /
 | `POST /what-if/analyse` | Compare alternatives with no change |
 | `POST /monitor/plans`, `POST /monitor/what-if` | Submit a plan or analysis for human review |
 | `POST /monitor/proposals/{id}/review` | Approve or reject |
+| `GET /data/quality`, `GET /data/replay` | What the records support; a past day replayed under other strategies |
+| `GET /health/ready`, `GET /diagnostics` | Readiness for the server; component status for owners and managers |
 | `POST /ai/adaptive` | General assistant |
 | `/analytics/*`, `/orders`, `/inventory`, `/knowledge` | Operations, reports and documents |
 
@@ -192,8 +197,7 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. For Phase 7C, all 454 tests passed with live Ollama. A later fix to the Digital Twin page was checked with 56 targeted tests;
-the full suite was not run again for `v0.10.0`. The test process needs about 1.2 GB of memory, besides the model.
+schemas. For Phase 8, 475 tests passed without a model in a clean copy, and after later fixes the 335 tests of the affected files passed with live Ollama. The test process needs about 1.2 GB of memory, besides the model.
 
 ## Evaluation
 
@@ -258,6 +262,9 @@ Collaborative policy, and the longest wait is longer. Also an experiment only.
 (+0.96 to +1.24), about 0.3 more completed orders and one minute less mean wait. The longest wait rose by 5 minutes. With 30% spread or underestimated times it no longer
 beat simply starting the shortest order first. Replanning is now offered in the digital twin and what-if analysis, and recommended only with human approval.
 
+**Phase 8B**, forecasting on the Balaji sales with a frozen protocol: the simple average again did best. Its error was 47% of sales, and it always underestimated days with 30 or more units. The test
+dates had been used once before, so this is a repeat measurement.
+
 The Balaji forecast intervals were built for 80% coverage and reached 73%. These results test the software against its own
 assumptions, not against a real kitchen.
 
@@ -282,7 +289,7 @@ dashboard/      Streamlit pages
 migrations/     Alembic database migrations
 evaluations/    Frozen cases, runners, checks and recorded results
 tests/          Automated tests
-docs/           Phase reference, roadmap and commit map
+docs/           Phase reference, pilot guide, operations and recovery, roadmap and commit map
 data/           Source data and licences
 HANDOFF.md      Current state, rules and known issues for developers
 ```
@@ -301,6 +308,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; research code only |
 | 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; research code only |
 | 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Complete |
+| 8 | Real records, data quality, recovery, security and pilot documents | Built; a pilot and real calibration still need a restaurant |
 | Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
@@ -313,9 +321,10 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - Adaptive mode returns errors when the model is unavailable. The Manager keeps answering from rules.
 - The sales history ends in March 2023, so the coming days cannot be forecast until recent sales are added.
 - Simulated order rates are assumed, and first-come, first-served is only an assumed current practice.
+- No real start and finish times exist yet, so calibration and replay have only been tested with made-up records.
 - Replanning relies on recorded preparation times and can make a long order wait longer. Its gains are simulated, not measured in a kitchen.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
-- It is not ready for production: it has no CI or deployment configuration, and dependency versions are not pinned.
+- It is not ready for public access. It needs HTTPS, a restricted database role and limits at a proxy; [docs/operations.md](docs/operations.md) has the list. The CI workflow has not yet run on GitHub.
 
 ## Licence
 

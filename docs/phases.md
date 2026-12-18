@@ -1496,3 +1496,99 @@ and there is no replenishment cost. Any of these records would justify revisitin
 - **Spoilage:** shelf lives and wastage, so that holding stock has a price.
 - **Staff:** skills by station and preparation speed, so that a staffing agent's choices change how fast work goes.
 - **Timing:** order timestamps and real preparation times, to calibrate the simulator first.
+
+## Phase 8: real records and production readiness
+
+Phase 8 prepares the platform for a real restaurant: it records what happens, shows which records are good enough for what, and closes gaps in security and recovery. No pilot
+has taken place. No model was retrained and the models are unchanged.
+
+### What data exists
+
+Read from the configured database on 2026-12-19, before any evaluation was chosen:
+
+| Record | Demo restaurant | Second restaurant | Result |
+|---|---|---|---|
+| Daily sales by item | 1,000 public sales, April 2022 to March 2023 | None | Forecasts could be evaluated on real sales |
+| Order received time | 6 orders, synthetic | None | Not usable |
+| Preparation start and finish | None | None | Calibration and replay blocked |
+| Deliveries, actual lead times, waste | None | None | Blocked |
+| Attendance, station use over time | None | None | Blocked |
+| Recipes, stock, stations, staff | Synthetic | Stations, menu, stock and staff, without recipes | Only a starting point |
+
+### 8A: recording, imports and data quality
+
+- **Recording.** Migration 0009 adds three restaurant-scoped tables. `order_events` saves the moment an order is started, completed or cancelled, with who did it and an optional
+  reason. `inventory_movements` holds deliveries and waste entered by a person, and changes the stock in the same transaction. `order_log` holds past orders imported from another system; they never become
+  live work. Nothing was filled in for earlier orders.
+- **Imports.** The setup import now also takes suppliers, supplier items, past sales and past orders. A file is previewed without being saved, then saved completely or not at all. Repeating it adds
+  nothing, and a row that contradicts a stored one is refused. Errors name the row. Past sales are refused for the demo restaurant, whose history is the public dataset.
+- **Data quality** (`GET /data/quality`, and a tab in Restaurant Setup): 17 fields with how often each is recorded and what it is needed for, 18 checks with examples and advice, and whether forecasting and
+  calibration are possible. Nothing is scored, guessed or corrected automatically.
+
+### 8B: forecasting on real sales
+
+The protocol (`evaluations/protocol_8b.json`) was frozen at `ca88b38` and run once: `python -m evaluations.forecast_validation`. Model and interval method were chosen on validation dates and then measured
+on later ones. **The test dates were already scored in Phase 6A, so this is a repeat measurement, not a fresh holdout.**
+
+| Test result, historical mean | Next day | Seven days |
+|---|---:|---:|
+| Forecasts | 54 | 357 |
+| Mean error (units) | 11.57 | 11.22 |
+| Root mean square error | 15.57 | 15.16 |
+| Error as share of sales | 47.0% | 47.3% |
+| Bias (units) | -1.2 | -0.3 |
+
+- **No trained model beat the simple average on validation**, so it stays. On the test dates it was slightly better than a 28-day average (-0.54 units, 95% interval -1.39 to -0.07) and much better than repeating last
+  week's or the last day's sales.
+- **It cannot foresee busy days.** On days with 30 or more units the error was about 21 units, always too low. On other days it was 7.9.
+- **Errors grew little** over the test period (10.3, 11.2 and 12.2 units in its three parts) and did not depend on how many days ahead the forecast was.
+- **Intervals.** They are built for 80%. A wider method looked better on validation (79.0% against 66.5%) but covered only 68.9% of the test dates, against 72.8% for the present one, so the
+  present one was kept. A third method, with a growing window, covered 74.2% but was not the one the rule had chosen. The real coverage of the present one is shown with every forecast.
+- With one year of one shop, 16 missing dates and no weekly pattern, seasons and holidays cannot be assessed.
+
+**Answers of the AI Manager.** A forecast answer now states the dates of the records behind it, the error and interval coverage in tests, and that an average cannot tell which days will be busy. A question
+about past and coming sales gets both, separately. Festivals are named as something it cannot estimate. Old or too few records give no figure. Regression tests use their own wording, and the earlier frozen
+questions were not used for tuning or run again.
+
+### 8C: calibration and replay
+
+Both are built and tested with made-up records. **With real records both are blocked**, because no order has a real start and finish time.
+
+- **Calibration readiness** lists what is missing and, from 30 timed orders of a dish over 14 days, shows measured preparation times next to the menu's. It does not change the menu or the simulator.
+- **Replay** (`GET /data/replay/days`, `GET /data/replay?day=`) takes a past day with at least 10 timed orders covering 90% of its orders, and simulates first come first served, Collaborative, shortest first and
+  replanning next to what was recorded. The strategies see only the menu's times. Stock and attendance on that day are not known and are left out, and today's station slots are used, so the output says what it does not show.
+- **Intelligent Scheduling and What-If** now show one table with the current and recommended strategy, benefit, drawbacks, limits and basis, and state exactly what is sent for review.
+
+### 8D: reliability and security
+
+- The forms on What-If Analysis and Intelligent Scheduling keep the settings of the displayed result, as the Digital Twin already did. A failed run removes the old result.
+- Sign-in pauses a username after 10 failures in 5 minutes. Users can change their password, and owners can remove members. Requests above 4 MB are refused.
+- A database outage gives a short 503 answer and the API recovers by itself. `GET /health/ready`, `GET /diagnostics` and one timed log line per request show the state without private details.
+- `.github/workflows/tests.yml` runs the tests without a language model, on an empty PostgreSQL 19 database. `constraints.txt` pins the versions. The same steps passed locally in a clean copy; **the workflow has not yet
+  run on GitHub.**
+- Backup and restore were tested on a disposable database. See [operations.md](operations.md), which also has the security review and what remains to be done before deployment.
+
+### 8E: pilot documents
+
+[pilot.md](pilot.md) covers onboarding, import formats, accounts, daily work, approval, incidents, metrics and fallback. [pilot_metrics.sql](pilot_metrics.sql) calculates the measurable metrics; staff utilization
+and human overrides are not recorded by the system.
+
+### Verification, 2026-12-19
+
+- **Full suite without a model**, at `61ba4b7`, in a clean copy without `.env`, with the CI steps and an empty database: 475 passed and 8 skipped (the live Ollama tests), in 12.6 minutes.
+- **After later fixes**, the twelve affected test files with live Ollama: 335 passed, none skipped, in 10.7 minutes. This includes the 8 live tests and 3 new ones. The full suite was not run again.
+- **Headless Chrome** against the real API, on the demo restaurant in a throwaway schema: all 17 pages as owner and as manager without errors, the 6 pages of kitchen staff, an order log imported, replayed and a bad
+  file refused, waste recorded, access given, forms kept after leaving a page. Kitchen staff, a non-member and requests without a token were refused, and a second restaurant saw none of the records. The live tables were unchanged.
+- That check found three faults, now fixed: a benefit shown without naming its strategy, long text cut off in the same table, and a gap listed twice in AI Manager answers. The table was looked at again in Chrome; the
+  AI Manager fix was checked by a test only.
+- **Response times** on the demo restaurant, median of 15: orders and stock 4 ms, data quality 22 ms, replay of 14 orders 13 ms, readiness 2 ms, diagnostics 161 ms (it asks Ollama). Pages opened in 0.2 to 3.2 seconds. A
+  scheduling comparison took 4.7 seconds. `v0.10.0` was not measured in the same way, so there is no comparison.
+- **Migration 0009** was applied to a restored copy of the configured database and kept every row. The configured database itself is still at 0008.
+- No dependency or model was added.
+
+### Limits
+
+- Times are saved when a button is pressed. Whether staff press it at the right moment can only be found out in a kitchen.
+- The thresholds for calibration and replay are assumptions.
+- Attendance, guest numbers, lost sales and changes in station slots are still not recorded.
+- Event times cannot be corrected later.

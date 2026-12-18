@@ -6,6 +6,8 @@ State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13;
 - Phases 1 to 7 are complete and merged into `main`. Latest release: `v0.10.0`.
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
+- `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. Not pushed, merged or released. It needs migration 0009, which is **not**
+  applied to the configured database; see [docs/operations.md](docs/operations.md).
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
 - `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It was merged through pull request #2 and released as `v0.10.0`.
   7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
@@ -28,7 +30,7 @@ approves or rejects.
 | Layer | Technology |
 |---|---|
 | API | FastAPI, Python 3.11, SQLAlchemy 2 (mostly raw SQL through `exec_driver_sql`), Psycopg 3 |
-| Database | PostgreSQL 19 with pgvector, Alembic migrations 0001 to 0008 |
+| Database | PostgreSQL 19 with pgvector, Alembic migrations 0001 to 0009 |
 | Agents | LangGraph |
 | Models | Local Ollama: `qwen2.5:3b` (planning), `nomic-embed-text` (768-dimension embeddings) |
 | Dashboard | Streamlit, talking to the API over HTTP |
@@ -65,8 +67,9 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 7A, 7B | `f527b97` to `19c6742` | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
 | 7B.1 | `939db11` to `c0688a3` | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
 | 7C | `0df416d` to `647d1ba` (released in `v0.10.0`) | Replanning tested with uncertain preparation times and added to the digital twin, what-if, the Manager and a new page |
+| 8 | `32597c7` to the end of `phase-8-production-readiness` | Recorded order times, deliveries and waste; imports of past data; data quality, calibration readiness and replay; sign-in protection, outage handling, CI, backup test, pilot guide |
 
-Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, CI, containers and deployment.
+Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, attendance records, containers and deployment.
 
 ## 3. Code map
 
@@ -77,6 +80,9 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/analytics_service.py`, `app/analytics.py` | Report queries shared by the API, tools and agents; HTTP routes |
 | `app/operations.py` | Stations, recipes, suppliers; stock and slot reservation when an order starts |
 | `app/onboarding.py`, `app/import_files.py` | Restaurant creation and validated imports |
+| `app/data_quality.py` | Field matrix, quality checks, `/data/quality` and the replay endpoints |
+| `app/observed.py` | Reads recorded order times: calibration readiness and replay of a past day. Thresholds are at the top |
+| `app/diagnostics.py` | `/health/ready`, `/diagnostics`. `REVISION` must name the newest migration |
 | `app/knowledge.py`, `app/knowledge_index.py`, `app/document_text.py` | Documents, embeddings, search, text extraction |
 | `app/memory.py`, `app/memory_sessions.py` | Approved memory and saved, recoverable agent runs |
 | `app/monitor.py`, `app/monitor_investigation.py`, `app/monitor_worker.py` | Scans and review, detectors and proposal graph, background process |
@@ -98,7 +104,9 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/llm/planning.py` | Phase 5C rules: records, allocation, constraint checks, feasibility, plan fingerprint. No model, no writes |
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
-| `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
+| `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client, `forms.py` keeps the settings of a displayed result, `quality.py` has the data quality and staff access tabs |
+| `.github/workflows/tests.yml`, `constraints.txt` | CI without a model on an empty database; the exact dependency versions |
+| `docs/pilot.md`, `docs/operations.md`, `docs/pilot_metrics.sql` | Pilot guide; health, backup, restore, security review; metrics query |
 | `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` and `rl_orders.py` for 7, `scheduling_robustness.py` for 7C), frozen cases, oracles and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
@@ -123,9 +131,10 @@ which reports to run (and, in the manager, which department takes a clause that 
 7. Predictions come only from `app/forecasting.py`, with their model, cutoff and limits. Never present past figures as a forecast.
    Simulated figures come only from the simulator, and synthetic scenarios stay labelled synthetic. The model supplies neither.
    Replanning (`app/scheduling.py`) reads only the visible state and never writes; keep it free of `rl/` imports. The learned policy stays inside `rl/`. It must not reach live orders, stock, staffing or the what-if choices without a new evaluation and approval.
-8. Migrations 0003 and 0004 are forward-only. Add 0009 onwards; do not edit applied migrations.
+8. Migrations 0003, 0004 and 0009 are forward-only. Add 0010 onwards and update `REVISION` in `app/diagnostics.py`; do not edit applied migrations. Try a migration on a restored copy first.
 9. Never overwrite recorded results or change frozen cases, oracle hashes or the scorer to improve a score.
    Runners write new timestamped files.
+10. Never estimate a missing order time. `order_events` and `order_log` hold only what was recorded, and anything that needs a time leaves the others out and counts them.
 
 ## 5. Running it
 
@@ -143,8 +152,10 @@ From PowerShell in the project root, with Ollama running in its own terminal:
 $env:OLLAMA_NUM_PARALLEL='1'; ollama serve
 ```
 
+The `vector` extension must exist before the migrations: `CREATE EXTENSION IF NOT EXISTS vector`, as an administrator.
+
 ```powershell
-.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m pip install -r requirements.txt -c constraints.txt
 .\.venv\Scripts\python -m alembic upgrade head
 .\.venv\Scripts\python -m app.knowledge_index
 .\.venv\Scripts\python -m app.ingest sales         # "both" also needs indian_food.csv, see data/README.md
@@ -161,6 +172,19 @@ database, so the role needs permission to create schemas. Set `$env:RUN_LIVE_OLL
 that call the real model.
 
 ## 6. Verified state
+
+Phase 8, checked on 2026-12-19. Method and tables are in [docs/phases.md](docs/phases.md).
+
+- **Full suite without a model**, at `61ba4b7`, in a clean copy without `.env`, with the CI steps and an empty database: 475 passed and 8 skipped (the live Ollama tests), in 12.6 minutes.
+- **After later fixes**, the twelve affected test files with live Ollama: 335 passed, none skipped, in 10.7 minutes. This includes the 8 live tests and 3 new ones. The full suite was not run again.
+- **Headless Chrome** against the real API, on the demo restaurant in a throwaway schema: all 17 pages as owner and as manager without errors, the 6 pages of kitchen staff, an order log imported, replayed and a bad
+  file refused, waste recorded, access given, forms kept after leaving a page. Kitchen staff, a non-member and requests without a token were refused, and a second restaurant saw none of the records. The live tables were unchanged.
+- That check found three faults, now fixed: a benefit shown without naming its strategy, long text cut off in the same table, and a gap listed twice in AI Manager answers. The table was looked at again in Chrome; the
+  AI Manager fix was checked by a test only.
+- **Response times** on the demo restaurant, median of 15: orders and stock 4 ms, data quality 22 ms, replay of 14 orders 13 ms, readiness 2 ms, diagnostics 161 ms (it asks Ollama). Pages opened in 0.2 to 3.2 seconds. A
+  scheduling comparison took 4.7 seconds. `v0.10.0` was not measured in the same way, so there is no comparison.
+- **Migration 0009** was applied to a restored copy of the configured database and kept every row. The configured database itself is still at 0008.
+- No dependency or model was added.
 
 Release check, 2026-12-19:
 
@@ -278,6 +302,7 @@ than 12 requests, `most_orders` uses a heuristic. It also counts a dish request 
 "Make up" is on the refusal list as a request to invent figures (benchmark case sales-07).
 
 **7. Forecasts and simulations rest on thin data.**
+Phase 8 now records start and finish times, but no real ones exist yet.
 The Balaji sales end in March 2023, look random and are not linked to the demo menu. Their 80% intervals covered 73% of test
 dates. A restaurant's own orders exclude today, so a "tomorrow" forecast
 from them is always `partial`. Simulated arrival rates are assumed, and FIFO is only an assumed current practice. Real order timestamps would fix most of this.
@@ -286,17 +311,17 @@ from them is always `partial`. Simulated arrival rates are assumed, and FIFO is 
 The configured database has three `test_arora_…` schemas. Two are of unknown origin; the third is probably from a test run that was stopped.
 They were left alone; ask before dropping them.
 
-**9. Forms reset on two pages.**
-What-If Analysis and Intelligent Scheduling keep their result but not their form settings when another page is opened, as the Digital Twin did before its fix.
+**9. CI has not run on GitHub.**
+The workflow was only checked by running the same steps locally, on Windows. The first run may show differences on Linux.
 
 **10. Before any deployment.**
-The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
-`requirements.txt` are version ranges with no lock file.
+[docs/operations.md](docs/operations.md) has the list. First: the configured database role is the `postgres` superuser, there is no HTTPS, and the sign-in limit is kept in one process.
 
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Record real order and preparation timestamps. Replanning's advantage depends on how accurate recorded preparation times are, which is unknown.
+2. Run a pilot with [docs/pilot.md](docs/pilot.md) to collect real start and finish times, deliveries and waste. Replanning's advantage depends on how accurate the menu's preparation times are, which is unknown.
+   Then read the calibration tab, replay past days, and only then decide whether the simulator needs changing.
 3. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every

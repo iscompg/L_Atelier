@@ -125,7 +125,7 @@ def test_intelligent_scheduling_page(db_engine, ready, owner_credentials, monkey
     assert list(table.columns) == ["Measure", "No change: Collaborative", "FIFO", "Feasible first", "Protect stock", "Replanning"]
     assert "Longest wait (min)" in list(table["Measure"])
     assert any("4,000 scenarios" in m.value for m in app.markdown)
-    points = {r["Point"]: r["Answer"] for d in app.dataframe if "Point" in d.value.columns for r in d.value.to_dict("records")}
+    points = app.table[0].value["Answer"].to_dict()
     assert points["Current strategy"].startswith("Collaborative") and points["Basis"].startswith("Simulated") and "Not observed" in points["Basis"]
     # The form keeps the evaluated settings after a visit elsewhere, and an unsent change never relabels the result.
     app.switch_page("pages/digital_twin.py").run()
@@ -139,3 +139,25 @@ def test_intelligent_scheduling_page(db_engine, ready, owner_credentials, monkey
     proposals = ready.get("/monitor").json()["proposals"]
     assert proposals and proposals[0]["status"] == "pending" and proposals[0]["evidence"]["question"]["preset"] == "peak_demand"
     assert operational() == before  # comparing and submitting change no restaurant records
+
+
+def test_summary_names_the_strategy_its_figures_belong_to():
+    """A result left to a person must not show a benefit without saying whose it is."""
+    from streamlit.testing.v1 import AppTest
+
+    def page():
+        from dashboard.forms import explain
+        import streamlit as st
+        advice = st.session_state["advice"]
+        explain({"question": {"current_policy": "fifo", "preset": "rush", "scenario": {"minutes": 60, "arrivals_per_hour": 0}, "seeds": [1], "preference": "wait"}, "recommendation": advice, "synthetic": False,
+                 "candidates": [{"key": "no_change", "title": "No change", "summary": {}, "differences": []}, {"key": "replanning", "title": "Replanning", "summary": {}, "differences": []}]},
+                {}, {"fifo": "FIFO"})
+    gain = [{"label": "Mean wait (min)", "change": -2, "low": -3, "high": -1, "effect": "better"}]
+    for status, candidate, start, benefit in (("recommended", "replanning", "Replanning", "Mean wait"), ("human_review", "replanning", "None. Replanning did best", "Mean wait"),
+                                              ("human_review", None, "None. Keep", "None that"), ("keep_current", None, "None. Keep", "None that")):
+        app = AppTest.from_function(page)
+        app.session_state["advice"] = {"status": status, "candidate": candidate, "confirmation": gain, "trade_offs": []}
+        app.run()
+        assert not app.exception, app.exception
+        points = app.table[0].value["Answer"].to_dict()
+        assert points["Recommended strategy"].startswith(start) and points["Expected benefit"].startswith(benefit)
