@@ -7,8 +7,8 @@ State as of 2026-12-16. The project was called L'Atelier Arora until 2026-12-13;
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` holds Phases 7A, 7B and 7B.1, built on `v0.9.1`. It is not merged or released. It is on origin:
-  7A and 7B were pushed on 2026-12-16 and 7B.1 on 2026-12-18. Multi-agent learning was assessed and is not recommended.
+- `phase-7-reinforcement-learning` holds Phases 7A, 7B and 7B.1, built on `v0.9.1`. It is not merged or released. 7A and 7B were pushed on 2026-12-16
+  and 7B.1 on 2026-12-18. Phase 7C (scheduling in the application) is committed locally and was not pushed when this was written. Multi-agent learning was assessed and is not recommended.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -64,6 +64,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`, `main`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
 | 7A, 7B | `f527b97` to `19c6742` (branch only) | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
 | 7B.1 | `939db11` to `c0688a3` (branch only) | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
+| 7C | `0df416d` onwards (branch only) | Replanning tested with uncertain preparation times and added to the digital twin, what-if, the Manager and a new page |
 
 Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, CI, containers and deployment.
 
@@ -82,6 +83,7 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/forecasting.py` | Data audit, features, model comparison, cached forecast, `/forecasts` |
 | `app/simulation.py` | Event simulator and policies. No database, no model |
 | `app/simulation_api.py` | Reads the copied records, scenarios, `/simulation` |
+| `app/scheduling.py` | Shortest first, aging and bounded replanning over the visible queue. No training code, no model |
 | `app/what_if.py` | Alternatives, paired comparison, recommendation, `/what-if/analyse` |
 | `rl/` | Phase 7 experiments, separate from `app/`, which must never import it. `environment.py`, `qlearning.py`, `scenarios.py`, `train.py` for 7B; `kitchen.py` (fast state and search), `orders.py`, `order_scenarios.py`, `order_train.py` for 7B.1 |
 | `app/llm/api.py` | `/ai/*` endpoints and the `DENIED` and `WRITE` refusal patterns |
@@ -97,7 +99,7 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
 | `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
-| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` and `rl_orders.py` for 7), frozen cases, oracles and recorded results |
+| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` and `rl_orders.py` for 7, `scheduling_robustness.py` for 7C), frozen cases, oracles and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
 `/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}`, `/agents/assistant` (dashboard default), `/agents/manager`
@@ -120,7 +122,7 @@ which reports to run (and, in the manager, which department takes a clause that 
    transaction is opened read-write.
 7. Predictions come only from `app/forecasting.py`, with their model, cutoff and limits. Never present past figures as a forecast.
    Simulated figures come only from the simulator, and synthetic scenarios stay labelled synthetic. The model supplies neither.
-   The learned policy stays inside `rl/`. It must not reach live orders, stock, staffing or the what-if choices without a new evaluation and approval.
+   Replanning (`app/scheduling.py`) reads only the visible state and never writes; keep it free of `rl/` imports. The learned policy stays inside `rl/`. It must not reach live orders, stock, staffing or the what-if choices without a new evaluation and approval.
 8. Migrations 0003 and 0004 are forward-only. Add 0009 onwards; do not edit applied migrations.
 9. Never overwrite recorded results or change frozen cases, oracle hashes or the scorer to improve a score.
    Runners write new timestamped files.
@@ -159,6 +161,13 @@ database, so the role needs permission to create schemas. Set `$env:RUN_LIVE_OLL
 that call the real model.
 
 ## 6. Verified state
+
+Phase 7C, checked on 2026-12-18:
+
+- Full suite with `RUN_LIVE_OLLAMA=1`: 454 passed, none skipped, in 10 minutes. 9 of the tests are new; 4 earlier tests were updated for the fifth policy.
+- 800 frozen scenarios under five preparation-time settings, run at `075b12f` and again on the bounded application version at `f5e896e`. Replanning beat Collaborative at every
+  setting and was chosen by the rule fixed beforehand. No limit broken in 56,000 runs.
+- What-if analyses on the demo restaurant take at most 17 seconds, inside the 25-second limit. No migration or dependency was added.
 
 Phase 7B.1, checked on 2026-12-16:
 
@@ -276,9 +285,9 @@ The configured database role is the `postgres` superuser; use a restricted role.
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Decide whether to offer shortest first or replanning as further alternatives in what-if analysis. Test them with uncertain preparation times first. They
-   beat Collaborative in simulation without any training, but make the longest wait longer. Compare any later learned policy with replanning.
-3. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
+2. Review Phase 7C, then decide on a release. Check the Intelligent Scheduling page in a real browser; it was tested only through Streamlit's test interface.
+3. Record real order and preparation timestamps. Replanning's advantage depends on how accurate recorded preparation times are, which is unknown.
+4. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.

@@ -33,6 +33,7 @@ L'Atelier takes a stricter approach:
 - **Demand forecasting:** next-day and seven-day forecasts with intervals, refused when the records are insufficient.
 - **Digital twin:** simulates the kitchen on a copy of the records and compares ways of ordering the work.
 - **What-if analysis:** compares alternatives with no change and recommends one only when the simulated gain is clear.
+- **Intelligent scheduling:** compares ways of choosing the next order, including replanning the visible queue, and shows who waits longer.
 - **Knowledge base:** document upload, semantic search and cited answers.
 - **Monitoring:** scheduled scans, alerts, proposals, expiry and an audit log.
 
@@ -251,6 +252,10 @@ by the application.
 (95% interval 0.07 to 0.26), but level with replanning the visible queue by search, which needs no training (-0.01, -0.11 to +0.09). Both complete about 2% more orders than the existing
 Collaborative policy, and the longest wait is longer. Also an experiment only.
 
+**Phase 7C**, replanning with uncertain preparation times, on 800 new synthetic scenarios under five settings: reward above Collaborative at every setting
+(+0.96 to +1.24), about 0.3 more completed orders and one minute less mean wait. The longest wait rose by 5 minutes. With 30% spread or underestimated times it no longer
+beat simply starting the shortest order first. Replanning is now offered in the digital twin and what-if analysis, and recommended only with human approval.
+
 The Balaji forecast intervals were built for 80% coverage and reached 73%. These results test the software against its own
 assumptions, not against a real kitchen.
 
@@ -293,6 +298,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 6.1 | Conversational AI Manager | Complete |
 | 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; not released |
 | 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; not released |
+| 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Built and tested on the branch; not released |
 | Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
@@ -305,6 +311,7 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - Adaptive mode returns errors when the model is unavailable. The Manager keeps answering from rules.
 - The sales history ends in March 2023, so the coming days cannot be forecast until recent sales are added.
 - Simulated order rates are assumed, and first-come, first-served is only an assumed current practice.
+- Replanning relies on recorded preparation times and can make a long order wait longer. Its gains are simulated, not measured in a kitchen.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
 - It is not ready for production: it has no CI or deployment configuration, and dependency versions are not pinned.
 

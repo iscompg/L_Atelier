@@ -1371,3 +1371,120 @@ analysis, with the existing human approval, after testing them with uncertain pr
 skills, so that a second agent would have a real decision and a goal of its own.
 
 Raw results: `evaluations/results_7b1_*.csv` and the matching summaries, at `e16f218` (feasibility) and `99c86b2` (test).
+
+## Phase 7C: robust scheduling in the application
+
+Phase 7B.1 found that replanning the visible queue matched the trained agent without any training. This phase tested the candidates when preparation
+times are uncertain, chose one by a rule fixed in advance, and added it to the application. No model was trained.
+
+```powershell
+python -m evaluations.scheduling_robustness       # about 2 minutes; needs a clean tree and artifacts/rl_orders/seed-4.json
+python -m pytest -q tests/test_scheduling.py
+```
+
+### Uncertain preparation times
+
+Every strategy sees the recorded preparation time. The actual time of each started order is drawn from it and stays hidden until the order finishes:
+recorded time x bias x a random factor (log-normal, spread 10%, 20% or 30%), at least one minute. "Underestimated" means every order takes 25% longer than recorded,
+with a 20% spread. The 800 frozen scenarios (`unseen_7c.json`) cover the six Phase 7B.1 loads, an unannounced demand surge and five-hour periods, and each was run under all
+five settings: 28,000 runs.
+
+**Selection rule**, in `evaluations/scheduling_robustness.py` before the run: a strategy qualifies if its reward beats Collaborative with a 95% interval above zero at every
+setting. The simplest qualifying one is chosen unless a more complex one beats it overall. Aging is preferred to plain shortest first if only shortest first makes waits over
+60 minutes more frequent. The learned agent is measured but cannot be chosen.
+
+Reward minus Collaborative, paired, mean and 95% interval:
+
+| Strategy | Exact | 10% | 20% | 30% | 25% under |
+|---|---|---|---|---|---|
+| FIFO | -4.65 | -4.71 | -4.87 | -5.05 | -6.99 |
+| Feasible first | -0.19 | -0.20 | -0.18 | -0.21 | -0.29 |
+| Shortest first | +0.82 (+0.64 to +0.99) | +0.79 | +0.84 | +1.02 | +1.31 |
+| Shortest first with aging | +0.14 (+0.02 to +0.25) | +0.17 | +0.20 | +0.19 | -0.06 (-0.20 to +0.09) |
+| **Replanning** | +1.02 (+0.85 to +1.19) | +0.96 | +0.97 | +1.05 | +1.24 (+1.02 to +1.46) |
+| Order-level agent (research) | +1.03 | +1.00 | +1.01 | +0.96 | +1.26 |
+
+- **Shortest first and replanning qualified; replanning was chosen.** It beat shortest first overall, but the margin depends on accurate times: +0.20 (+0.13 to +0.28) with exact
+  times, +0.03 (-0.06 to +0.13) at 30% spread and -0.07 (-0.17 to +0.02) when everything takes 25% longer.
+- **Uncertainty did not remove the gain over Collaborative.** It grew a little, because Collaborative also suffers when orders overrun.
+- **The trained agent added nothing over replanning** at any setting.
+- **Every condition gained**, from +0.16 at light load to +2.64 in five-hour periods. The surge gained +1.06.
+- **Limits:** none broken in 28,000 runs. Completion was checked against the hidden actual times.
+
+The run above used the first version of replanning (`075b12f`). Long overloaded what-if analyses then took up to three minutes, so planning was bounded: at most the 40 oldest
+orders, and a fixed budget of feasibility checks per decision. The same frozen set was run again on the bounded version (`f5e896e`). Replanning's reward changed in 43 of 4,000 runs, by
+up to 4.8 in one run but by 0.0004 on average, so the mean differences above changed by at most 0.01. 420 of 132,388 decisions fell back to shortest first,
+mostly in overloaded kitchens.
+
+### Who waits longer
+
+All settings together, difference from Collaborative:
+
+| Strategy | Completed | Mean wait | 90th pct. wait | Longest wait | Waited over 60 min | Wait, orders over 20 min | Wait, orders on 2+ stations |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Shortest first | +0.31 | -1.2 min | +3.3 min | +10.1 min | +0.09 | +4.7 min | +1.1 min |
+| Shortest first with aging | +0.01 | -0.4 min | 0.0 min | 0.0 min | -0.02 | +2.1 min | +0.2 min |
+| **Replanning** | +0.28 | -1.0 min | +0.9 min | +5.0 min | **-0.14** | +3.3 min | +0.6 min |
+
+- **The gains are paid for by long orders.** Shortest first makes the longest wait 10 minutes longer. Replanning halves that, and makes waits over an hour slightly less common, because its
+  objective charges extra for every minute beyond 30.
+- **Aging at 30 minutes protects long orders, but removes most of the gain.** It did not qualify: with underestimated times it no longer beat Collaborative. The aging threshold was set
+  in advance and not tuned.
+- **No strategy can promise a maximum wait.** Stock, staff and free slots decide when an order can start, and the screens say so.
+
+### What was integrated
+
+| Where | Change |
+|---|---|
+| `app/scheduling.py` | New. Shortest first, shortest first with aging and replanning, reading only the visible state through the Simulator. Replanning plans at most 40 orders, and stops at a fixed budget of feasibility checks per decision, then uses shortest first. Neither depends on the computer's speed, so runs repeat exactly. It imports no training code, search oracle or model. |
+| Digital twin | `replanning` is a fifth policy. Runs now report `max_wait` (longest wait) and `fallback_decisions`. Existing policies, endpoints and fields are unchanged; the policy list limit follows the number of policies. |
+| What-if analysis | Replanning is offered as an alternative automatically. The longest wait is a compared measure, so a longer worst case appears under "Gets worse". It is not an objective, so it does not change which alternative is recommended. |
+| AI Manager | Its simulated answers come from what-if analysis, so they include replanning. They now also state the recommendation's trade-offs. |
+| Agent collaboration | Not changed. It allocates one set of requests at one moment; replanning orders work over time, so the two do not compare. |
+| Dashboard | New owner and manager page, **Intelligent Scheduling**. See the workflow below. |
+
+Shortest first and aging stay in `app/scheduling.py` for the evaluation and as the fallback; they are not offered as policies. The learned agents stay in `rl/` as research and cannot be
+selected anywhere in the application.
+
+**Example workflow.** A manager opens Intelligent Scheduling, picks "Peak demand", 120 minutes, current practice "Collaborative" and "Short waits", and presses Compare strategies. The page shows
+the recommendation and what gets worse. Five tabs follow:
+
+- **Strategies:** completed orders, mean, 90th-percentile and longest wait, unfinished and blocked orders for each strategy.
+- **Order sequence:** the order in which one run started its work.
+- **Waiting trade-offs:** every order's wait under each strategy.
+- **Resources and assumptions:** station use, unserved orders and what held them, every assumption, and the synthetic test findings.
+- **Send for review:** submits the chosen strategy to the existing review in Operations Center. Approval records the decision and changes nothing in the restaurant.
+
+### Runtime
+
+On the demo restaurant, a what-if analysis now takes 0.3 to 4 seconds for two-hour periods. The slowest case, an overloaded eight-hour period, takes 17 seconds against the existing
+25-second limit. Without the bounds it took 180 seconds. In the robustness runs, replanning averaged 0.22 ms per decision.
+
+### Tests
+
+`tests/test_scheduling.py` checks the following:
+
+- **Hand-worked case:** a short order goes first.
+- **Limits and repeatability:** no limit is broken and runs repeat exactly, across eight kinds of kitchen.
+- **No future information:** decisions before minute 30 are unchanged when later arrivals, a delivery and a staffing change are added.
+- **Estimates only:** the plan sees recorded times, not actual ones.
+- **Fallback:** an exhausted budget gives exactly the shortest-first schedule.
+- **Reports:** what-if and the Manager report the longest wait.
+- **Dashboard page:** driven through Streamlit's test interface. Submitting creates a pending proposal, and the operational tables are unchanged.
+
+### Limits of this result
+
+- Everything is synthetic, so none of it shows a gain in a real kitchen. How far recorded preparation times are from real ones is not known.
+- Its edge over shortest first depends on accurate preparation times. With 30% spread or underestimated times the two could not be told apart.
+- The reward weights and the 30-minute threshold are assumptions.
+- The page was tested through Streamlit's test interface, not in a browser.
+
+### Multi-agent learning: deferred
+
+The records give a second agent no decision of its own and no goal that could conflict with scheduling. Starting an order is what allocates its stock, staffing is only a minimum headcount,
+and there is no replenishment cost. Any of these records would justify revisiting it:
+
+- **Purchasing:** supplier prices, lead times and order minimums, so that an inventory agent can trade stock-outs against cost.
+- **Spoilage:** shelf lives and wastage, so that holding stock has a price.
+- **Staff:** skills by station and preparation speed, so that a staffing agent's choices change how fast work goes.
+- **Timing:** order timestamps and real preparation times, to calibrate the simulator first.
