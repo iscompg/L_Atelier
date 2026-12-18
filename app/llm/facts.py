@@ -294,9 +294,15 @@ def sales_outlook(state, args):
         out.add("no_forecast", subject, f"For {subject}: {result.limitations[0]}", source=origin, reason="insufficient", last=result.training_cutoff,
                 text=result.limitations[0].replace("No forecast: ", "There is not enough data: "))
     elif not shown:
-        out.add("no_forecast", subject, f"The sales records end on {result.training_cutoff}, {result.days_since_cutoff} days ago. A forecast covers at most 7 days after the last "
+        ago = f"{result.days_since_cutoff} day{'' if result.days_since_cutoff == 1 else 's'} ago"
+        out.add("no_forecast", subject, f"The sales records end on {result.training_cutoff}, {ago}. A forecast covers at most 7 days after the last "
                 f"record, so it cannot describe {args.start}{'' if args.start == args.end else f' to {args.end}'}.", source=origin, reason="stale", last=result.training_cutoff,
                 age=result.days_since_cutoff)
+    if series := forecasting.daily(conn, source, item):
+        average = result.status == "supported" and result.model in forecasting.AVERAGES
+        out.add("forecast_basis", subject, f"The {'forecast uses' if shown else 'usable'} sales records of {subject}{'' if shown else ' run'} from {series[0][0]} to {series[-1][0]}: "
+                f"{len(series)} dates have records." + (" The forecast is an average, so it cannot tell which days will be busy." if average and shown else ""),
+                source=origin, first=series[0][0], last=series[-1][0], dates=len(series), average=average)
     for p in shown:
         band = f" (80% interval {p.lower} to {p.upper})" if p.lower is not None else ""
         out.add("forecast", p.date.isoformat(), f"Forecast for {p.date}: {p.units} units of {subject}{band}, from the {result.model.replace('_', ' ')} model and records up to "

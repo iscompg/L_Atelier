@@ -138,6 +138,59 @@ def test_fresh_records_give_dated_forecasts_for_exactly_the_days_asked(db_engine
     assert far["completion"] == "partial" and "can't see further ahead" in far["reply"]
 
 
+def age_records(db_engine, days):
+    """Move every recorded sale so that the last one is `days` old."""
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE balaji_sales SET sale_date=sale_date+(%s::date-(SELECT max(sale_date) FROM balaji_sales))",
+                             (forecasting.local_today() - timedelta(days=days),))
+
+
+def test_past_and_coming_sales_in_one_question_are_answered_separately(db_engine, ask):
+    assert topics("How much did we sell last month, and what do you think we will sell this weekend?") == ["sales_history", "sales_forecast"]
+    assert topics("what did we take last week and what do you expect next week") == ["sales_history", "sales_forecast"]
+    assert topics("What should we do first?") == ["order_plan"] and topics("what do we cook next") == ["order_plan"]
+    age_records(db_engine, 0)
+    a = ask("What were our sales last week and what do you expect next week?")
+    history, coming = [f for f in a["facts"] if f["kind"] == "period"], [f for f in a["facts"] if f["kind"] == "forecast"]
+    today = forecasting.local_today().isoformat()
+    assert history and len(coming) == 7 and all(f["subject"] > today for f in coming)
+
+
+def test_a_forecast_states_its_records_its_error_and_what_it_cannot_tell(db_engine, ask):
+    age_records(db_engine, 0)
+    for question in ("How reliable is the sales forecast?", "What data is the sales forecast based on?", "will tomorrow be busy"):
+        a = ask(question)
+        basis = next(f for f in a["facts"] if f["kind"] == "forecast_basis")
+        assert "off by" in a["reply"] and "fell inside its range on" in a["reply"] and "can't tell which days will be busy" in a["reply"]
+        assert compose.span(basis["values"]["first"], basis["values"]["last"]) in a["reply"] and f"({basis['values']['dates']} dates)" in a["reply"]
+        assert "likely" not in a["reply"]
+
+
+def test_a_festival_gets_no_invented_effect(db_engine, ask):
+    old = ask("Can you predict Diwali sales?")  # records that ended long ago
+    assert "can't tell the effect of Diwali" in old["reply"] and not any(f["kind"] == "forecast" for f in old["facts"])
+    age_records(db_engine, 0)
+    a = ask("What sales do you expect over the festival?")
+    assert a["completion"] == "partial" and "can't tell the effect of festival" in a["reply"] and "ordinary forecast" in a["reply"]
+
+
+def test_records_that_stop_before_the_dates_asked_about_give_no_figure(db_engine, ask):
+    age_records(db_engine, 1)
+    tomorrow, week = ask("how many units will we sell tomorrow"), ask("expected sales for the next 10 days")
+    assert tomorrow["completion"] == "complete" and "can't see further ahead" in week["reply"]
+    age_records(db_engine, 8)
+    a = ask("how many units will we sell tomorrow")
+    assert not any(f["kind"] == "forecast" for f in a["facts"]) and "8 days ago" in a["reply"] and a["completion"] == "partial"
+
+
+def test_too_few_records_give_no_forecast(db_engine, ask):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM balaji_sales WHERE sale_date>(SELECT min(sale_date) FROM balaji_sales)+20")
+    age_records(db_engine, 0)
+    a = ask("what will we sell tomorrow")
+    assert "not enough data" in a["reply"] and not any(f["kind"] == "forecast" for f in a["facts"])
+
+
 # Delegation, relevance and false completion
 
 def test_only_the_departments_needed_run(ask):

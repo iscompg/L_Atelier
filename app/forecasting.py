@@ -38,6 +38,7 @@ TIMEZONE = "Asia/Kolkata"     # order timestamps are grouped into these local da
 LAST, MEAN7, MEAN28, MEAN, SEASONAL, WEEKDAY8, SINCE, HORIZON = range(8)
 BASELINES = {"historical_mean": MEAN, "moving_average_28": MEAN28, "moving_average_7": MEAN7,
              "seasonal_naive": SEASONAL, "last_observation": LAST}
+AVERAGES = ("historical_mean", "moving_average_28", "moving_average_7")
 ML = {  # simplest first, after the baselines
     "ridge_alpha_1000": lambda: make_pipeline(StandardScaler(), Ridge(alpha=1000)),
     "ridge_alpha_10": lambda: make_pipeline(StandardScaler(), Ridge(alpha=10)),
@@ -320,6 +321,8 @@ def forecast(conn, restaurant_id, horizon=7, source="sales_history", item=None, 
         notes.append("No trained model was clearly better than a simple average on the validation dates, so the baseline is used.")
     elif tests[result["model"]].mae >= tests[baseline.model].mae:
         notes.append(f"On the test dates the chosen model was no better than the {baseline.model.replace('_', ' ')} baseline.")
+    if result["model"] in AVERAGES:
+        notes.append("This forecast is an average of past days. It cannot tell in advance which days will be busy or quiet.")
     if result["interval_level"]:
         notes.append(f"Intervals come from validation errors. They were built for {LEVEL:.0%} coverage and covered "
                      f"{tests[result['model']].interval_coverage_percent}% of the test dates.")

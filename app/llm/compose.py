@@ -421,16 +421,20 @@ def sales_forecast(ask, v):
     subject = (none or usual or rows[0]).subject if none or usual else rows[0].values["item"] if rows else None
     item = subject if subject and subject != "all items" else ""
     of, text = f" of {item}" if item else "", []
+    if event := next((g for g in ask.gaps if g.startswith("the effect of")), ""):
+        text.append(f"I can't tell {event}: neither its date nor its past effect is recorded." + (" This is the ordinary forecast." if rows else ""))
     if none:
         p = none.values
         text.append(f"I can't forecast {item + ' sales' if item else 'sales'} for {ask.when.label if ask.when else 'the coming days'}.")
-        text.append(f"The sales records end on {day(p['last'])}, {num(p['age'])} days ago, and a forecast reaches at most 7 days past the last record."
+        text.append(f"The sales records end on {day(p['last'])}, {num(p['age'])} day{'' if p['age'] == 1 else 's'} ago, and a forecast reaches at most 7 days past the last record."
                     if p["reason"] == "stale" else p["text"])
+        if basis := v.one("forecast_basis"):
+            text.append(f"There are records for {num(basis.values['dates'])} dates, {span(basis.values['first'], basis.values['last'])}.")
     elif rows:
         first, last, total = rows[0], rows[-1], v.one("forecast_total")
 
         def band(f):
-            return f" (likely between {num(f.values['low'])} and {num(f.values['high'])})" if f.values["low"] is not None else ""
+            return f" (range {num(f.values['low'])} to {num(f.values['high'])})" if f.values["low"] is not None else ""
         if len(rows) == 1:
             text.append(f"Expect about {num(first.values['units'])} units{of} on {day(first.subject)}{band(first)}.")
         elif len({(f.values["units"], f.values["low"], f.values["high"]) for f in rows}) == 1:
@@ -445,7 +449,12 @@ def sales_forecast(ask, v):
             if len(places) == 1:
                 text.append(f"That is {places.pop()} a usual day.")
         if err := v.one("forecast_error"):
-            text.append(f"In past tests this forecast was off by {num(err.values['mae'])} units a day on average.")
+            text.append(f"In past tests this forecast was off by {num(err.values['mae'])} units a day on average"
+                        + (f", and the actual sales fell inside its range on {num(err.values['held'])}% of the dates." if first.values["low"] is not None else "."))
+        if basis := v.one("forecast_basis"):
+            b = basis.values
+            text.append(f"It uses sales records from {span(b['first'], b['last'])} ({num(b['dates'])} dates)."
+                        + (" It is an average of past days, so it can't tell which days will be busy." if b["average"] else ""))
         if limit := v.one("forecast_limit"):
             text.append(f"I can't see further ahead than {day(limit.values['end'])}, because a forecast reaches at most 7 days past the last record.")
     if "revenue" in ask.metrics and rows:
