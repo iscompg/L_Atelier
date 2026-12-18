@@ -11,7 +11,7 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
-Phase 8, also on 2026-12-19 and not yet merged: recording of real order times, deliveries and waste, imports, a data quality report, replay of past days, recovery and security measures, CI and a
+Phase 8, released on 2026-12-19 as `v0.11.0`: recording of real order times, deliveries and waste, imports, a data quality report, replay of past days, recovery and security measures, CI and a
 pilot guide. It is the preparation for V7's deployment. The next step is a pilot in a real restaurant, not more modelling: real calibration and replay wait for its records.
 
 Status on 2026-12-19: V6 has been built and evaluated, and is released as `v0.10.0`. A single Q-learning agent matched the strongest

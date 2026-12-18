@@ -5,8 +5,10 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 7 are complete (release `v0.10.0`). Phase 8, on the branch `phase-8-production-readiness`, prepares for a first pilot: it records real order times, deliveries and waste,
+**Status:** Phases 1 to 8 are complete (release `v0.11.0`). Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
 checks the quality of the records, imports past data, and adds recovery and security measures. No pilot has taken place.
+
+**Upgrading from `v0.10.0`** needs database migration 0009. Back up first and follow [docs/operations.md](docs/operations.md).
 
 ## The problem
 
@@ -197,7 +199,7 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. For Phase 8, 475 tests passed without a model in a clean copy, and after later fixes the 335 tests of the affected files passed with live Ollama. The test process needs about 1.2 GB of memory, besides the model.
+schemas. For Phase 8, 475 tests passed without a model in a clean copy, and after later fixes the 335 tests of the affected files passed with live Ollama. Separately, the tests without a model passed on GitHub ([run 50390830951](https://github.com/iscompg/L_Atelier/actions/runs/50390830951)). The test process needs about 1.2 GB of memory, besides the model.
 
 ## Evaluation
 
@@ -308,7 +310,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; research code only |
 | 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; research code only |
 | 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Complete |
-| 8 | Real records, data quality, recovery, security and pilot documents | Built; a pilot and real calibration still need a restaurant |
+| 8 | Real records, data quality, recovery, security and pilot documents | Complete; a pilot and real calibration still need a restaurant |
 | Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
@@ -324,7 +326,7 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - No real start and finish times exist yet, so calibration and replay have only been tested with made-up records.
 - Replanning relies on recorded preparation times and can make a long order wait longer. Its gains are simulated, not measured in a kitchen.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
-- It is not ready for public access. It needs HTTPS, a restricted database role and limits at a proxy; [docs/operations.md](docs/operations.md) has the list. The CI workflow has not yet run on GitHub.
+- It is not ready for public access. It needs HTTPS, a restricted database role and limits at a proxy; [docs/operations.md](docs/operations.md) has the list.
 
 ## Licence
 
