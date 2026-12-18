@@ -1,0 +1,56 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deterministic:
+    # No language model runs here: RUN_LIVE_OLLAMA is unset, so the live tests are skipped. The database exists only for this job.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg19
+        env:
+          POSTGRES_DB: latelier_ci
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d latelier_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_NAME: latelier_ci
+      DB_USER: ci
+      DB_PASSWORD: throwaway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            constraints.txt
+      - run: python -m pip install -r requirements.txt -c constraints.txt
+      - name: One migration head, applied to an empty database
+        run: |
+          test "$(python -m alembic heads | wc -l)" -eq 1
+          python -c "from app.db import database_engine as d; c = d().connect(); c.exec_driver_sql('CREATE EXTENSION vector'); c.commit()"
+          python -m alembic upgrade head
+          python -m alembic current
+      - run: python -m pytest -q

@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.api import APIError, request
+from dashboard.forms import keep, preset_name, restore
 
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 LABELS = {"fifo": "FIFO", "feasible_first": "Feasible first", "collaborative": "Collaborative",
@@ -38,17 +39,14 @@ with st.expander("Starting point: recorded restaurant state", expanded="twin" no
         else:
             st.info("Nothing recorded.")
 
+
 def describe(preset):
-    return f"{preset.replace('_', ' ').capitalize()}. {snapshot['presets'][preset]}"
+    return f"{preset_name(preset)}. {snapshot['presets'][preset]}"
 
 
-# Streamlit forgets the form when another page opens, but the result stays. Refill the form from the settings of that run.
 ingredients = ["", *(s["ingredient"] for s in snapshot["stock"])]
 defaults = dict(twin_preset=next(iter(snapshot["presets"])), twin_minutes=120, twin_seeds=5, twin_rate=0, twin_ingredient="", twin_amount=5.0, twin_after=30)
-for key, value in {**defaults, **st.session_state.get("twin_settings", {})}.items():
-    st.session_state.setdefault(key, value)
-if st.session_state["twin_ingredient"] not in ingredients:
-    st.session_state["twin_ingredient"] = ""
+restore("twin_settings", defaults, dict(twin_ingredient=ingredients))
 
 with st.form("simulate"):
     preset = st.selectbox("Scenario", list(snapshot["presets"]), format_func=describe, key="twin_preset")
@@ -68,7 +66,7 @@ with st.form("simulate"):
             with st.spinner("Simulating each policy..."):
                 st.session_state["twin"] = request("/simulation/run", method="POST", timeout=45,
                                                    payload=dict(preset=preset, scenario=scenario, seeds=list(range(1, seeds + 1))))
-            st.session_state["twin_settings"] = {key: st.session_state[key] for key in defaults}
+            keep("twin_settings", defaults)
         except APIError as exc:
             st.session_state.pop("twin", None)
             st.session_state.pop("twin_settings", None)

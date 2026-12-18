@@ -130,7 +130,7 @@ BUSY = re.compile(r"\b(?:bus(?:y|ier|iest)|quiet\w*|hectic|slow|packed|rush|ramm
 WHAT_IF = re.compile(r"\b(?:what (?:if|would happen|happens (?:if|when))|simulat\w*|suppos(?:e|ing)|imagine|assum(?:e|ing)|hypothetical\w*|scenario)\b|"
                      r"\b(?:better|faster|best)\b.{0,40}\b(?:rush|first come|feasible|fifo)\b", re.I)
 TOPIC_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
-    ("order_plan", r"\b(?:which|what)\b.{0,40}\b(?:start|cook|make|prepare|prep|do|fire)\b.{0,25}\b(?:next|first|now)\b|\b(?:which|what)\b.{0,30}\borders?\b.{0,30}\b(?:start|cook|begin)\b|"
+    ("order_plan", r"\b(?:which|what)\b.{0,40}\b(?:start|cook|make|prepare|prep|do(?! (?:you|we|i) (?:expect|think|predict|forecast|anticipate|foresee))|fire)\b.{0,25}\b(?:next|first|now)\b|\b(?:which|what)\b.{0,30}\borders?\b.{0,30}\b(?:start|cook|begin)\b|"
                    r"\bplan\b.{0,40}\b(?:orders?|tickets?|queue)\b|\b(?:sequence|prioriti[sz]e|schedule)\b.{0,20}\b(?:orders|tickets|queue)\b"),
     ("delay", r"\b(?:delay\w*|hold ?up|holding (?:us|things|everything|orders?) up|behind schedule|backed up|taking (?:so|too) long|wait\w* (?:so|too) long|"
               r"(?:why|what).{0,40}\b(?:slow|late|waiting|behind))\b"),
@@ -323,12 +323,17 @@ def metrics(text):
     return found
 
 
+# Nothing records when these fall or what they do to sales.
+HOLIDAY = re.compile(r"\b(?:(?:public |bank |national )?holidays?|festivals?|diwali|deepavali|holi|eid|ramadan|ramzan|navratri|dussehra|durga puja|ganesh chaturthi|onam|pongal|"
+                     r"raksha bandhan|christmas|xmas|easter|thanksgiving|new year(?:'?s)?(?: eve| day)?|valentine'?s?(?: day)?|(?:mother|father)'?s'? day|independence day|republic day)\b", re.I)
 DO_WE_HAVE = r"\b(?:do|did) (?:we|i|you) (?:have|stock) ((?:\w+\s*){1,3})\W*$"
 
 
 def gaps(text, topic, records, known):
     """Parts of a request that nothing records, so evidence for the rest never counts as a full answer."""
     out = []
+    if topic == "sales_forecast":
+        out += [f"the effect of {m.group(0)} on sales" for m in HOLIDAY.finditer(text)][:1]
     if topic in SALES_TOPICS:
         by = re.search(r"\b(?:which|what|who|by|per|each|every) (chefs?|waiters?|servers?|cooks?|employees?|staff|tables?|hours?|customers?|station)\b", text, re.I)
         if by or PER.search(text):

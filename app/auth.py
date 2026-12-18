@@ -3,7 +3,10 @@ import hashlib
 import re
 import secrets
 import sys
+from collections import OrderedDict
 from getpass import getpass
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
 from argon2 import PasswordHasher
@@ -16,6 +19,29 @@ from app.db import database_engine
 router = APIRouter(prefix="/auth")
 hasher = PasswordHasher()
 dummy_hash = hasher.hash(secrets.token_urlsafe(32))
+
+
+# Failed sign-ins per username, in this process only. It slows password guessing; it does not replace a reverse proxy limit.
+MAX_FAILURES, WINDOW, MAX_TRACKED = 10, 300, 10_000
+failures, failures_lock = OrderedDict(), Lock()
+
+
+def throttle(username):
+    with failures_lock:
+        recent = [t for t in failures.get(username, ()) if t > monotonic() - WINDOW]
+    if len(recent) >= MAX_FAILURES:
+        raise HTTPException(429, "Too many failed sign-ins. Try again in a few minutes.", headers={"Retry-After": str(WINDOW)})
+
+
+def record_attempt(username, ok):
+    with failures_lock:
+        if ok:
+            failures.pop(username, None)
+            return
+        failures[username] = [t for t in failures.get(username, ()) if t > monotonic() - WINDOW] + [monotonic()]
+        failures.move_to_end(username)
+        while len(failures) > MAX_TRACKED:
+            failures.popitem(last=False)
 
 
 class Credentials(BaseModel):
@@ -56,15 +82,18 @@ def register(body: Credentials, request: Request):
 
 @router.post("/login")
 def login(body: Credentials, request: Request):
+    throttle(body.username.lower())
     with request.app.state.db.begin() as conn:
         user = conn.exec_driver_sql("SELECT id,password_hash FROM users WHERE username=%s",
                                     (body.username.lower(),)).first()
         try:
             hasher.verify(user.password_hash if user else dummy_hash, body.password.get_secret_value())
         except VerifyMismatchError:
-            raise HTTPException(401, "Invalid credentials.") from None
+            user = None
+        record_attempt(body.username.lower(), bool(user))
         if not user:
             raise HTTPException(401, "Invalid credentials.")
+        conn.exec_driver_sql("DELETE FROM auth_sessions WHERE expires_at<=clock_timestamp()")
         token = secrets.token_urlsafe(32)
         digest = hashlib.sha256(token.encode()).hexdigest()
         conn.exec_driver_sql("""INSERT INTO auth_sessions VALUES (%s,%s,
@@ -114,6 +143,31 @@ def logout(request: Request):
         s = session(conn, request)
         conn.exec_driver_sql("DELETE FROM auth_sessions WHERE token_hash=%s",(s.token_hash,))
     return {"ok":True}
+
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current: SecretStr = Field(min_length=1, max_length=256)
+    new: SecretStr = Field(min_length=12, max_length=256)
+
+
+@router.post("/password")
+def change_password(body: PasswordChange, request: Request):
+    """Change the signed-in user's password and end every other session of that user."""
+    with request.app.state.db.begin() as conn:
+        s = session(conn, request)
+        throttle(s.username)
+        stored = conn.exec_driver_sql("SELECT password_hash FROM users WHERE id=%s FOR UPDATE", (s.user_id,)).scalar_one()
+        try:
+            ok = hasher.verify(stored, body.current.get_secret_value())
+        except VerifyMismatchError:
+            ok = False
+        record_attempt(s.username, ok)
+        if not ok:
+            raise HTTPException(403, "The current password is wrong.")
+        conn.exec_driver_sql("UPDATE users SET password_hash=%s WHERE id=%s", (hasher.hash(body.new.get_secret_value()), s.user_id))
+        conn.exec_driver_sql("DELETE FROM auth_sessions WHERE user_id=%s AND token_hash<>%s", (s.user_id, s.token_hash))
+    return {"ok": True}
 
 
 KITCHEN = {"/menu","/orders","/orders/{order_id}/status","/inventory","/inventory/alerts",
@@ -168,6 +222,30 @@ def grant(body: Grant, request: Request):
         if result is None:
             raise HTTPException(403, "Owner membership is protected.")
         return {"role":result}
+
+
+@router.get("/memberships")
+def members(request: Request):
+    with request.app.state.db.connect() as conn:
+        s = session(conn, request)
+        if s.role != "owner":
+            raise HTTPException(403, "Owner permission required.")
+        return conn.exec_driver_sql("""SELECT u.id AS user_id,u.username,m.role FROM restaurant_memberships m JOIN users u ON u.id=m.user_id
+            WHERE m.restaurant_id=%s ORDER BY u.username""", (s.restaurant_id,)).mappings().all()
+
+
+@router.delete("/memberships/{user_id}")
+def revoke(user_id: int, request: Request):
+    """Remove someone's access. Their open sessions lose this restaurant at the next request."""
+    with request.app.state.db.begin() as conn:
+        s = session(conn, request)
+        if s.role != "owner":
+            raise HTTPException(403, "Owner permission required.")
+        removed = conn.exec_driver_sql("DELETE FROM restaurant_memberships WHERE user_id=%s AND restaurant_id=%s AND role<>'owner' RETURNING user_id",
+                                       (user_id, s.restaurant_id)).scalar()
+        if removed is None:
+            raise HTTPException(404, "No removable member with that number.")
+    return {"removed": removed}
 
 
 if __name__ == "__main__":

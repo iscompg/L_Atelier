@@ -24,8 +24,8 @@ if not st.session_state.get("access_token"):
             new_password = st.text_input("New password (12 or more characters)",type="password")
             if st.form_submit_button("Register"):
                 try:
-                    api.request("/auth/register",method="POST",payload={"username":new_name,"password":new_password})
-                    st.success("Account created. Sign in above.")
+                    created = api.request("/auth/register",method="POST",payload={"username":new_name,"password":new_password})
+                    st.success(f"Account created. Sign in above. To join a restaurant, give its owner your user number: {created['user_id']}.")
                 except api.APIError as exc:
                     st.error(str(exc))
     st.stop()
@@ -65,6 +65,15 @@ except api.APIError as exc:
     st.error(str(exc))
     st.stop()
 role = memberships[current]["role"]
+with st.sidebar.expander("Change password"):
+    with st.form("password",clear_on_submit=True):
+        old, new = st.text_input("Current password",type="password"), st.text_input("New password (12 or more characters)",type="password")
+        if st.form_submit_button("Change password"):
+            try:
+                api.request("/auth/password",method="POST",payload={"current":old,"new":new})
+                st.success("Password changed. Other devices were signed out.")
+            except api.APIError as exc:
+                st.error(str(exc))
 if role == "kitchen_staff":
     names = ["Kitchen","Inventory","Orders"]
 if role == "service_staff":

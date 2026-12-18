@@ -1,0 +1,62 @@
+{
+ "dataset": "data/raw/Balaji Fast Food Sales.txt",
+ "dataset_version": "39f0c9df61827e61c7e87b5024a7b21d9e3c604debd7709276f7f7b5c28be2bf",
+ "calendar_days": 364,
+ "dates_with_records": 348,
+ "splits": {
+  "train": [
+   "2022-04-01",
+   "2022-11-22"
+  ],
+  "validation": [
+   "2022-11-23",
+   "2023-02-03"
+  ],
+  "test": [
+   "2023-02-04",
+   "2023-03-30"
+  ]
+ },
+ "offsets": [
+  236,
+  309,
+  364
+ ],
+ "horizons": [
+  1,
+  7
+ ],
+ "refit_days": 28,
+ "models": [
+  "historical_mean",
+  "moving_average_28",
+  "moving_average_7",
+  "seasonal_naive",
+  "last_observation",
+  "ridge_alpha_1000",
+  "ridge_alpha_10",
+  "gradient_boosting_50",
+  "gradient_boosting_150",
+  "random_forest_leaf_40",
+  "random_forest_leaf_10"
+ ],
+ "model_rule": "Lowest validation MAE for each horizon; the simplest model within 1% of it.",
+ "target": "Units on dates with records. A date without records is unknown: it is neither a target nor a zero.",
+ "wape": "Sum of absolute errors divided by the sum of recorded units over the scored forecasts. Every scored date has at least one sale, so the denominator is never zero.",
+ "high_demand": {
+  "rule": "recorded units at or above the 75th percentile of the training dates",
+  "units": 30.0
+ },
+ "intervals": {
+  "level": 0.8,
+  "methods": {
+   "fixed": "quantiles of the errors in the calibration dates (what the application does)",
+   "expanding": "the same, plus every error already known when each forecast is made",
+   "with_training": "the expanding method, starting from rolling errors in the last 120 training days"
+  },
+  "rule": "On validation only: calibrate on its first half, score on its second half at seven days. Choose the method closest to 80% coverage; within 2 points of the closest, the narrowest. The application changes only if this rule chooses another method."
+ },
+ "comparison": "Mean absolute error of the chosen model minus each baseline on test targets, averaged by target date; 95% interval from 5,000 bootstrap samples of 7-date blocks, seed 0.",
+ "degradation": "Test error of the chosen model in three equal parts of the test dates, and by days ahead.",
+ "once": true
+}

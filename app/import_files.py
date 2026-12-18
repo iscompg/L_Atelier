@@ -11,6 +11,7 @@ from defusedxml import ElementTree
 
 MAX_BYTES = 512 * 1024
 MAX_ROWS = 500
+MAX_HISTORY_ROWS = 5000  # past sales and order logs only
 MAX_COLUMNS = 24
 
 
@@ -30,7 +31,7 @@ def spreadsheet(headers, fmt):
     return stream.getvalue()
 
 
-def excel_rows(data):
+def excel_rows(data, limit=MAX_ROWS):
     # Bound expansion and XML structures before asking the workbook library to parse them.
     with ZipFile(io.BytesIO(data)) as archive:
         entries = archive.infolist()
@@ -41,11 +42,11 @@ def excel_rows(data):
                 root = ElementTree.fromstring(archive.read(entry), forbid_dtd=True)
                 if entry.filename.startswith("xl/worksheets/") and entry.filename.endswith(".xml"):
                     for row in root.iter('{http://schemas.openxmlformats.org/spreadsheetml/2006/main}row'):
-                        if not 1 <= int(row.attrib['r']) <= MAX_ROWS+1:
+                        if not 1 <= int(row.attrib['r']) <= limit+1:
                             raise FileValidationError('Workbook exceeds sheet limits.')
                     for cell in root.iter("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}c"):
                         r,c = coordinate_to_tuple(cell.attrib["r"])
-                        if not (1 <= r <= MAX_ROWS+1 and 1 <= c <= MAX_COLUMNS):
+                        if not (1 <= r <= limit+1 and 1 <= c <= MAX_COLUMNS):
                             raise FileValidationError("Workbook exceeds sheet limits.")
     book = load_workbook(io.BytesIO(data),read_only=True,keep_links=False)
     try:
@@ -61,17 +62,17 @@ def excel_rows(data):
         book.close()
 
 
-def parse_upload(encoded, fmt):
+def parse_upload(encoded, fmt, limit=MAX_ROWS):
     try:
         data = base64.b64decode(encoded,validate=True)
         if len(data)>MAX_BYTES:
             raise FileValidationError("File exceeds 512 KiB.")
         source = (csv.reader(io.StringIO(data.decode("utf-8-sig"),newline=""),strict=True)
-                  if fmt=="csv" else excel_rows(data))
+                  if fmt=="csv" else excel_rows(data, limit))
         rows = []
         for line in source:
-            if len(rows)>MAX_ROWS or len(line)>MAX_COLUMNS or any(len(v)>200 for v in line):
-                raise FileValidationError("Limit files to 500 data rows, 24 columns and 200 characters per cell.")
+            if len(rows)>limit or len(line)>MAX_COLUMNS or any(len(v)>200 for v in line):
+                raise FileValidationError(f"Limit files to {limit} data rows, 24 columns and 200 characters per cell.")
             rows.append([v.strip() for v in line])
         if not rows:
             raise FileValidationError("Missing header.")

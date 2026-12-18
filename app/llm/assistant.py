@@ -173,11 +173,12 @@ def judge(ask, facts, failed, inferred):
     if ask.topic in USES:
         missing += [f"figures for {n}" for f in Records.model_fields if f not in USES[ask.topic] for n in getattr(ask.records, f)]
     nothing = not found or any(m.startswith("a stock record") for m in ask.gaps) or bool(ask.topic in SALES_TOPICS and ask.records.dishes)
-    if "no_period" in kinds:
+    history = ask.topic != "sales_forecast"  # one question can ask for both, and the facts are shared
+    if "no_period" in kinds and history:
         missing.append("sales records for " + ", ".join(f.subject for f in facts if f.kind == "no_period"))
     if "no_sales" in kinds:
         nothing = True
-    if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and ask.topic in SALES_TOPICS:
+    if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and history and ask.topic in SALES_TOPICS:
         missing.append("sales records for the whole period")
     if ask.topic == "sales_forecast":
         if "no_forecast" in kinds:
