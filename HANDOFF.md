@@ -3,11 +3,11 @@
 State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
-- Phases 1 to 6.1 are complete and merged into `main`. Latest release: `v0.9.1`.
+- Phases 1 to 7 are complete and merged into `main`. Latest release: `v0.10.0`.
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It is not merged or released; pull request #2 is open.
+- `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It was merged through pull request #2 and released as `v0.10.0`.
   7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
@@ -61,10 +61,10 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 6A | `e81be84` | Demand forecasting with data checks, chronological evaluation and intervals |
 | 6B | `0263655`, `2d6507f` | Digital twin: kitchen simulator on copied records, four policies, synthetic scenarios |
 | 6C | `7609796` (tag `v0.9.0`) | What-if analysis: alternatives compared with no change, sent through the existing review |
-| 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`, `main`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
-| 7A, 7B | `f527b97` to `19c6742` (branch only) | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
-| 7B.1 | `939db11` to `c0688a3` (branch only) | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
-| 7C | `0df416d` onwards (branch only) | Replanning tested with uncertain preparation times and added to the digital twin, what-if, the Manager and a new page |
+| 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
+| 7A, 7B | `f527b97` to `19c6742` | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
+| 7B.1 | `939db11` to `c0688a3` | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
+| 7C | `0df416d` to `647d1ba` (released in `v0.10.0`) | Replanning tested with uncertain preparation times and added to the digital twin, what-if, the Manager and a new page |
 
 Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, CI, containers and deployment.
 
@@ -296,9 +296,8 @@ The configured database role is the `postgres` superuser; use a restricted role.
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Review pull request #2, then decide on merging and a release.
-3. Record real order and preparation timestamps. Replanning's advantage depends on how accurate recorded preparation times are, which is unknown.
-4. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
+2. Record real order and preparation timestamps. Replanning's advantage depends on how accurate recorded preparation times are, which is unknown.
+3. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.

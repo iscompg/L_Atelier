@@ -5,7 +5,8 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 6.1 are complete (release `v0.9.1`). Phase 6.1 added an AI Manager that understands everyday questions and follow-ups.
+**Status:** Phases 1 to 7 are complete (release `v0.10.0`). Phase 7 tested reinforcement learning, which gave no reason to use a learned policy, and added
+replanning and an Intelligent Scheduling page.
 
 ## The problem
 
@@ -191,7 +192,8 @@ $env:RUN_LIVE_OLLAMA='1'; python -m pytest -q        # includes live Ollama test
 ```
 
 Each test creates and removes its own schema in the configured database, so the database user must be allowed to create
-schemas. For `v0.9.1`, all 394 tests passed with live Ollama. The test process needs about 1.2 GB of memory, besides the model.
+schemas. For Phase 7C, all 454 tests passed with live Ollama. A later fix to the Digital Twin page was checked with 56 targeted tests;
+the full suite was not run again for `v0.10.0`. The test process needs about 1.2 GB of memory, besides the model.
 
 ## Evaluation
 
@@ -296,9 +298,9 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 5 | Specialists, Manager Agent, collaborative planning and evaluation | Complete |
 | 6 | Demand forecasting, digital twin and what-if analysis | Complete |
 | 6.1 | Conversational AI Manager | Complete |
-| 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; not released |
-| 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; not released |
-| 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Built, tested and checked in a real browser; in review as pull request #2, not released |
+| 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; research code only |
+| 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; research code only |
+| 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Complete |
 | Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).

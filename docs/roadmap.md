@@ -11,10 +11,10 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
-Status on 2026-12-19: V6 has been built and evaluated on the branch `phase-7-reinforcement-learning`, and is not released. A single Q-learning agent matched the strongest
+Status on 2026-12-19: V6 has been built and evaluated, and is released as `v0.10.0`. A single Q-learning agent matched the strongest
 existing heuristic and did not beat it, so no learned policy is in use. Phase 7B.1 then let an agent choose
 individual orders. It beat the strongest simple rule but not a planner that needs no training, so it is not in use either. Phase 7C added replanning to the digital twin, what-if analysis and a new Intelligent Scheduling page,
-after it kept its advantage over Collaborative with uncertain preparation times. It was checked in a real browser on 2026-12-19 and is in review as pull request #2, not released. Multi-agent learning is not recommended: the records
+after it kept its advantage over Collaborative with uncertain preparation times. It was checked in a real browser on 2026-12-19 and is part of `v0.10.0`. Multi-agent learning is not recommended: the records
 give a second agent no decision or goal of its own. See [phases.md](phases.md).
 
 Phase 6.1, also on 2026-12-14: the AI Manager was rebuilt to understand everyday questions, use only the agents needed and check that the
