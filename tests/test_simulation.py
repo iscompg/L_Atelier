@@ -260,3 +260,13 @@ def test_digital_twin_page(db_engine, owner_client, owner_credentials, monkeypat
         assert not app.exception and not app.error and "assumed conditions" in app.warning[0].value
         table = next(d.value for d in app.dataframe if "Measure" in d.value.columns)
         assert list(table.columns) == ["Measure", "FIFO", "Feasible first", "Collaborative", "Collaborative, protect stock", "Replanning"]
+        # Leaving the page and returning keeps the form in step with the result still on screen.
+        next(n for n in app.number_input if n.label == "Minutes to simulate").set_value(60)
+        app.selectbox[0].set_value("inventory_shortage")
+        next(b for b in app.button if b.label == "Simulate").click().run()
+        app.switch_page("pages/what_if_analysis.py").run()
+        app.switch_page("pages/digital_twin.py").run()
+        assert not app.exception and not app.error
+        assert app.session_state["twin"]["preset"] == app.selectbox[0].value == "inventory_shortage"
+        assert next(n for n in app.number_input if n.label == "Minutes to simulate").value == 60
+        assert any(c.value.startswith("Results for: Inventory shortage.") for c in app.caption)
