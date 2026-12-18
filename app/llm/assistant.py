@@ -280,7 +280,8 @@ def simulate(scope, message, known, deadline):
             done, wait = round(c.summary["completed"].mean), round(c.summary["mean_wait"].mean) if c.summary["mean_wait"] else None
             added = compose.join(c.needs_resources)
             add("simulation_option", f"With {added}: {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."), added=added, completed=done, wait=wait)
-    add("simulation_advice", result.recommendation.reason, text=result.recommendation.reason, status=result.recommendation.status)
+    advice = result.recommendation.reason + ("" if not result.recommendation.trade_offs else " Gets worse: " + "; ".join(result.recommendation.trade_offs) + ".")
+    add("simulation_advice", advice, text=advice, status=result.recommendation.status)
     for note in notes:
         add("assumption", note)
     for a in result.assumptions:

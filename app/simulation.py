@@ -19,6 +19,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.llm.planning import allocate, blockers, fits, number, usage, work_item
+from app.scheduling import replanning
 
 MAX_MINUTES = 2880
 MAX_ORDERS = 500
@@ -28,7 +29,7 @@ DECISION_QUEUE = 40  # oldest waiting orders a planning policy compares at once,
 COMPLETE, DELIVER, STAFF, ARRIVE = range(4)
 Name = Annotated[str, Field(min_length=1, max_length=200)]
 Amount = Annotated[Decimal, Field(ge=0, le=10 ** 9)]
-Policy = Literal["fifo", "feasible_first", "collaborative", "collaborative_protect_stock"]
+Policy = Literal["fifo", "feasible_first", "collaborative", "collaborative_protect_stock", "replanning"]
 
 
 class LimitReached(Exception):
@@ -134,12 +135,14 @@ class Metrics(BaseModel):
     p50_wait: float | None
     p90_wait: float | None
     mean_completion: float | None  # minutes from arrival, completed orders only
+    max_wait: float | None = None  # the longest wait of any order, minutes
     waiting_at_end: int
     blocked_at_end: int
     shortage_ingredients: int  # ingredients that stopped a start at any time
     below_reorder: int
     kitchen_utilization: float | None
     hard_violations: int
+    fallback_decisions: int = 0  # replanning decisions that ran out of search budget and used shortest first
 
 
 class Run(BaseModel):
@@ -390,11 +393,13 @@ def collaborative(objective):
 
 
 POLICIES = {"fifo": lambda sim: in_order(sim, True), "feasible_first": lambda sim: in_order(sim, False),
-            "collaborative": collaborative("most_orders"), "collaborative_protect_stock": collaborative("protect_stock")}
+            "collaborative": collaborative("most_orders"), "collaborative_protect_stock": collaborative("protect_stock"), "replanning": replanning}
 DESCRIPTIONS = {"fifo": "Start orders strictly by arrival. Later orders wait behind the oldest order that can still be served.",
                 "feasible_first": "Start the oldest order that fits, and let it pass orders that cannot start yet.",
                 "collaborative": "Agent collaboration rules: start as many orders as possible at each moment.",
-                "collaborative_protect_stock": "Agent collaboration rules: only start work that keeps stock at or above reorder levels."}
+                "collaborative_protect_stock": "Agent collaboration rules: only start work that keeps stock at or above reorder levels.",
+                "replanning": "At every event, plan the visible queue to shorten waiting overall, assuming no more orders arrive and recorded preparation "
+                              "times are right. Short orders tend to go first, so a long order can wait longer than under the other policies."}
 
 
 def percentile(values, share):
@@ -463,9 +468,10 @@ def report(sim, policy, seed):
         running_completed=sum(r["arrived"] is None and r["finished"] is not None for r in sim.orders.values()),
         throughput_per_hour=round(len(done) * 3600 / sim.end, 2), mean_wait=rounded(sum(waits) / len(waits) if waits else None),
         p50_wait=rounded(percentile(waits, .5)), p90_wait=rounded(percentile(waits, .9)),
-        mean_completion=rounded(sum(r["finished"] - r["arrived"] for r in done) / 60 / len(done) if done else None),
+        mean_completion=rounded(sum(r["finished"] - r["arrived"] for r in done) / 60 / len(done) if done else None), max_wait=rounded(max(waits, default=None)),
         waiting_at_end=len(sim.waiting), blocked_at_end=sum(u.blocked for u in unserved), shortage_ingredients=len(sim.shortages),
         below_reorder=sum(x.below_reorder_level for x in stock),
-        kitchen_utilization=round(100 * sum(sim.busy_time.values()) / (slots * sim.end), 1) if slots else None, hard_violations=len(violations))
+        kitchen_utilization=round(100 * sum(sim.busy_time.values()) / (slots * sim.end), 1) if slots else None, hard_violations=len(violations),
+        fallback_decisions=getattr(sim, "fallbacks", 0))
     return Run(policy=policy, seed=seed, metrics=metrics, timeline=sim.timeline, queue=sim.queue, stations=stations, stock=stock,
                unserved=unserved, violations=violations)

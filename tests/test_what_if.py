@@ -22,7 +22,7 @@ def by_key(result):
 def test_candidates_start_equal_and_match_direct_simulation():
     result = analyse(BUSY, PEAK)
     found = by_key(result)
-    assert list(found) == ["no_change", "feasible_first", "collaborative", "collaborative_protect_stock"]
+    assert list(found) == ["no_change", "feasible_first", "collaborative", "collaborative_protect_stock", "replanning"]
     scenario = what_if.apply_preset(BUSY, "peak_demand", Scenario())
     base, other = ([simulate(BUSY, scenario, p, s).metrics for s in PEAK.seeds] for p in ("fifo", "feasible_first"))
     assert [m.orders for m in base] == [m.orders for m in other]

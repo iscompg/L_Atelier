@@ -30,7 +30,7 @@ Priority = Literal["completed", "waiting", "stock"]
 PRIORITIES = {"completed": ("completed", "orders completed"), "waiting": ("mean_wait", "mean wait"), "stock": ("below_reorder", "ingredients below reorder level")}
 # Measure: (label, +1 when higher is better, -1 when lower is better).
 MEASURES = {"completed": ("Completed orders", 1), "throughput_per_hour": ("Completed per hour", 1), "mean_wait": ("Mean wait (min)", -1),
-            "p90_wait": ("90th percentile wait (min)", -1), "blocked_at_end": ("Blocked orders at end", -1),
+            "p90_wait": ("90th percentile wait (min)", -1), "max_wait": ("Longest wait (min)", -1), "blocked_at_end": ("Blocked orders at end", -1),
             "shortage_ingredients": ("Ingredients that ran short", -1), "below_reorder": ("Ingredients below reorder level", -1),
             "kitchen_utilization": ("Kitchen use %", 0)}
 OBJECTIVES = ("completed", "mean_wait", "p90_wait", "below_reorder")

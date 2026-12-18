@@ -1,13 +1,14 @@
 # L'Atelier: development handoff
 
-State as of 2026-12-15. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
+State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 6.1 are complete and merged into `main`. Latest release: `v0.9.1`.
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` starts from the `v0.9.1` state of `main` and has no work in it. Phase 7 has not started.
+- `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It is not merged or released; pull request #2 is open.
+  7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -61,8 +62,11 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 6B | `0263655`, `2d6507f` | Digital twin: kitchen simulator on copied records, four policies, synthetic scenarios |
 | 6C | `7609796` (tag `v0.9.0`) | What-if analysis: alternatives compared with no change, sent through the existing review |
 | 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`, `main`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
+| 7A, 7B | `f527b97` to `19c6742` (branch only) | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
+| 7B.1 | `939db11` to `c0688a3` (branch only) | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
+| 7C | `0df416d` onwards (branch only) | Replanning tested with uncertain preparation times and added to the digital twin, what-if, the Manager and a new page |
 
-Not built: open-ended agent negotiation, applying approved proposals, reinforcement learning, CI, containers and deployment.
+Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, CI, containers and deployment.
 
 ## 3. Code map
 
@@ -79,7 +83,9 @@ Not built: open-ended agent negotiation, applying approved proposals, reinforcem
 | `app/forecasting.py` | Data audit, features, model comparison, cached forecast, `/forecasts` |
 | `app/simulation.py` | Event simulator and policies. No database, no model |
 | `app/simulation_api.py` | Reads the copied records, scenarios, `/simulation` |
+| `app/scheduling.py` | Shortest first, aging and bounded replanning over the visible queue. No training code, no model |
 | `app/what_if.py` | Alternatives, paired comparison, recommendation, `/what-if/analyse` |
+| `rl/` | Phase 7 experiments, separate from `app/`, which must never import it. `environment.py`, `qlearning.py`, `scenarios.py`, `train.py` for 7B; `kitchen.py` (fast state and search), `orders.py`, `order_scenarios.py`, `order_train.py` for 7B.1 |
 | `app/llm/api.py` | `/ai/*` endpoints and the `DENIED` and `WRITE` refusal patterns |
 | `app/llm/tools.py` | Tool registry, argument validation, `select` (model call) and `execute` (reports) |
 | `app/llm/agent.py`, `app/llm/routing.py`, `app/llm/coverage.py` | General agent graph, adaptive routing, unavailable-topic and department patterns |
@@ -93,7 +99,7 @@ Not built: open-ended agent negotiation, applying approved proposals, reinforcem
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
 | `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client |
-| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6), frozen cases, oracles and recorded results |
+| `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` and `rl_orders.py` for 7, `scheduling_robustness.py` for 7C), frozen cases, oracles and recorded results |
 
 AI entry points: `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory`,
 `/ai/recover/{key}`, `/agents/{inventory|kitchen|staff|demand}`, `/agents/assistant` (dashboard default), `/agents/manager`
@@ -116,6 +122,7 @@ which reports to run (and, in the manager, which department takes a clause that 
    transaction is opened read-write.
 7. Predictions come only from `app/forecasting.py`, with their model, cutoff and limits. Never present past figures as a forecast.
    Simulated figures come only from the simulator, and synthetic scenarios stay labelled synthetic. The model supplies neither.
+   Replanning (`app/scheduling.py`) reads only the visible state and never writes; keep it free of `rl/` imports. The learned policy stays inside `rl/`. It must not reach live orders, stock, staffing or the what-if choices without a new evaluation and approval.
 8. Migrations 0003 and 0004 are forward-only. Add 0009 onwards; do not edit applied migrations.
 9. Never overwrite recorded results or change frozen cases, oracle hashes or the scorer to improve a score.
    Runners write new timestamped files.
@@ -154,6 +161,36 @@ database, so the role needs permission to create schemas. Set `$env:RUN_LIVE_OLL
 that call the real model.
 
 ## 6. Verified state
+
+Release check, 2026-12-19:
+
+- Phase 7C was driven in headless Chrome against the real API, on the demo restaurant in a throwaway schema: Intelligent Scheduling, Digital Twin, What-If Analysis,
+  the AI Manager, submitting and approving a proposal, and access by role. No page errors. Review changed only the monitoring tables, and the live tables were unchanged.
+- That check found one fault. After leaving the Digital Twin and returning, the form went back to its defaults while the earlier result stayed on screen. The form now keeps the settings
+  of the run, and a line above the result names its scenario. Checked again in Chrome.
+- Targeted tests after the fix (`test_simulation.py`, `test_what_if.py`, `test_scheduling.py`): 56 passed. The full suite was not run again; its last result is the 454 below.
+
+Phase 7C, checked on 2026-12-18:
+
+- Full suite with `RUN_LIVE_OLLAMA=1`: 454 passed, none skipped, in 10 minutes. 9 of the tests are new; 4 earlier tests were updated for the fifth policy.
+- 800 frozen scenarios under five preparation-time settings, run at `075b12f` and again on the bounded application version at `f5e896e`. Replanning beat Collaborative at every
+  setting and was chosen by the rule fixed beforehand. No limit broken in 56,000 runs.
+- What-if analyses on the demo restaurant take at most 17 seconds, inside the 25-second limit. No migration or dependency was added.
+
+Phase 7B.1, checked on 2026-12-16:
+
+- Full suite without the live model: 431 passed, 8 skipped (the live Ollama tests). 22 of the tests are new.
+- 600 frozen test scenarios, run once at `99c86b2`. The order-level agent minus shortest first: reward +0.16 (+0.07 to +0.26). Minus replanning: -0.01 (-0.11 to +0.09).
+- No limit broken in 14,280 test episodes. `app/`, the dashboard, migrations and dependencies are still unchanged from `v0.9.1`.
+- Checkpoints are in `artifacts/rl_orders`; `python -m rl.order_train` recreates them. The test run also needs the Phase 7B checkpoint `artifacts/rl/standard-3.json`.
+
+Phase 7A and 7B, checked on 2026-12-16:
+
+- Full suite without the live model: 409 passed, 8 skipped (the live Ollama tests), in 9 minutes. 23 of the tests are new. The live tests were not
+  repeated, because `app/` did not change and memory was short.
+- 360 frozen test scenarios, run once at `84c55b0`: Q-learning minus Collaborative, reward +0.04 (-0.06 to +0.15). No limit broken in 7,260 episodes.
+- Two training runs repeated from scratch gave identical tables. Checkpoints are in `artifacts/rl`, which Git ignores; `python -m rl.train` recreates them.
+- `app/`, the dashboard, migrations and dependencies are unchanged from `v0.9.1`.
 
 Phase 6.1, checked on 2026-12-15. Method and full tables are in [docs/phases.md](docs/phases.md).
 
@@ -249,15 +286,19 @@ from them is always `partial`. Simulated arrival rates are assumed, and FIFO is 
 The configured database has three `test_arora_…` schemas. Two are of unknown origin; the third is probably from a test run that was stopped.
 They were left alone; ask before dropping them.
 
-**9. Before any deployment.**
+**9. Forms reset on two pages.**
+What-If Analysis and Intelligent Scheduling keep their result but not their form settings when another page is opened, as the Digital Twin did before its fix.
+
+**10. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
 `requirements.txt` are version ranges with no lock file.
 
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Agree the scope of Phase 7 (reinforcement learning). The simulator's `reset`, `observe`, `apply` and `advance` are meant for it. Compare
-   any learned policy with feasible-first and collaborative, not only with FIFO, because both already do well.
+2. Review pull request #2, then decide on merging and a release.
+3. Record real order and preparation timestamps. Replanning's advantage depends on how accurate recorded preparation times are, which is unknown.
+4. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
 
 Working conventions so far: one branch per phase, small commits with the reason in the message, tests with every
 behaviour change, and evaluation results committed alongside the code they measure.

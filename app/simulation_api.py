@@ -154,7 +154,7 @@ class SimulationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     preset: Preset = "current"
     scenario: Scenario = Field(default_factory=Scenario)  # a preset replaces the stock, slot and staff fields it sets
-    policies: list[Policy] = Field(default_factory=lambda: list(DESCRIPTIONS), min_length=1, max_length=4)
+    policies: list[Policy] = Field(default_factory=lambda: list(DESCRIPTIONS), min_length=1, max_length=len(DESCRIPTIONS))
     seeds: Seeds = [1, 2, 3, 4, 5]
 
 

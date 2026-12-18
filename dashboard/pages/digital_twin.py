@@ -6,8 +6,8 @@ from dashboard.api import APIError, request
 
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 LABELS = {"fifo": "FIFO", "feasible_first": "Feasible first", "collaborative": "Collaborative",
-          "collaborative_protect_stock": "Collaborative, protect stock"}
-METRICS = {"completed": "Completed", "throughput_per_hour": "Completed per hour", "mean_wait": "Mean wait (min)", "p90_wait": "90th percentile wait (min)",
+          "collaborative_protect_stock": "Collaborative, protect stock", "replanning": "Replanning"}
+METRICS = {"completed": "Completed", "throughput_per_hour": "Completed per hour", "mean_wait": "Mean wait (min)", "p90_wait": "90th percentile wait (min)", "max_wait": "Longest wait (min)",
            "mean_completion": "Mean completion (min)", "waiting_at_end": "Waiting at end", "blocked_at_end": "Blocked at end",
            "shortage_ingredients": "Short ingredients", "below_reorder": "Below reorder level", "kitchen_utilization": "Kitchen use %",
            "hard_violations": "Hard limits broken"}
@@ -38,16 +38,28 @@ with st.expander("Starting point: recorded restaurant state", expanded="twin" no
         else:
             st.info("Nothing recorded.")
 
+def describe(preset):
+    return f"{preset.replace('_', ' ').capitalize()}. {snapshot['presets'][preset]}"
+
+
+# Streamlit forgets the form when another page opens, but the result stays. Refill the form from the settings of that run.
+ingredients = ["", *(s["ingredient"] for s in snapshot["stock"])]
+defaults = dict(twin_preset=next(iter(snapshot["presets"])), twin_minutes=120, twin_seeds=5, twin_rate=0, twin_ingredient="", twin_amount=5.0, twin_after=30)
+for key, value in {**defaults, **st.session_state.get("twin_settings", {})}.items():
+    st.session_state.setdefault(key, value)
+if st.session_state["twin_ingredient"] not in ingredients:
+    st.session_state["twin_ingredient"] = ""
+
 with st.form("simulate"):
-    preset = st.selectbox("Scenario", list(snapshot["presets"]), format_func=lambda p: f"{p.replace('_', ' ').capitalize()}. {snapshot['presets'][p]}")
+    preset = st.selectbox("Scenario", list(snapshot["presets"]), format_func=describe, key="twin_preset")
     a, b, c = st.columns(3)
-    minutes = a.number_input("Minutes to simulate", 10, 720, 120, 10)
-    seeds = b.number_input("Random seeds", 1, 10, 5)
-    rate = c.number_input("New orders an hour (0 uses the scenario's own rate)", 0, 120, 0)
+    minutes = a.number_input("Minutes to simulate", 10, 720, step=10, key="twin_minutes")
+    seeds = b.number_input("Random seeds", 1, 10, key="twin_seeds")
+    rate = c.number_input("New orders an hour (0 uses the scenario's own rate)", 0, 120, key="twin_rate")
     d, e, f = st.columns(3)
-    ingredient = d.selectbox("Assumed delivery", [None, *(s["ingredient"] for s in snapshot["stock"])], format_func=lambda i: i or "None")
-    amount = e.number_input("Delivery amount", 0.1, 10000.0, 5.0)
-    after = f.number_input("Delivered after (minutes)", 0, 720, 30)
+    ingredient = d.selectbox("Assumed delivery", ingredients, format_func=lambda i: i or "None", key="twin_ingredient")
+    amount = e.number_input("Delivery amount", 0.1, 10000.0, key="twin_amount")
+    after = f.number_input("Delivered after (minutes)", 0, 720, key="twin_after")
     if st.form_submit_button("Simulate"):
         scenario = dict(minutes=minutes, arrivals_per_hour=rate)
         if ingredient:
@@ -56,12 +68,15 @@ with st.form("simulate"):
             with st.spinner("Simulating each policy..."):
                 st.session_state["twin"] = request("/simulation/run", method="POST", timeout=45,
                                                    payload=dict(preset=preset, scenario=scenario, seeds=list(range(1, seeds + 1))))
+            st.session_state["twin_settings"] = {key: st.session_state[key] for key in defaults}
         except APIError as exc:
             st.session_state.pop("twin", None)
+            st.session_state.pop("twin_settings", None)
             st.error(str(exc))
 
 result = st.session_state.get("twin")
 if result:
+    st.caption(f"Results for: {describe(result['preset'])} Press Simulate to apply any change made above.")
     if result["synthetic"]:
         st.warning("This scenario uses assumed conditions, listed under Assumptions. It is not a prediction of real trading.")
     if result["snapshot_fingerprint"] != snapshot["fingerprint"]:
