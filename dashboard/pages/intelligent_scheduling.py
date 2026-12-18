@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.api import APIError, request
+from dashboard.forms import evaluated, explain, keep, preset_name, restore
 
 BLUE = "#2a78d6"
 STRATEGIES = {"fifo": "FIFO", "feasible_first": "Feasible first", "collaborative": "Collaborative", "collaborative_protect_stock": "Protect stock",
@@ -42,14 +43,15 @@ except APIError as exc:
     st.error(str(exc))
     st.stop()
 
+defaults = dict(plan_preset="normal", plan_minutes=120, plan_seeds=10, plan_current="fifo", plan_priority="waiting")
+restore("plan_settings", defaults)
 with st.form("scheduling"):
-    preset = st.selectbox("Operating scenario", list(snapshot["presets"]), index=list(snapshot["presets"]).index("normal"),
-                          format_func=lambda p: f"{p.replace('_', ' ').capitalize()}. {snapshot['presets'][p]}")
+    preset = st.selectbox("Operating scenario", list(snapshot["presets"]), format_func=lambda p: f"{preset_name(p)}. {snapshot['presets'][p]}", key="plan_preset")
     a, b, c, d = st.columns(4)
-    minutes = a.number_input("Minutes", 30, 480, 120, 30)
-    seeds = b.number_input("Random seeds", 5, 10, 10)
-    current = c.selectbox("Current practice", list(STRATEGIES)[:4], format_func=STRATEGIES.get)
-    priority = d.selectbox("Most important", ["waiting", "completed"], format_func={"completed": "Orders completed", "waiting": "Short waits"}.get)
+    minutes = a.number_input("Minutes", 30, 480, step=30, key="plan_minutes")
+    seeds = b.number_input("Random seeds", 5, 10, key="plan_seeds")
+    current = c.selectbox("Current practice", list(STRATEGIES)[:4], format_func=STRATEGIES.get, key="plan_current")
+    priority = d.selectbox("Most important", ["waiting", "completed"], format_func={"completed": "Orders completed", "waiting": "Short waits"}.get, key="plan_priority")
     if st.form_submit_button("Compare strategies"):
         question = dict(preset=preset, scenario=dict(minutes=minutes), current_policy=current, priority=priority, seeds=list(range(1, seeds + 1)))
         try:
@@ -58,8 +60,10 @@ with st.form("scheduling"):
                 runs = request("/simulation/run", method="POST", timeout=60, payload=dict(preset=preset, scenario=dict(minutes=minutes),
                                                                                          seeds=list(range(1, seeds + 1))))
             st.session_state["scheduling_result"] = dict(analysis=analysis, runs=runs)
+            keep("plan_settings", defaults)
         except APIError as exc:
             st.session_state.pop("scheduling_result", None)
+            st.session_state.pop("plan_settings", None)
             st.error(str(exc))
 
 saved = st.session_state.get("scheduling_result")
@@ -82,6 +86,7 @@ if saved and saved["analysis"]:
         st.info(f"**Keep the current practice.** {advice['reason']}")
     if advice["trade_offs"]:
         st.markdown("Gets worse: " + "; ".join(advice["trade_offs"]) + ".")
+    explain(result, titles, STRATEGIES)
 
     compare, sequence, fairness, limits, submit = st.tabs(["Strategies", "Order sequence", "Waiting trade-offs", "Resources and assumptions", "Send for review"])
     with compare:
@@ -122,6 +127,7 @@ if saved and saved["analysis"]:
             st.info("Every alternative breaks a recorded limit.")
         else:
             sending = st.selectbox("Strategy to review", ready, index=ready.index(advice["candidate"]) if advice["candidate"] in ready else 0, format_func=titles.get)
+            st.caption(f"This sends: {titles[sending]}. Evaluated for: {evaluated(result['question'], STRATEGIES)}.")
             if st.button("Submit for human review"):
                 try:
                     sent = request("/monitor/what-if", method="POST", timeout=60, payload=dict(
@@ -129,3 +135,26 @@ if saved and saved["analysis"]:
                     st.success(f"Proposal {sent['proposal']} is waiting in Operations Center.")
                 except APIError as exc:
                     st.error(str(exc))
+
+with st.expander("Replay a past day"):
+    st.caption("Repeats a day that was really recorded and simulates other ways of ordering its work. Needs start and finish times for its orders.")
+    try:
+        days = request("/data/replay/days")
+        ready_days = {d["day"]: d for d in days if d["eligible"]}
+        if not ready_days:
+            st.info("Not available. No day has enough orders with recorded start and finish times. "
+                    + (f"Latest day, {days[0]['day']}: {days[0]['reason']}" if days else "No orders are recorded."))
+        else:
+            day = st.selectbox("Day", list(ready_days), format_func=lambda d: f"{d}: {ready_days[d]['timed']} timed orders")
+            if st.button("Replay this day"):
+                with st.spinner("Replaying the day..."):
+                    st.session_state["replay"] = request("/data/replay", params={"day": day}, timeout=45)
+            answer = st.session_state.get("replay")
+            if answer and answer["day"]["day"] == day:
+                st.dataframe([{"Strategy": o["strategy"].replace("_", " ").capitalize(), "Basis": o["basis"], "Orders": o["orders"], "Mean wait (min)": o["mean_wait"],
+                               "90th percentile wait (min)": o["p90_wait"], "Longest wait (min)": o["max_wait"], "Last order finished (min)": o["last_finish"]}
+                              for o in answer["outcomes"]], hide_index=True)
+                for note in [answer["source"] + ".", *answer["notes"]]:
+                    st.markdown("- " + note)
+    except APIError as exc:
+        st.error(str(exc))

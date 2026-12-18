@@ -212,3 +212,41 @@ def test_only_owner_and_manager(db_engine, owner_client, path):
         assert staff.post("/operations/movements", json=dict(ingredient_id=1, kind="delivery", quantity="1")).status_code == 403
         staff.headers.pop("Authorization")
         assert staff.get(path).status_code == 401
+
+
+def test_setup_inventory_and_status_pages(db_engine, owner_client, owner_credentials, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from app.db import ROOT
+    from app.llm.ollama import Ollama, ProviderError
+    from dashboard import api
+
+    def down(*_):
+        raise ProviderError(503, "down")
+    monkeypatch.setattr(Ollama, "request", down)
+    with owner_client() as client, TestClient(create_app(db_engine)) as joiner:
+        uid = account(joiner)
+        monkeypatch.setenv("RESTAURANT_API_URL", "http://testserver")
+        monkeypatch.setattr(api.httpx, "request", client.request)
+        app = AppTest.from_file(ROOT / "dashboard/main.py", default_timeout=60).run()
+        app.text_input[0].set_value(owner_credentials["username"])
+        app.text_input[1].set_value(owner_credentials["password"])
+        app.button[0].click().run()
+
+        def press(label):
+            next(b for b in app.button if b.label == label).click().run()
+            assert not app.exception and not [e for e in app.error if "API returned" in e.value]
+        app.switch_page("pages/restaurant_setup.py").run()
+        assert not app.exception and not app.error and any("demo restaurant" in w.value for w in app.warning)
+        assert any("Needed for calibration" in d.value.columns for d in app.dataframe) and any("Field" in d.value.columns for d in app.dataframe)
+        next(n for n in app.number_input if n.label == "User number").set_value(uid)
+        press("Give access")
+        assert [m["role"] for m in client.get("/auth/memberships").json()].count("service_staff") == 1
+        press("Remove access")
+        assert len(client.get("/auth/memberships").json()) == 1
+        app.switch_page("pages/inventory.py").run()
+        next(n for n in app.number_input if n.label == "Quantity").set_value(2.5)
+        press("Save delivery")
+        assert float(client.get("/inventory").json()[0]["quantity"]) == 4.5 and "now 4.5" in app.success[0].value
+        app.switch_page("pages/operations_center.py").run()
+        press("Check now")
+        assert any("Language model: unavailable" in e.value for e in app.error) and any("Database: ok" in s.value for s in app.success)

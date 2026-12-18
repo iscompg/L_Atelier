@@ -3,6 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.api import APIError, request
+from dashboard.forms import evaluated, explain, keep, preset_name, restore
 
 BLUE, ORANGE = "#2a78d6", "#eb6834"
 MEASURES = {"completed": "Completed orders", "throughput_per_hour": "Completed per hour", "mean_wait": "Mean wait (min)",
@@ -30,20 +31,24 @@ except APIError as exc:
     st.error(str(exc))
     st.stop()
 
+stations = ["", *(s["station"] for s in snapshot["stations"])]
+defaults = dict(ask_message="", ask_preset=next(iter(snapshot["presets"])), ask_minutes=120, ask_seeds=10, ask_priority="completed", ask_current="fifo",
+                ask_delivery=None, ask_station="", ask_cover=None, ask_assist=False)
+restore("ask_settings", defaults, dict(ask_station=stations))
 with st.form("what_if_form"):
-    message = st.text_input("Question (optional)", placeholder="What if we get 30 orders an hour and a delivery in 25 minutes?", max_chars=1500)
-    preset = st.selectbox("Scenario", list(snapshot["presets"]), format_func=lambda p: f"{p.replace('_', ' ').capitalize()}. {snapshot['presets'][p]}")
+    message = st.text_input("Question (optional)", placeholder="What if we get 30 orders an hour and a delivery in 25 minutes?", max_chars=1500, key="ask_message")
+    preset = st.selectbox("Scenario", list(snapshot["presets"]), format_func=lambda p: f"{preset_name(p)}. {snapshot['presets'][p]}", key="ask_preset")
     a, b, c = st.columns(3)
-    minutes = a.number_input("Minutes to simulate", 10, 720, 120, 10)
-    seeds = b.number_input("Random seeds", 1, 10, 10)
-    priority = c.selectbox("Most important", ["completed", "waiting", "stock"], format_func={"completed": "Orders completed", "waiting": "Short waits", "stock": "Keeping stock"}.get)
-    current = st.selectbox("How does the kitchen choose orders now?", list(POLICIES), format_func=POLICIES.get)
+    minutes = a.number_input("Minutes to simulate", 10, 720, step=10, key="ask_minutes")
+    seeds = b.number_input("Random seeds", 1, 10, key="ask_seeds")
+    priority = c.selectbox("Most important", ["completed", "waiting", "stock"], format_func={"completed": "Orders completed", "waiting": "Short waits", "stock": "Keeping stock"}.get, key="ask_priority")
+    current = st.selectbox("How does the kitchen choose orders now?", list(POLICIES), format_func=POLICIES.get, key="ask_current")
     st.text("Resources to test. These are assumptions, not changes.")
     d, e, f = st.columns(3)
-    delivery = d.number_input("Delivery arrives after (minutes, empty for recorded lead time)", 0, 720, None)
-    station = e.selectbox("One extra slot at", [None, *(s["station"] for s in snapshot["stations"])], format_func=lambda s: s or "None")
-    cover = f.number_input("Staff cover arrives after (minutes)", 0, 720, None)
-    assist = st.checkbox("Let the local model choose the scenario when the wording is unclear")
+    delivery = d.number_input("Delivery arrives after (minutes, empty for recorded lead time)", 0, 720, None, key="ask_delivery")
+    station = e.selectbox("One extra slot at", stations, format_func=lambda s: s or "None", key="ask_station")
+    cover = f.number_input("Staff cover arrives after (minutes)", 0, 720, None, key="ask_cover")
+    assist = st.checkbox("Let the local model choose the scenario when the wording is unclear", key="ask_assist")
     if st.form_submit_button("Analyse"):
         question = dict(preset=preset, scenario=dict(minutes=minutes), current_policy=current, priority=priority, delivery_minutes=delivery,
                         cover_minutes=cover, extra_slots={station: 1} if station else {}, seeds=list(range(1, seeds + 1)))
@@ -51,8 +56,10 @@ with st.form("what_if_form"):
             with st.spinner("Simulating the alternatives..."):
                 st.session_state["what_if"] = request("/what-if/analyse", method="POST", timeout=60, payload=dict(
                     question=question, assist=assist, **({"message": message} if message.strip() else {})))
+            keep("ask_settings", defaults)
         except APIError as exc:
             st.session_state.pop("what_if", None)
+            st.session_state.pop("ask_settings", None)
             st.error(str(exc))
 
 answer = st.session_state.get("what_if")
@@ -78,6 +85,7 @@ elif answer:
         st.markdown("Gets worse: " + "; ".join(advice["trade_offs"]) + ".")
     if advice["with_resources"]:
         st.markdown(f"With resources the restaurant does not have now, **{titles[advice['with_resources']]}** did better in simulation.")
+    explain(result, titles, POLICIES)
 
     compare, detail, assumed, submit = st.tabs(["Side by side", "Differences", "Assumptions and limits", "Send for review"])
     with compare:
@@ -119,6 +127,7 @@ elif answer:
         else:
             start = ready.index(advice["candidate"]) if advice["candidate"] in ready else 0
             sending = st.selectbox("Alternative to review", ready, index=start, format_func=titles.get)
+            st.caption(f"This sends: {titles[sending]}. Evaluated for: {evaluated(result['question'], POLICIES)}.")
             if st.button("Submit for human review"):
                 try:
                     sent = request("/monitor/what-if", method="POST", timeout=60, payload=dict(

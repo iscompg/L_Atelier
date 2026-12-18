@@ -125,8 +125,17 @@ def test_intelligent_scheduling_page(db_engine, ready, owner_credentials, monkey
     assert list(table.columns) == ["Measure", "No change: Collaborative", "FIFO", "Feasible first", "Protect stock", "Replanning"]
     assert "Longest wait (min)" in list(table["Measure"])
     assert any("4,000 scenarios" in m.value for m in app.markdown)
+    points = {r["Point"]: r["Answer"] for d in app.dataframe if "Point" in d.value.columns for r in d.value.to_dict("records")}
+    assert points["Current strategy"].startswith("Collaborative") and points["Basis"].startswith("Simulated") and "Not observed" in points["Basis"]
+    # The form keeps the evaluated settings after a visit elsewhere, and an unsent change never relabels the result.
+    app.switch_page("pages/digital_twin.py").run()
+    app.switch_page("pages/intelligent_scheduling.py").run()
+    assert (app.selectbox[0].value, app.selectbox[1].value) == ("peak_demand", "collaborative")
+    app.selectbox[0].set_value("combined").run()
+    assert any(c.value.startswith("This sends:") and "Peak demand, 120 minutes" in c.value for c in app.caption)
+    assert any("Not available. No day has enough orders" in i.value for i in app.info)
     next(b for b in app.button if b.label == "Submit for human review").click().run()
     assert not app.exception and app.success and "waiting in Operations Center" in app.success[-1].value
     proposals = ready.get("/monitor").json()["proposals"]
-    assert proposals and proposals[0]["status"] == "pending"
+    assert proposals and proposals[0]["status"] == "pending" and proposals[0]["evidence"]["question"]["preset"] == "peak_demand"
     assert operational() == before  # comparing and submitting change no restaurant records

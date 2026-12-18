@@ -29,6 +29,10 @@ try:
         summary=request("/monitor/run",method="POST",timeout=45)
         st.success(f"{summary['signals']} active conditions, {summary['proposals']} new proposals, {summary['failed']} failed investigations.")
         data=request("/monitor")
+    with st.expander("System status"):
+        if st.button("Check now"):
+            for part in request("/diagnostics",timeout=15)["components"]:
+                {"ok":st.success,"off":st.info}.get(part["status"],st.error)(f"{part['name']}: {part['status']}. {part['detail']}")
     tabs=st.tabs(["Alerts","Proposals","Audit log"])
     with tabs[0]:
         if not data["alerts"]:

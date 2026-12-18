@@ -222,3 +222,30 @@ def test_what_if_page(ready, owner_credentials, monkeypatch):
     assert not app.exception and any("waiting in Operations Center" in x.value for x in app.success)
     app.switch_page("pages/operations_center.py").run()
     assert not app.exception and not app.error
+
+
+def test_what_if_form_keeps_its_settings(ready, owner_credentials, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from app.db import ROOT
+    from dashboard import api
+    monkeypatch.setenv("RESTAURANT_API_URL", "http://testserver")
+    monkeypatch.setattr(api.httpx, "request", ready.request)
+    app = AppTest.from_file(ROOT / "dashboard/main.py", default_timeout=90).run()
+    app.text_input[0].set_value(owner_credentials["username"])
+    app.text_input[1].set_value(owner_credentials["password"])
+    app.button[0].click().run()
+    app.switch_page("pages/what_if_analysis.py").run()
+
+    def number(label):
+        return next(n for n in app.number_input if n.label.startswith(label))
+    assert number("Delivery arrives").value is None
+    app.selectbox[0].set_value("inventory_shortage")
+    number("Minutes").set_value(60)
+    number("Delivery arrives").set_value(20)
+    next(b for b in app.button if b.label == "Analyse").click().run()
+    assert not app.exception and not app.error
+    app.switch_page("pages/digital_twin.py").run()
+    app.switch_page("pages/what_if_analysis.py").run()
+    assert not app.exception and not app.error
+    assert (app.selectbox[0].value, number("Minutes").value, number("Delivery arrives").value) == ("inventory_shortage", 60, 20)
+    assert any(c.value.startswith("Results for: Inventory shortage") and "60 minutes" in c.value for c in app.caption)

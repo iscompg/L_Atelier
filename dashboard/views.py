@@ -89,7 +89,34 @@ def inventory():
     st.subheader("Reorder requirements")
     grid(api.request("/analytics/operations/shortages"), "All ingredients meet their reorder thresholds.")
     st.subheader("Stock levels")
-    grid(api.request("/inventory"))
+    stock = api.request("/inventory")
+    grid(stock)
+    if st.session_state.active_scope[2] not in ("owner", "manager") or not stock:
+        return
+    if message := st.session_state.pop("stock_notice", None):
+        st.success(message)
+    st.subheader("Record a delivery or waste")
+    st.caption("Saving changes the stock level by the same amount. Nothing is ordered.")
+    names = {r["id"]: r for r in stock}
+    kind = st.radio("What happened", ["delivery", "waste"], horizontal=True, format_func=str.capitalize)
+    with st.form("stock-" + kind, clear_on_submit=True):
+        chosen = st.selectbox("Ingredient", list(names), format_func=lambda i: f"{names[i]['ingredient']} ({names[i]['unit']})")
+        body = {"ingredient_id": chosen, "kind": kind, "quantity": str(st.number_input("Quantity", min_value=0.001, value=1.0, step=0.5, format="%.3f"))}
+        if kind == "waste":
+            body["reason"] = st.selectbox("Reason", ["spoiled", "expired", "damaged", "preparation_error", "other"], format_func=lambda r: r.replace("_", " ").capitalize())
+        else:
+            ordered = st.date_input("Ordered on (optional, gives the actual lead time)", value=None, max_value="today")
+            reference = st.text_input("Delivery note number (optional, stops double entry)", max_chars=100).strip()
+            if ordered:
+                body["ordered_at"] = f"{ordered.isoformat()}T00:00:00+05:30"
+            if reference:
+                body["reference"] = reference
+        if st.form_submit_button("Save " + kind):
+            saved = api.request("/operations/movements", method="POST", payload=body)
+            st.session_state.stock_notice = f"Saved. {names[chosen]['ingredient']} is now {Decimal(str(saved['quantity'])):f} {names[chosen]['unit']}."
+            st.rerun()
+    with st.expander("Recorded deliveries and waste"):
+        grid(api.request("/operations/movements")["records"], "Nothing recorded yet.", paise=())
 
 
 def kitchen():
@@ -147,8 +174,12 @@ def orders():
             if role != "kitchen_staff":
                 choices.append("cancelled")
             status = st.selectbox("New status", choices)
+            reason = None
+            if "cancelled" in choices:
+                reason = st.selectbox("Reason, if cancelling", [None,"customer_request","out_of_stock","kitchen_delay","entry_mistake","other"],
+                                      format_func=lambda r: r.replace("_"," ").capitalize() if r else "Not given")
             if st.form_submit_button("Update order"):
-                result = api.request(f"/orders/{oid}/status", method="PATCH", payload={"status":status})
+                result = api.request(f"/orders/{oid}/status", method="PATCH", payload={"status":status,"reason":reason if status=="cancelled" else None})
                 st.session_state.order_notice = f"Order #{oid} is {result['status']}."
                 st.rerun()
 
