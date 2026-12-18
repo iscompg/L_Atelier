@@ -1,14 +1,14 @@
 # L'Atelier: development handoff
 
-State as of 2026-12-16. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
+State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 6.1 are complete and merged into `main`. Latest release: `v0.9.1`.
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` holds Phases 7A, 7B and 7B.1, built on `v0.9.1`. It is not merged or released. 7A and 7B were pushed on 2026-12-16
-  and 7B.1 on 2026-12-18. Phase 7C (scheduling in the application) is committed locally and was not pushed when this was written. Multi-agent learning was assessed and is not recommended.
+- `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It is not merged or released; pull request #2 is open.
+  7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -162,6 +162,14 @@ that call the real model.
 
 ## 6. Verified state
 
+Release check, 2026-12-19:
+
+- Phase 7C was driven in headless Chrome against the real API, on the demo restaurant in a throwaway schema: Intelligent Scheduling, Digital Twin, What-If Analysis,
+  the AI Manager, submitting and approving a proposal, and access by role. No page errors. Review changed only the monitoring tables, and the live tables were unchanged.
+- That check found one fault. After leaving the Digital Twin and returning, the form went back to its defaults while the earlier result stayed on screen. The form now keeps the settings
+  of the run, and a line above the result names its scenario. Checked again in Chrome.
+- Targeted tests after the fix (`test_simulation.py`, `test_what_if.py`, `test_scheduling.py`): 56 passed. The full suite was not run again; its last result is the 454 below.
+
 Phase 7C, checked on 2026-12-18:
 
 - Full suite with `RUN_LIVE_OLLAMA=1`: 454 passed, none skipped, in 10 minutes. 9 of the tests are new; 4 earlier tests were updated for the fifth policy.
@@ -278,14 +286,17 @@ from them is always `partial`. Simulated arrival rates are assumed, and FIFO is 
 The configured database has three `test_arora_…` schemas. Two are of unknown origin; the third is probably from a test run that was stopped.
 They were left alone; ask before dropping them.
 
-**9. Before any deployment.**
+**9. Forms reset on two pages.**
+What-If Analysis and Intelligent Scheduling keep their result but not their form settings when another page is opened, as the Digital Twin did before its fix.
+
+**10. Before any deployment.**
 The configured database role is the `postgres` superuser; use a restricted role. There is no CI. Dependencies in
 `requirements.txt` are version ranges with no lock file.
 
 ## 8. What comes next
 
 1. Collect the independent human evaluation described in section 7, item 1.
-2. Review Phase 7C, then decide on a release. Check the Intelligent Scheduling page in a real browser; it was tested only through Streamlit's test interface.
+2. Review pull request #2, then decide on merging and a release.
 3. Record real order and preparation timestamps. Replanning's advantage depends on how accurate recorded preparation times are, which is unknown.
 4. Do not start multi-agent learning without records of purchasing costs, spoilage or staff skills. [docs/phases.md](docs/phases.md) has the reasons.
 

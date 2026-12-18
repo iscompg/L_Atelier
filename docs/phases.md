@@ -1477,7 +1477,15 @@ On the demo restaurant, a what-if analysis now takes 0.3 to 4 seconds for two-ho
 - Everything is synthetic, so none of it shows a gain in a real kitchen. How far recorded preparation times are from real ones is not known.
 - Its edge over shortest first depends on accurate preparation times. With 30% spread or underestimated times the two could not be told apart.
 - The reward weights and the 30-minute threshold are assumptions.
-- The page was tested through Streamlit's test interface, not in a browser.
+
+### Browser check, 2026-12-19
+
+The automated tests use Streamlit's test interface. The page, the digital twin, what-if analysis, the AI Manager and the review workflow were then driven in headless Chrome on a throwaway
+schema, as owner; the manager, kitchen staff and a non-member were checked for access. No page errors, and the live tables were unchanged. On the demo restaurant at peak demand,
+replanning gave the same averages as Collaborative, so the page advised keeping the current practice.
+
+The check found that the Digital Twin form returned to its defaults when the page was reopened, while the earlier result stayed. The form now keeps the settings of the displayed run, and
+the result names its scenario. `test_digital_twin_page` covers this.
 
 ### Multi-agent learning: deferred
 

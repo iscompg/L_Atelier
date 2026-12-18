@@ -298,7 +298,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 6.1 | Conversational AI Manager | Complete |
 | 7A, 7B | Reinforcement learning in the digital twin, one agent | Evaluated, no gain over existing rules; not released |
 | 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; not released |
-| 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Built and tested on the branch; not released |
+| 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Built, tested and checked in a real browser; in review as pull request #2, not released |
 | Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
