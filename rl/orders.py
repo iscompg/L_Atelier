@@ -93,11 +93,13 @@ def describe(k, choices):
 class OrderEnv:
     """The environment over the Simulator. Observation: (features padded to CANDIDATES + 1 rows, mask). Action: a row number."""
 
+    simulator = ObservableSimulator  # Phase 7C swaps in one with uncertain preparation times
+
     def __init__(self, weights=Weights()):
         self.weights = weights
 
     def reset(self, snapshot, scenario, seed=0):
-        self.sim, self.seed, self.held = ObservableSimulator(snapshot, scenario), seed, {}
+        self.sim, self.seed, self.held = self.simulator(snapshot, scenario), seed, {}
         self.sim.reset(seed)
         self.done, self.decisions, self.waits = False, 0, 0
         self._seek()

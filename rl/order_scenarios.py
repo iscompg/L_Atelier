@@ -19,8 +19,9 @@ PLANNED = .75  # load the stock is planned for, whatever the real load
 FIRST_SEED = {"train": 0, "development": 40_000_000, "validation": 50_000_000, "test": 60_000_000, "unseen": 70_000_000}
 
 
-def make(family, seed, small=False):
-    """(snapshot, scenario). `small` gives kitchens that exact search can finish."""
+def make(family, seed, small=False, period_minutes=None):
+    """(snapshot, scenario). `small` gives kitchens that exact search can finish. `period_minutes` sets a longer period (Phase 7C); the
+    other figures are drawn exactly as without it."""
     rng = random.Random(f"orders:{family}:{seed}:{small}")
     large = family == "larger_kitchen"
     stations = [f"Station {i}" for i in range(1, (2 if small else rng.randint(5, 7) if large else rng.randint(2, 4)) + 1)]
@@ -34,6 +35,7 @@ def make(family, seed, small=False):
     def order(r=rng):
         return {d: r.randint(1, 3) for d in r.sample(list(dishes), r.choice([1, 1, 2, 3]))}
     period = 60 if small else rng.choice([90, 120, 150])
+    period = period_minutes or period
 
     # What an average order needs, from orders that are not part of the scenario.
     other = random.Random(f"typical:{family}:{seed}:{small}")
@@ -51,7 +53,7 @@ def make(family, seed, small=False):
 
     load = LOAD.get(family, .9) * rng.uniform(.9, 1.1)
     arrivals, at = [], 0.0
-    while len(arrivals) < 150:
+    while len(arrivals) < (150 if period_minutes is None else 200):
         surge = family == "demand_surge" and at > period / 2
         at += rng.expovariate(per_minute * load * (2 if surge else .6 if family == "demand_surge" else 1))
         if at >= period:
