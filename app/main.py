@@ -1,11 +1,13 @@
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from sqlalchemy import text
+from sqlalchemy.exc import InterfaceError, OperationalError, TimeoutError as PoolTimeout
 from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import data_quality, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
+from app import data_quality, diagnostics, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -16,6 +18,8 @@ from app.llm.specialists import router as agents_router
 from app.db import database_engine
 from app.analytics import router as analytics_router
 from app.operations import router, start_preparation
+
+MAX_BODY = 4_000_000  # bytes; the largest allowed upload is 1 MiB, sent as base64
 
 class OrderLine(BaseModel):
     menu_id: int = Field(gt=0)
@@ -44,6 +48,7 @@ def create_app(engine=None):
                   description="Restaurant operations API with read-only AI agents and human-approved planning.")
 
     app.include_router(auth_router)
+    app.include_router(diagnostics.public)
     app.include_router(onboarding.creation)
     protected = APIRouter(dependencies=[Depends(authorize, scope="function")])
     protected.include_router(onboarding.router)
@@ -59,6 +64,7 @@ def create_app(engine=None):
     protected.include_router(forecasting.router)
     protected.include_router(simulation_api.router)
     protected.include_router(data_quality.router)
+    protected.include_router(diagnostics.router)
     protected.include_router(what_if.router)
     protected.include_router(router)
     protected.include_router(analytics_router)
@@ -68,9 +74,19 @@ def create_app(engine=None):
         # Validation errors can contain submitted credentials.
         return JSONResponse({"detail":"Invalid request."}, status_code=422)
 
+    async def database_unavailable(request, exc):
+        logging.error("Database unavailable: %s", type(exc).__name__)  # never the message: it can name hosts and users
+        return JSONResponse({"detail":"The database is temporarily unavailable. Try again shortly."}, status_code=503, headers={"Retry-After":"5"})
+    for kind in (OperationalError, InterfaceError, PoolTimeout):
+        app.add_exception_handler(kind, database_unavailable)
+
     @app.middleware("http")
     async def private_response(request, call_next):
+        length = request.headers.get("content-length", "0")
+        if not length.isdigit() or int(length) > MAX_BODY or "chunked" in request.headers.get("transfer-encoding", "").lower():
+            return JSONResponse({"detail":"Request too large or without a length."}, status_code=413)
         response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -78,7 +94,7 @@ def create_app(engine=None):
         return [dict(row) for row in request.state.conn.execute(text(sql)).mappings()]
 
     @app.get('/health')
-    def health():
+    def health():  # liveness: the process answers. Readiness is /health/ready.
         return {'status':'ok', 'mode':'synthetic_demo'}
 
     @protected.get('/menu')
