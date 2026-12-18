@@ -7,8 +7,8 @@ State as of 2026-12-16. The project was called L'Atelier Arora until 2026-12-13;
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
-- `phase-7-reinforcement-learning` holds Phases 7A, 7B and 7B.1, built on `v0.9.1`. It is not merged or released. 7A and 7B were pushed on 2026-12-16;
-  7B.1 was not pushed when this was written. Multi-agent learning was assessed and is not recommended.
+- `phase-7-reinforcement-learning` holds Phases 7A, 7B and 7B.1, built on `v0.9.1`. It is not merged or released. It is on origin:
+  7A and 7B were pushed on 2026-12-16 and 7B.1 on 2026-12-18. Multi-agent learning was assessed and is not recommended.
 - History was rewritten before publication. Recorded evaluations cite original hashes; see
   [docs/commit-map.md](docs/commit-map.md).
 
@@ -63,7 +63,7 @@ Restaurant 1 is a demo: its operations data is synthetic and its sales history i
 | 6C | `7609796` (tag `v0.9.0`) | What-if analysis: alternatives compared with no change, sent through the existing review |
 | 6.1 | `50fa3f1` to `98d1456` (tag `v0.9.1`, `main`) | Conversational Manager: typed intent, only the agents needed, relevance checks, follow-ups, visible participation |
 | 7A, 7B | `f527b97` to `19c6742` (branch only) | RL environment over the simulator and tabular Q-learning: no gain over the Collaborative policy |
-| 7B.1 | `939db11` onwards (branch only) | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
+| 7B.1 | `939db11` to `c0688a3` (branch only) | Schedule search and an agent that chooses orders: beats simple rules, level with untrained replanning |
 
 Not built: open-ended agent negotiation, applying approved proposals, multi-agent reinforcement learning, CI, containers and deployment.
 
