@@ -1,0 +1,63 @@
+# One host: PostgreSQL with pgvector, the API, the optional worker, Ollama and Caddy. Only Caddy publishes ports (80 and 443).
+# NOT RUN in the development environment of Phase 9 (Docker is not installed there). See docs/deployment.md before use.
+#   docker compose -f deploy/compose.yaml --env-file deploy/.env up -d
+name: latelier
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${DB_NAME:-latelier}
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in deploy/.env}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -d ${DB_NAME:-latelier}"], interval: 5s, retries: 20 }
+
+  migrate:
+    # One-off: docker compose run --rm migrate. Uses the migration role, never the application role.
+    build: { context: .., dockerfile: deploy/Dockerfile.api }
+    command: ["sh", "-c", "python -m alembic upgrade head && python -m app.knowledge_index"]
+    environment: { DB_HOST: db, DB_PORT: "5432", DB_NAME: "${DB_NAME:-latelier}", DB_USER: "${MIGRATOR_USER:-latelier_migrator}", DB_PASSWORD: "${MIGRATOR_PASSWORD:?set in deploy/.env}" }
+    depends_on: { db: { condition: service_healthy } }
+    profiles: [setup]
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile.api }
+    environment: &app
+      APP_ENV: production
+      ALLOW_REGISTRATION: "false"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-latelier}
+      DB_USER: ${APP_USER:-latelier_app}
+      DB_PASSWORD: ${APP_PASSWORD:?set in deploy/.env}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: qwen2.5:3b
+    depends_on: { db: { condition: service_healthy } }
+    restart: unless-stopped
+
+  worker:
+    # Optional background monitoring.
+    build: { context: .., dockerfile: deploy/Dockerfile.api }
+    command: ["python", "-m", "app.monitor_worker", "--poll-seconds", "5"]
+    environment: *app
+    depends_on: [api]
+    restart: unless-stopped
+    profiles: [worker]
+
+  ollama:
+    image: ollama/ollama
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+  web:
+    build: { context: .., dockerfile: deploy/Dockerfile.web }
+    environment:
+      LATELIER_SITE: ${LATELIER_SITE:?set in deploy/.env}
+    # Inside compose the API is the "api" service, not loopback.
+    command: ["sh", "-c", "sed -i 's/127.0.0.1:8000/api:8000/' /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile"]
+    ports: ["80:80", "443:443"]
+    volumes: [caddy:/data]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes: { db: {}, ollama: {}, caddy: {} }

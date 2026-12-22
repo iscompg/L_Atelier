@@ -53,4 +53,34 @@ jobs:
           python -c "from app.db import database_engine as d; c = d().connect(); c.exec_driver_sql('CREATE EXTENSION vector'); c.commit()"
           python -m alembic upgrade head
           python -m alembic current
+      - name: The frontend's API description matches the API
+        run: |
+          python frontend/scripts/export_openapi.py
+          git diff --exit-code -- frontend/openapi.json
+      - name: Database roles in a throwaway database
+        run: python deploy/postgres/check_roles.py
       - run: python -m pytest -q
+
+  frontend:
+    # Installs exactly the locked packages; no backend or browser is needed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: Generated API types match the API description
+        run: |
+          npm run types
+          git diff --exit-code -- src/api/schema.ts
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build

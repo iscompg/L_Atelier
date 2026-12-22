@@ -1,0 +1,13 @@
+# The built frontend, served with the API behind Caddy on one HTTPS origin (see Caddyfile).
+# NOT BUILT OR RUN in the development environment of Phase 9 (Docker is not installed there); review before first use.
+FROM node:24-slim AS build
+WORKDIR /src
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+RUN npm run build
+
+FROM caddy:2
+COPY --from=build /src/dist /srv/frontend
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+ENV LATELIER_FRONTEND=/srv/frontend

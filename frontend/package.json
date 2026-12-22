@@ -10,7 +10,7 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
-    "types": "openapi-typescript ../frontend/openapi.json -o src/api/schema.ts"
+    "types": "openapi-typescript openapi.json -o src/api/schema.ts"
   },
   "dependencies": {
     "react": "19.3.1",
