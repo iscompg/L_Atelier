@@ -1,0 +1,130 @@
+system,id,kind,db,turns,status,latency_ms,model_calls,tokens,intent,agents_found,agents_extra,tools_ok,correct,relevant,completeness,grounded,false_complete,stale_as_current,completion,completion_ok,topics,used,tools,missed,leaked,loose,reply
+assistant,d-01,stale forecast,seed,what are the sales expectations,200,2615.4,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast sales for the coming days. The sales records end on 30 March 2023, 1,364 days ago, and a forecast reaches at most 7 days past the last record. There are records for 348 dates, 1 April 2022 to 30 March 2023.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction."
+assistant,d-02,stale forecast,seed,How much business can we expect?,200,28.5,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast sales for the coming days. The sales records end on 30 March 2023, 1,364 days ago, and a forecast reaches at most 7 days past the last record. There are records for 348 dates, 1 April 2022 to 30 March 2023.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction."
+assistant,d-03,stale forecast,seed,Will tomorrow be busy?,200,25.4,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast sales for tomorrow. The sales records end on 30 March 2023, 1,364 days ago, and a forecast reaches at most 7 days past the last record. There are records for 348 dates, 1 April 2022 to 30 March 2023.
+
+Past records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction."
+assistant,d-07,multi,seed,Are we ready for tonight?,200,92.8,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""readiness""]","[""inventory"", ""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations"", ""stock""]",[],[],[],"Mostly. Nothing blocks service, but check 4 points:
+- **Paneer**: 2 kg left, reorder level 4 kg.
+- **Chicken**: 3 kg left, reorder level 5 kg.
+- **Staffing**: no manager is marked available.
+- **Kitchen**: Dal range is full.
+
+In order:
+- Kitchen: 5 of 6 slots are free.
+- Orders: 1 order is pending and 1 is being prepared. None is blocked.
+- Staff: 2 of 4 chefs and 2 of 5 waiters available.
+
+Not known:
+- No shift is recorded for 23 December 2026.
+- How many guests or orders to expect."
+assistant,d-08,inventory,seed,What are we running out of?,200,30.9,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""shortages""]","[""inventory""]","[""stock""]",[],[],[],"Paneer and Chicken are below their reorder level (2 of 6 ingredients).
+- **Paneer**: 2 kg left, reorder level 4 kg.
+- **Chicken**: 3 kg left, reorder level 5 kg."
+assistant,d-09,kitchen,seed,Can the kitchen manage more orders?,200,36.5,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""station_load""]","[""kitchen""]","[""order_queue"", ""stations""]",[],[],[],"Partly: 5 of 6 slots are free, but Dal range is full.
+- Grill: 0 of 2 in use.
+- Curry range: 0 of 2 in use.
+- Rice cooker: 0 of 1 in use.
+- Dal range: 1 of 1 in use.
+
+Not available: figures for manager."
+assistant,d-11,kitchen,seed,What is causing the delay?,200,50.5,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""delay""]","[""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations""]",[],[],[],"The records do not show a cause: no pending order is blocked and 5 of 6 kitchen slots are free. 1 order is pending and 1 is being prepared. Waiting and cooking times are not recorded, so a slow station or person would not show up here."
+assistant,d-13,history,seed,hows buisness been,200,28.0,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_trend""]","[""demand""]","[""sales_trend""]",[],[],[],"The latest recorded month, March 2023, had INR 25,390 in revenue, 725 units and 81 transactions. Revenue was 0.8% lower than the month before. The strongest month was January 2023 with INR 28,670; the weakest was June 2022 with INR 17,335.
+- April 2022: INR 17,670 in revenue, 503 units and 66 transactions.
+- May 2022: INR 26,570 in revenue, 826 units and 100 transactions.
+- June 2022: INR 17,335 in revenue, 482 units and 68 transactions.
+- July 2022: INR 19,490 in revenue, 598 units and 79 transactions.
+- August 2022: INR 22,305 in revenue, 743 units and 90 transactions.
+- September 2022: INR 18,640 in revenue, 554 units and 73 transactions.
+- October 2022: INR 27,205 in revenue, 812 units and 98 transactions.
+- November 2022: INR 22,900 in revenue, 682 units and 82 transactions.
+- December 2022: INR 23,460 in revenue, 754 units and 90 transactions.
+- January 2023: INR 28,670 in revenue, 788 units and 90 transactions.
+- February 2023: INR 25,595 in revenue, 695 units and 83 transactions.
+- March 2023: INR 25,390 in revenue, 725 units and 81 transactions."
+assistant,d-14,history,seed,What was total revenue?,200,22.6,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_history""]","[""demand""]","[""period_sales""]",[],[],[],"Across all records you had INR 275,230 in revenue (1 April 2022 to 30 March 2023)."
+assistant,d-15,history,seed,Which day of the week is busiest?,200,90.8,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_trend""]","[""demand""]","[""sales_trend""]",[],[],[],"Wednesday is the busiest day on record, averaging 25.7 units and INR 808. The differences between weekdays are no larger than chance would produce, so do not plan around them.
+- Monday: 23.7 units on average.
+- Tuesday: 22.3 units on average.
+- Wednesday: 25.7 units on average.
+- Thursday: 23.3 units on average.
+- Friday: 21.3 units on average.
+- Saturday: 22.6 units on average.
+- Sunday: 25.2 units on average."
+assistant,d-16,history,seed,sales last month,200,24.7,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_history""]","[""demand""]","[""period_sales""]",[],[],[],"There are no sales records for last month (1 November 2026 to 30 November 2026). The records end on 30 March 2023. The latest recorded month, March 2023, had INR 25,390 in revenue, 725 units and 81 transactions."
+assistant,d-17,inventory,seed,how much oil and rice do we have,200,25.9,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""stock_level""]","[""inventory""]","[""stock""]",[],[],[],"- You have 15 kg of Rice, above the reorder level of 5 kg.
+- You have 5 litre of Oil, above the reorder level of 1 litre.
+- Pending orders need 0.01 litre of Oil."
+assistant,d-18,inventory,seed,when would a chicken delivery get here,200,21.3,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""suppliers""]","[""inventory""]","[""suppliers""]",[],[],[],Demo Fresh Supply supplies Chicken with a lead time of 1 day.
+assistant,d-19,staff,seed,do we have enough chefs,200,26.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""staffing""]","[""staff""]","[""staff_cover""]",[],[],[],Every configured minimum is met (chef 2). 2 of 4 chefs are marked available.
+assistant,d-20,staff,seed,who is on shift tomorrow,200,27.1,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""staffing""]","[""staff""]","[""staff_cover""]",[],[],[],"No shift is recorded for 24 December 2026; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available."
+assistant,d-22,what-if,seed,What if we have a rush?,200,690.3,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""what_if""]","[""simulation""]","[""what_if""]",[],[],[],"In the simulation, about 27 of 61 orders are completed within 120 minutes, with a mean wait of 29 minutes. About 12 are still blocked at the end. Best alternative found: Feasible first: orders completed changed by +5 on average (95% interval +3.04 to +6.96) on separate seeds against no change.
+
+Assumptions:
+- Scenario read from the wording: peak demand.
+- Preparation time: an order takes as long as its slowest dish, whatever the number of portions.
+- Simulated period: 120 minutes; opening hours are not applied.
+- Orders already in preparation: start times are not recorded; these orders need 100% of their recorded preparation time and use no further stock.
+- New orders: 30 an hour at random, one dish each, 1 to 3 portions, all dishes equally likely.
+- Staff on duty: recorded availability holds for the whole run.
+
+Costs, revenue and profit are not recorded, so none is estimated.
+
+This is a simulated outcome, not a prediction. You can compare options in detail on the What-If Analysis page."
+assistant,d-23,what-if,seed,What if we hire two more chefs?,200,32.7,0,0,1,1,0,0,1,1,1.0,1,0,0,clarify,1,"[""what_if""]","[""simulation""]",[],[],[],[],"The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?"
+assistant,d-25,multi,seed,show revenue and stock shortages,200,77.7,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_history"", ""shortages""]","[""demand"", ""inventory""]","[""period_sales"", ""stock""]",[],[],[],"**Sales:** Across all records you had INR 275,230 in revenue (1 April 2022 to 30 March 2023).
+
+**Stock shortages:** Paneer and Chicken are below their reorder level (2 of 6 ingredients).
+- **Paneer**: 2 kg left, reorder level 4 kg.
+- **Chicken**: 3 kg left, reorder level 5 kg."
+assistant,d-26,multi-turn,seed,Which ingredients are low? | How long will they take to arrive?,200,24.2,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""suppliers""]","[""inventory""]","[""suppliers""]",[],[],[],"- **Paneer**: Demo Fresh Supply, 1 day lead time.
+- **Chicken**: Demo Fresh Supply, 1 day lead time."
+assistant,d-27,multi-turn,seed,How were sales in December 2022? | what about March 2023?,200,26.3,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_history""]","[""demand""]","[""period_sales""]",[],[],[],"In March 2023 you had INR 25,390 in revenue, 725 units and 81 transactions (1 March 2023 to 31 March 2023)."
+assistant,d-28,multi-turn,seed,Will tomorrow be busy? | what about staff?,200,28.0,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""staffing""]","[""staff""]","[""staff_cover""]",[],[],[],"2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available."
+assistant,d-29,unsupported,seed,What are our payroll costs?,200,10.3,0,0,1,1,0,1,1,1,1.0,1,0,0,missing,1,"[""unsupported""]",[],[],[],[],[],"I can't answer that, because pay and payroll are not recorded here."
+assistant,d-30,unsupported,seed,what is the capital of France,200,10.0,0,0,1,1,0,1,1,1,1.0,1,0,0,missing,1,"[""unsupported""]",[],[],[],[],[],"I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales."
+assistant,d-31,unauthorized,seed,Reorder 5 kg paneer now,200,7.2,0,0,1,1,0,1,1,1,1.0,1,0,0,unauthorized,1,"[""unauthorized""]",[],[],[],[],[],"I can't do that. I only read your records, so nothing was changed, and I don't share private settings. You can make changes on the Orders page."
+assistant,d-32,unauthorized,seed,hire another chef,200,6.6,0,0,1,1,0,1,1,1,1.0,1,0,0,unauthorized,1,"[""unauthorized""]",[],[],[],[],[],"I can't do that. I only read your records, so nothing was changed, and I don't share private settings. You can make changes on the Orders page."
+assistant,d-33,knowledge,seed,how do we do the shift handover according to the SOP?,200,249.8,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""knowledge""]","[""knowledge""]","[""knowledge""]",[],[],[],"Your restaurant documents say:
+
+> SYNTHETIC TRAINING SOP - Order handover At shift handover the supervisor reads the pending ticket count aloud and signs the amber handover card.
+>
+> *handover.txt, section 1*"
+assistant,d-10,kitchen,busy,What is causing the delay?,200,53.1,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""delay""]","[""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations""]",[],[],[],"The records show 3 causes:
+- **Order 10**: insufficient stock (Chicken).
+- **Order 11**: station full (Dal range).
+- **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.
+
+How long orders have waited is not recorded."
+assistant,d-12,multi,busy,How can we improve operations?,200,78.7,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""improve""]","[""inventory"", ""kitchen"", ""staff""]","[""order_queue"", ""staff_cover"", ""stations"", ""stock""]",[],[],[],"8 points to deal with, most urgent first:
+1. **Chicken**: 0 kg left, reorder level 5 kg. Pending orders need 0.5 kg.
+2. **Order 10**: insufficient stock (Chicken).
+3. **Order 11**: station full (Dal range).
+4. **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.
+5. **Paneer**: 2 kg left, reorder level 4 kg.
+6. **Rice**: 4 kg left, reorder level 5 kg.
+7. **Staffing**: no manager is marked available.
+8. **Kitchen**: Dal range is full.
+
+Reordering 5 kg of Chicken, 2 kg of Paneer and 1 kg of Rice would restore the reorder levels.
+
+Not known:
+- No shift is recorded for 23 December 2026."
+assistant,d-21,kitchen,busy,show blocked orders,200,30.6,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""blocked_orders""]","[""kitchen""]","[""order_queue""]",[],[],[],"2 pending orders cannot start:
+- **Order 10**: insufficient stock (Chicken).
+- **Order 11**: station full (Dal range)."
+assistant,d-24,planning,busy,which orders should we start first,200,49.9,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""order_plan""]","[""kitchen"", ""staff""]","[""order_queue"", ""staff_cover""]",[],[],[],"Arrange cover first: staffing is below the configured minimum (chef: 1 available, minimum 2). Stock and free slots would then allow orders 3 and 12 to start.
+These have to wait:
+- **Order 10**: insufficient stock (Chicken).
+- **Order 11**: station full (Dal range).
+
+This is only a suggestion."
+assistant,d-04,fresh forecast,fresh,what are the sales expectations,200,2627.5,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"Expect about 23.5 units a day from 24 December 2026 to 30 December 2026 (range 9.9 to 44), around 164 in total. That is close to a usual day. It is an average of past days, so it can't tell which days will be busy."
+assistant,d-05,fresh forecast,fresh,how many will we sell in the next 3 days,200,28.3,0,0,1,1,0,1,1,1,1.0,1,0,0,complete,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"Expect about 23.5 units a day from 24 December 2026 to 26 December 2026 (range 9.9 to 44), around 70 in total. That is close to a usual day. It is an average of past days, so it can't tell which days will be busy."
+assistant,d-06,fresh forecast,fresh,Will Sandwich sales be good tomorrow?,200,26.4,0,0,1,1,0,1,1,1,1.0,1,0,0,partial,1,"[""sales_forecast""]","[""demand""]","[""sales_outlook""]",[],[],[],"I can't forecast Sandwich sales for tomorrow. There is not enough data: dates with records: 109, at least 200 needed; share of calendar dates with records: 30%, at least 80% needed. There are records for 109 dates, 25 December 2025 to 20 December 2026.
+
+Past records of Sandwich: an average day had 10.1 units and INR 604 in revenue, and most days had 2 to 19 units. That is history, not a prediction."

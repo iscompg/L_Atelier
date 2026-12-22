@@ -1738,3 +1738,49 @@ Run against the local demonstration instance (`latelier_demo`, API on port 8020,
 - Remote CI (frontend and deterministic) passed on `a6133e4` and on `b559a06`.
 - Not checked in a browser in this round: light and dark themes and page layout (covered by the 9.4 browser run above).
 - Released as `v0.12.1` (API and frontend version 0.12.1).
+
+### 9.5: conversational experience and response simplification, 2026-12-23
+
+On branch `phase-9-5-conversational-experience` from `v0.12.1`. Not merged or tagged.
+
+**Where the length came from.** Ask L'Atelier's reply text is written by rules from typed facts (`app/llm/compose.py`); the local model only reads unclear questions (`app/llm/intent.py`), and in the evaluation below it was called for 3 of 44 questions. So the length was not the model's: it came from the rule-written supporting sentences (forecast accuracy and record range, "Elsewhere" lines, page pointers), a fixed "I read this as…" preface, heading blocks on two-part answers, and the page, which added a status badge and a "How sure this is" heading to every answer.
+
+**Changes**
+
+- **Answer length**: `/agents/assistant` takes `detail` (`brief`, `standard` (default), `detailed`) and returns the `detail` used and `details`, the fuller answer when it says more. Writers mark supporting text; unmarked text (the answer, every requested figure, limits, ranges and "can't" statements) is always shown. A question that asks for detail ("detailed", "full list", "breakdown", "month by month", "show me more" and similar) gets the detailed answer whatever the setting. Brief also moves the overview's "Elsewhere" lines into the details.
+- Forecasts keep the expected figure, its range, the comparison with a usual day and what the forecast cannot tell; past accuracy and the record range move to the details, unless the question asks about reliability or the data it uses.
+- Wording: no "I read this as…" preface (it is now a note: "Understood as a question about …"); two-part answers use inline labels; a shorter refusal; "Smart Planning" instead of "Agent Collaboration"; a shared supplier named once; "These are today's figures; earlier figures for this are not recorded." instead of "Not available: past figures, so these are the current records."; a next step when no sales are recorded; a question about another restaurant or branch starts with "I can only see this restaurant's records, so this is about yours."
+- Two defects found on the demonstration instance and fixed: a cross-department answer (overview, readiness) for a restaurant with no sales records was marked "Not in the records" although stock, kitchen and staff were answered (now partly answered, missing sales records); and a reorder amount not stated in any evidence line (for example 4 − 1.4 = 2.6 kg) failed the figure check, so the worded answer was replaced by the raw evidence list. Figures in suggested actions, which are worked out from the same records, now count as known; the evaluation already counted them.
+- Page: an "Answer length" choice next to the question box (Brief, Standard, Detailed; kept in memory while the app is open, as the frontend stores nothing in the browser), "View details" / "Show less" when the fuller answer differs, the status badge only for answers that are not complete, the notes as a small list without a heading, "(source N)" instead of "(evidence N)", and plainer introductions.
+- Not changed: the agents and their delegation, reports, knowledge search, forecasting, memory, recommendations, the figure check (only widened to suggested actions), human approval, restaurant scoping and role checks.
+
+**Evaluation.** A new set of 44 everyday questions (`evaluations/conversation_95.json`, SHA-256 `e8c1cd29…`), written by the AI assistant that built the system from the seeded records, and committed (`0286271`) before any response change; runner `evaluations/conversation.py`, real Ollama, throwaway read-only databases, every table unchanged after each run. Grading is by required and forbidden patterns. Word targets: simple and missing 40, refusals 30, operational, forecast and follow-up 100, multi-department 150, detailed none. The final runs record "with uncommitted changes" only because the untracked baseline result files were present; the code was committed at `cd66c3e`.
+
+| Measure | v0.12.1 baseline | 9.5 standard (default) | 9.5 brief | 9.5 detailed |
+|---|---|---|---|---|
+| Correct | 44/44 | 44/44 | 43/44 | 44/44 |
+| Completeness | 1.0 | 1.0 | 0.992 | 1.0 |
+| Grounded (no figure outside the evidence) | 1.0 | 1.0 | 1.0 | 1.0 |
+| False complete | 0 | 0 | 0 | 0 |
+| Words, mean / median | 45.6 / 31 | 39.0 / 28 | 38.3 / 28 | 45.0 / 28 |
+| Within word target | 88.6% | 100% | 100% | 95.5% |
+| Forecast answers, mean words | 96.8 | 50.2 | 50.2 | 96.8 |
+| Answer in the first 25 words | 90.9% | 90.9% | 90.9% | 90.9% |
+| Reading ease (Flesch, higher is easier) | 65.2 | 67.4 | 67.4 | 66.5 |
+| Repeated sentences | 2 | 0 | 0 | 0 |
+| Section headings | 4 | 1 | 1 | 1 |
+| Replies with technical words | 3 | 0 | 0 | 0 |
+| Latency, median | 35 ms | 29 ms | 27 ms | 26 ms |
+
+- Brief missed one fact: "Are we good for tonight?" moves the staff numbers ("2 of 4 chefs") into the details, which the pattern grading counts as missing. That is the cost of choosing Brief; Standard keeps them.
+- The mean fell 14% and the median 10%: the replies were already short at the API (median 31 words), and the larger change for readers is on the page (no badge, heading or "How sure this is" block on a complete answer). Follow-ups (4 two-turn cases), missing information (5) and refusals (4, including another restaurant's sales) were all correct before and after.
+- Regression (earlier questions, so not held out): Phase 6.1 development set 33/33 and unseen set 103/104, the same as their recorded runs; h-48 ("What's the state of the order queue?") failed in the recorded 6.1 regression run too. Original result files are unchanged; the new ones are labelled `regression95`.
+- Tests at `cd66c3e`: assistant, AI, manager, specialists, evaluation, API, auth, platform and restaurant suites 237 passed and 5 skipped (live Ollama). Nine new assistant tests; three earlier ones now look for the moved text in the details or the notes. Frontend: typecheck, lint and 42 Vitest tests (one new).
+- Browser, against the demonstration instance (`latelier_demo`): 9 of 9. Owners and the manager of both restaurants asked eleven questions (follow-up, refusal, missing information, another restaurant) with no technical wording in the replies; Brief with View details; Ask L'Atelier at 1440 and 390 pixels wide in light and dark with no sideways scrolling; kitchen staff have no Ask L'Atelier.
+
+**Limits**
+
+- The questions and the word targets were written by the AI assistant that built the system, not by restaurant staff; readability is a formula, not a reader study.
+- Ambiguity is handled as before: one clarifying question when nothing is recognised. No new clarifying questions were added.
+- A restaurant named in the question (rather than "another restaurant") is not recognised, because the assistant cannot see other restaurants' names; the answer is still about the signed-in restaurant only.
+- The answer length choice is forgotten on a full page reload.
