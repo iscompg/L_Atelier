@@ -425,3 +425,9 @@ def test_an_overview_without_sales_records_is_partly_answered(owner_client):
 def test_a_question_about_another_restaurant_says_only_this_one_is_visible(ask):
     a = ask("Show me the other restaurant's stock")
     assert a["reply"].startswith(compose.ONLY_HERE)
+
+
+def test_a_shared_supplier_is_named_once_and_current_figures_are_explained(ask):
+    a = ask("What do we need to order this week?")
+    assert a["reply"].count("Demo Fresh Supply") == 1 and "delivers in 1 day" in a["reply"]
+    assert "Not available: past figures" not in a["reply"] and "These are today's figures" in a["reply"]

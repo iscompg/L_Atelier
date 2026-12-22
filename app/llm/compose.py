@@ -129,16 +129,17 @@ def reorder(ask, v):
         who = f"{join(names)} {'does' if len(names) == 1 else 'do'} not need reordering" if names else "Nothing needs reordering"
         return who + ": stock is at or above the reorder level."
     low.sort(key=lambda f: not v.lacking(f.subject))  # what pending orders lack comes first; the sort is stable
-    lines = []
-    for f in low:
-        s = v.one("supplier", [f.subject])
+    lines, sources = [], [v.one("supplier", [f.subject]) for f in low]
+    same = len(low) > 1 and all(sources) and len({(s.values["supplier"], s.values["lead"]) for s in sources}) == 1  # say a shared supplier once
+    for f, s in zip(low, sources):
         lines.append(f"**{f.subject}**: {num(f.values['gap'])} {f.values['unit']} to get back to the reorder level of {num(f.values['level'])} "
-                     f"{f.values['unit']} ({have(f)} left)." + (f" {s.values['supplier']} delivers in {s.values['lead']}." if s else ""))
+                     f"{f.values['unit']} ({have(f)} left)." + (f" {s.values['supplier']} delivers in {s.values['lead']}." if s and not same else ""))
     first = low[0]
     why = ("pending orders need more than you have" if v.lacking(first.subject) else "it has run out" if not first.values["quantity"]
            else "it is furthest below its reorder level")
     head = f"Start with {first.subject}: {why}." if len(low) > 1 else f"{first.subject} needs reordering."
-    return head + "\n" + bullets(lines) + "\n\nThese amounts only restore the reorder levels; they do not allow for future demand."
+    shared = f"\nAll from {sources[0].values['supplier']}, which delivers in {sources[0].values['lead']}." if same else ""
+    return head + "\n" + bullets(lines) + shared + "\n\nThese amounts only restore the reorder levels; they do not allow for future demand."
 
 
 def suppliers(ask, v):
@@ -561,6 +562,10 @@ def write(ask, facts, missing, reason=""):
     if not text:
         return f"I found no {join(missing) or 'matching record'}.".replace("no a ", "no ")
     rest = [m for m in missing if m.startswith(UNSAID)]
+    current = [m for m in rest if m.endswith("so these are the current records")]
+    rest = [m for m in rest if m not in current]
+    if current:  # "this week", "yesterday": only today's figures are kept for this
+        text += "\n\nThese are today's figures; " + ("earlier" if current[0].startswith("past") else "future") + " figures for this are not recorded."
     return text + (f"\n\nNot available: {join(rest)}." if rest else "")
 
 
