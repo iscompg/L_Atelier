@@ -1593,3 +1593,69 @@ and human overrides are not recorded by the system.
 - The thresholds for calibration and replay are assumptions.
 - Attendance, guest numbers, lost sales and changes in station slots are still not recorded.
 - Event times cannot be corrected later.
+
+## Phase 9: professional frontend
+
+Branch `phase-9-professional-frontend`, from `v0.11.0` (`8571c41`), on 2026-12-22. It is local only: not pushed, merged or tagged. API version `0.12.0.dev0`.
+
+### 9A to 9D: the web app
+
+[frontend.md](frontend.md) has the decisions, pages, coverage matrix against the 17 Streamlit pages, and commands.
+- React 19 and TypeScript, with types generated from the API.
+- One stylesheet and system fonts. Every text colour meets WCAG AA.
+- Role-aware navigation, a restaurant switcher, and loading, empty, error and success states on every page.
+- Tables with sorting, search and pages that turn into cards on phones.
+- SVG charts with interval bands.
+- Every daily workflow uses the real API: orders, kitchen tickets, stock movements, menu, staff, sales, forecasts, the AI Manager and agents, knowledge, memory, scheduling with replay, what-if, the digital twin, operations center, imports, data quality, access and new restaurants.
+
+### 9E: security and deployment
+
+- **Browser session.** `POST /auth/browser-login` puts the session in an HttpOnly, Secure, SameSite=Strict cookie. With the cookie, every change must send `X-Latelier-CSRF: 1`. Signing out deletes the server session. Bearer tokens are unchanged.
+- **Settings** (`app/settings.py`).
+  - `ALLOW_REGISTRATION=false` turns off sign-up.
+  - With `APP_ENV=production`, the API refuses to start when registration is open or its database role is too powerful. `/diagnostics` shows the same checks as **Configuration**.
+  - `GET /auth/options` and `GET /memory/options` serve the sign-in screen and memory form.
+- **Database roles** (`deploy/postgres/roles.sql`). A migration role owns the schema; the application role can only read and write rows. It was checked in a throwaway database and all 29 checks passed:
+  - migrating and the document index as the migration role;
+  - the API in production mode as the application role (sign-in, order, status, delivery, settings, memory, new restaurant, data quality, diagnostics, sign-out);
+  - ten kinds of schema change refused;
+  - tenant views scoped;
+  - everything removed afterwards.
+  The configured database was not changed.
+- **Deployment** ([deployment.md](deployment.md)). Caddy serves one HTTPS origin with security headers and a strict CSP. There are environment examples without credentials, and container files that were written but not run, because Docker is not installed.
+- **CI.** A frontend job runs `npm ci`, a check that the generated types are current, typecheck, lint, tests and build. The backend job also checks that `frontend/openapi.json` matches the API and runs the roles check. It has not run remotely yet.
+
+### 9F: verification, 2026-12-22
+
+- **Frontend**: `npm run typecheck`, `npm run lint`, `npm test` (25 passed) and `npm run build` pass. The main bundle is 236 kB (75 kB gzip), and pages load on demand.
+- **Browser**, headless Chrome 1440, 820 and 390 px wide. The production build was served by `vite preview`, against a throwaway API on its own schema with the demo restaurant and four users. It was run five times while fixing the checks and the app (30 of 37, 32 of 37, 37 of 38, then 38 of 38 twice; the last run was after the final fix):
+  - Sign-in, the cookie flags, and no use of browser storage.
+  - An order placed, started, completed and refused when moved backwards. A change without the CSRF header was refused.
+  - Delivery and waste recorded. Menu, recipes, stations, suppliers, tables and staff shown.
+  - Empty sales, and forecasting without enough history, explained rather than shown as zeros.
+  - An AI Manager answer with evidence and recorded steps; agent cards.
+  - Monitoring settings saved. A collaborative plan, and a scheduling alternative, each sent for review and then approved in Operations center, with the audit log.
+  - Changing the form did not relabel a shown result. The replay message when timings are missing.
+  - What-if analysis and the digital twin.
+  - An import validated, previewed and saved. A document uploaded and found with its citation. A memory drafted and approved. The access list.
+  - Keyboard: skip link and arrow keys in tabs.
+  - Tablet and phone: no sideways scrolling, the menu behind a button, tables as cards.
+  - Sign-out ending the server session.
+  - Kitchen staff, service staff and manager each limited correctly, both in the menu and by the API.
+  - Registration, then a second restaurant that saw none of the first one's records and could not switch to it.
+  - An expired session, and an API outage, each explained.
+  - No console errors, no requests to other origins and no `Authorization` header in any check.
+- **Faults found by the browser checks and fixed**:
+  - The confirmation after saving monitoring settings was hidden when the settings panel closed.
+  - The order quantity buttons stacked on phones.
+  - Proxy errors (500, 502) showed a raw status code instead of a sentence.
+- **Backend suite**, once, without a model: 483 passed and 8 skipped (the live Ollama tests), in 12.3 minutes. Each test used its own throwaway schema.
+- **Live database**: a checksum of every table outside test schemas was identical before and after all browser and role checks (37 tables). The three old `test_arora_…` schemas were left alone.
+
+### Limits
+
+- Not deployed. Caddy, the container files and the production environment have not run anywhere.
+- The configured database still runs as the `postgres` superuser.
+- The coverage gaps against Streamlit are listed in [frontend.md](frontend.md). Streamlit stays as the fallback.
+- The AI Manager check was answered by rules in under a second. The browser checks did not exercise paths that depend on the model.
+- Remote CI has not run for this phase.

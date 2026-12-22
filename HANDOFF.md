@@ -1,6 +1,6 @@
 # L'Atelier: development handoff
 
-State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
+State as of 2026-12-22. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 8 are complete and merged into `main`. Latest release: `v0.11.0`.
@@ -8,7 +8,8 @@ State as of 2026-12-19. The project was called L'Atelier Arora until 2026-12-13;
   and the verified remainder on 2026-12-15.
 - `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. It was merged through pull request #3 (`e1ba292`) and
   released as `v0.11.0`.
-- **The configured database is still at migration 0008, and `v0.11.0` needs 0009.** Do not start the API or the worker on it before the upgrade in [docs/operations.md](docs/operations.md).
+- The configured database `latelier_arora` was upgraded to migration 0009 on 2026-12-22, after a tested backup (`D:\Backups\latelier`, outside Git). It still runs as the `postgres` superuser.
+- **`phase-9-professional-frontend`** (from `v0.11.0`) holds Phase 9: the React web app, browser sessions in cookies, database roles and deployment configuration. It is local only: not pushed, merged or tagged.
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
 - `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It was merged through pull request #2 and released as `v0.10.0`.
   7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
@@ -105,7 +106,10 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/llm/planning.py` | Phase 5C rules: records, allocation, constraint checks, feasibility, plan fingerprint. No model, no writes |
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
-| `dashboard/` | Streamlit pages; `dashboard/api.py` is the HTTP client, `forms.py` keeps the settings of a displayed result, `quality.py` has the data quality and staff access tabs |
+| `app/settings.py` | `APP_ENV`, `ALLOW_REGISTRATION` and the production start checks, also shown in `/diagnostics` |
+| `frontend/` | React and TypeScript web app: `src/api/client.ts` (the only way to the API), `src/api/schema.ts` (generated; do not edit), `src/pages/`, `src/components/`, `src/test/`, `e2e/` (throwaway API and Chrome checks). See [docs/frontend.md](docs/frontend.md) |
+| `deploy/` | Caddyfile, `postgres/roles.sql` and its check, environment examples, container files (not run). See [docs/deployment.md](docs/deployment.md) |
+| `dashboard/` | Streamlit pages (the fallback); `dashboard/api.py` is the HTTP client, `forms.py` keeps the settings of a displayed result, `quality.py` has the data quality and staff access tabs |
 | `.github/workflows/tests.yml`, `constraints.txt` | CI without a model on an empty database; the exact dependency versions |
 | `docs/pilot.md`, `docs/operations.md`, `docs/pilot_metrics.sql` | Pilot guide; health, backup, restore, security review; metrics query |
 | `evaluations/` | Runners (`collaboration.py` and `phase5d.py` for 5C and 5D; `forecasting.py`, `simulation.py` and `what_if.py` for 6; `rl.py` and `rl_orders.py` for 7, `scheduling_robustness.py` for 7C), frozen cases, oracles and recorded results |
@@ -166,13 +170,21 @@ The `vector` extension must exist before the migrations: `CREATE EXTENSION IF NO
 .\.venv\Scripts\python -m app.monitor_worker --poll-seconds 5
 ```
 
-The last three are separate long-running processes. The worker is optional.
+The last three are separate long-running processes. The worker is optional. The web app runs in a fourth terminal: `cd frontend; npm ci; npm run dev`, at http://127.0.0.1:5173.
+After any API change, regenerate the frontend's types: `python frontend/scripts/export_openapi.py`, then `npm run types` in `frontend/`. CI fails if they differ.
 
 Tests: `.\.venv\Scripts\python -m pytest -q`. Each test creates and drops its own schema in the configured
 database, so the role needs permission to create schemas. Set `$env:RUN_LIVE_OLLAMA='1'` to include tests
 that call the real model.
 
 ## 6. Verified state
+
+Phase 9, checked on 2026-12-22, on `phase-9-professional-frontend`. Details are in [docs/phases.md](docs/phases.md#phase-9-professional-frontend).
+
+- Frontend: typecheck, lint, 25 Vitest tests and the production build pass.
+- Browser: 38 of 38 checks passed in headless Chrome against a throwaway API (`frontend/e2e`), covering roles, tenant isolation, session expiry, sign-out, outage, the AI pages, scheduling with review, and tablet and phone layouts. The live tables were byte-identical before and after.
+- Database roles: 29 of 29 checks passed in a throwaway database (`deploy/postgres/check_roles.py`).
+- Backend suite, once, without a model: 483 passed and 8 skipped (live Ollama). Remote CI has **not** run for Phase 9, because nothing has been pushed.
 
 Phase 8, checked on 2026-12-19. Method and tables are in [docs/phases.md](docs/phases.md).
 
@@ -317,11 +329,15 @@ They were left alone; ask before dropping them.
 The workflow passes, but GitHub warns that `actions/checkout@v4` and `actions/setup-python@v5` target an old Node.js version. CI never runs the 8 live Ollama tests.
 
 **10. Before any deployment.**
-[docs/operations.md](docs/operations.md) has the list. First: the configured database role is the `postgres` superuser, there is no HTTPS, and the sign-in limit is kept in one process.
+[docs/deployment.md](docs/deployment.md) has the layout. HTTPS (Caddy), least-privileged roles and production start checks are prepared, but none has run on a server. The configured database still uses the `postgres` superuser.
+The sign-in limit is kept in one process, and there are no request-rate limits at the proxy.
+
+**11. Web app gaps.**
+Streamlit's AI comparison modes, manual one-row setup entry and Excel templates are not in the web app, and kitchen tickets do not list dishes (`GET /orders` has no lines). Keep Streamlit until these are covered. A page's form is not kept after leaving it.
 
 ## 8. What comes next
 
-0. Upgrade the configured database to 0009, as described in [docs/operations.md](docs/operations.md), before using `v0.11.0`.
+0. Review Phase 9, push the branch, let CI run (it adds a frontend job, a types check and the roles check), and merge if it passes.
 1. Collect the independent human evaluation described in section 7, item 1.
 2. Run a pilot with [docs/pilot.md](docs/pilot.md) to collect real start and finish times, deliveries and waste. Replanning's advantage depends on how accurate the menu's preparation times are, which is unknown.
    Then read the calibration tab, replay past days, and only then decide whether the simulator needs changing.

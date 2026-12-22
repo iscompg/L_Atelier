@@ -96,9 +96,9 @@ function Orders() {
                     <div className="ticket" key={m.id} style={{ borderTopColor: lines[m.id] ? "var(--accent)" : undefined }}>
                       <strong>{m.name}</strong>
                       <span className="muted">{paise(m.price_paise)} · {minutes(m.prep_minutes)}</span>
-                      <div className="row">
+                      <div className="stepper">
                         <Button type="button" aria-label={`One fewer ${m.name}`} disabled={!lines[m.id]} onClick={() => setLines({ ...lines, [m.id]: Math.max(0, (lines[m.id] ?? 0) - 1) })}>−</Button>
-                        <output aria-live="polite" aria-label={`${m.name} quantity`} style={{ minWidth: 24, textAlign: "center" }}>{lines[m.id] ?? 0}</output>
+                        <output aria-live="polite" aria-label={`${m.name} quantity`}>{lines[m.id] ?? 0}</output>
                         <Button type="button" aria-label={`One more ${m.name}`} disabled={(lines[m.id] ?? 0) >= 100} onClick={() => setLines({ ...lines, [m.id]: (lines[m.id] ?? 0) + 1 })}>+</Button>
                       </div>
                     </div>

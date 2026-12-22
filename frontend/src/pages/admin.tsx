@@ -126,6 +126,7 @@ function MonitorSettings({ config, saved }: { config: MonitorConfig | null; save
   });
   const c = config;
   return (
+    <>
     <details className="card" open={!c}>
       <summary>Monitoring settings</summary>
       <form className="form" style={{ marginTop: 10 }} onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setDone(false); void save.go(new FormData(e.currentTarget)); }}>
@@ -138,9 +139,11 @@ function MonitorSettings({ config, saved }: { config: MonitorConfig | null; save
         <label className="check"><input type="checkbox" name="context" defaultChecked={c?.include_context ?? false} />Include team SOPs and shared management memory</label>
         <Button variant="primary" type="submit" busy={save.busy}>Save settings</Button>
       </form>
-      {save.error && <Notice tone="bad">{save.error}</Notice>}
-      {done && <Notice tone="good">Settings saved.</Notice>}
     </details>
+    {/* Outside the panel: it closes once settings exist, and the outcome must stay visible. */}
+    {save.error && <Notice tone="bad">{save.error}</Notice>}
+    {done && <Notice tone="good">Settings saved.</Notice>}
+    </>
   );
 }
 

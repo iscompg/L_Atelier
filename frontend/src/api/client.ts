@@ -25,6 +25,8 @@ const GENERIC: Record<number, string> = {
   413: "The file or request is too large.",
   422: "Some values are not valid. Check the form.",
   429: "Too many attempts. Wait a few minutes.",
+  500: "The server could not complete this. Try again shortly.",
+  502: "The service is not responding. Try again shortly.",
   503: "A service is unavailable at the moment. Try again shortly.",
   504: "The request took too long. Try again.",
 };

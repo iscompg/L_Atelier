@@ -11,6 +11,12 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
+Phase 9, on 2026-12-22 (branch `phase-9-professional-frontend`, not merged or released):
+- a React and TypeScript web app for every daily workflow, with sessions in secure cookies, role-aware pages and clear labels for recorded, forecast and simulated figures;
+- least-privileged database roles, production start checks and a deployment layout with one HTTPS origin.
+
+This completes V7's interface and deployment preparation, apart from an actual deployment. Streamlit stays as a fallback. See [frontend.md](frontend.md) and [deployment.md](deployment.md).
+
 Phase 8, released on 2026-12-19 as `v0.11.0`: recording of real order times, deliveries and waste, imports, a data quality report, replay of past days, recovery and security measures, CI and a
 pilot guide. It is the preparation for V7's deployment. The next step is a pilot in a real restaurant, not more modelling: real calibration and replay wait for its records.
 

@@ -139,6 +139,8 @@ tbody tr:hover { background: #fbf8f3; }
 .ticket { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--info); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ticket.preparing { border-top-color: #c98a00; }
 .ticket .btn { width: 100%; justify-content: center; min-height: 48px; }
+.stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; text-align: center; font-variant-numeric: tabular-nums; }
+.ticket .stepper .btn { padding: 0; font-size: 1.2rem; }
 
 /* Tablet and phone */
 @media (max-width: 900px) {
