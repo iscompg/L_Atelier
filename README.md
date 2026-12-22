@@ -27,7 +27,8 @@ L'Atelier takes a stricter approach:
 
 - **Operations:** menu, orders, recipes, stock, stations, shifts and suppliers, with stock and station slots reserved in one
   transaction when an order starts.
-- **Multi-restaurant access:** accounts, four roles and database-level separation between restaurants.
+- **Multi-restaurant access:** accounts, four restaurant roles and database-level separation between restaurants. Restaurants are registered by a platform administrator, who has no access to their records; owners activate their account from a one-time link and invite their team ([permissions](docs/permissions.md)).
+- **Guided onboarding:** a readiness checklist says in plain words what is still missing (details, stations, menu, stock, recipes, team) and links to the checked imports.
 - **Analytics:** sales, demand, shortages, kitchen load, staffing and blocked orders.
 - **AI Manager:** ask in everyday words. It works out what is needed, asks only the relevant agents, checks that the question was answered,
   and shows who did what. Follow-up questions work. Six earlier modes remain for comparison.
@@ -177,7 +178,9 @@ For a server, see [docs/deployment.md](docs/deployment.md).
 Interactive documentation is at http://127.0.0.1:8000/docs. Sign in with `POST /auth/login` and send the returned token as
 `Authorization: Bearer <token>`.
 The web app uses `POST /auth/browser-login` instead. It sets an HttpOnly cookie, and requests that change something must then send `X-Latelier-CSRF: 1`.
-`GET /auth/options` says whether registration is open (`ALLOW_REGISTRATION`).
+`GET /auth/options` says whether registration is open (`ALLOW_REGISTRATION`, closed by default since Phase 9.4).
+
+The web app uses everyday names for these features (Ask L'Atelier, Smart Planning, Restaurant Simulator, Try a Scenario, Expected Sales and others); [docs/navigation.md](docs/navigation.md) maps them to the technical names used here.
 
 | Endpoint | Purpose |
 |---|---|
@@ -191,6 +194,10 @@ The web app uses `POST /auth/browser-login` instead. It sets an HttpOnly cookie,
 | `POST /monitor/plans`, `POST /monitor/what-if` | Submit a plan or analysis for human review |
 | `POST /monitor/proposals/{id}/review` | Approve or reject |
 | `GET /data/quality`, `GET /data/replay` | What the records support; a past day replayed under other strategies |
+| `/platform/restaurants`, `/platform/requests`, `/platform/audit` | Platform administration: restaurants and owners, restaurant requests, log |
+| `POST /restaurants`, `GET /restaurants/requests` | Ask for a restaurant (waits for approval) |
+| `/auth/invitations` (`inspect`, `accept`) | Owner invites staff; activation from a link |
+| `GET /setup/readiness`, `PUT /setup/profile` | What the restaurant still needs; the owner's details |
 | `GET /health/ready`, `GET /diagnostics` | Readiness for the server; component status for owners and managers |
 | `POST /ai/adaptive` | General assistant |
 | `/analytics/*`, `/orders`, `/inventory`, `/knowledge` | Operations, reports and documents |

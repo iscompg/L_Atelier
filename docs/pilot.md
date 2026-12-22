@@ -56,8 +56,8 @@ The minimums for preparation, replay and lead times are assumptions chosen for t
 
 ## 4. Staff and owner accounts
 
-1. Each person registers with their own username and notes the user number shown.
-2. The owner opens **Restaurant Setup → Staff access**, enters the number and chooses a role.
+1. A platform administrator registers the restaurant and sends the owner an activation link (see [permissions.md](permissions.md)).
+2. The owner invites each person under **Settings → Account & Access → Invite someone new**, choosing their role, and sends them their own link. Someone who already has an account can instead be added by the user number shown on their Account & Access page.
 
 | Role | Can do |
 |---|---|

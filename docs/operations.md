@@ -113,7 +113,7 @@ Do not start the `v0.11.0` API or worker before step 5: starting an order, deliv
 1. **The database role is the `postgres` superuser.** The separation between restaurants relies on the application using the filtered views, and a superuser can also read every other database. Use a role that owns only this
    database. This was not tested with a restricted role.
 2. **There is no encryption in transit.** Put the API and the dashboard behind a reverse proxy with HTTPS, and keep both bound to 127.0.0.1.
-3. **Anyone who can reach the API can register an account** and create their own empty restaurant. They cannot join an existing one. Restrict access at the proxy.
+3. **Registration is closed by default** (Phase 9.4). Restaurants are registered by a platform administrator, and a restaurant request waits for approval. If `ALLOW_REGISTRATION=true` is set, anyone who can reach the API can create an account with no restaurant; restrict access at the proxy.
 4. **The sign-in pause is kept in one process.** It is lost on restart, is not shared between several workers, and lets someone pause another person's username on purpose. Add a limit per
    address at the proxy.
 5. There is no second factor, no password reset by e-mail, and no alert on unusual sign-ins.
