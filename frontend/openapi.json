@@ -7030,7 +7030,7 @@
  "info": {
   "description": "Restaurant operations API with read-only AI agents and human-approved planning.",
   "title": "L'Atelier",
-  "version": "0.12.0"
+  "version": "0.12.1"
  },
  "openapi": "3.1.0",
  "paths": {
