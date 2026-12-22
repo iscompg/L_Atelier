@@ -10,8 +10,32 @@ from app.llm.intent import LOWEST, UNRECORDED
 BEST = re.compile(r"\b(?:best|busiest|highest|strongest|top|peak|most)\b", re.I)
 HELLO = ("I can answer questions about stock, the kitchen, staff and sales, look ahead where the records allow it, "
          "simulate a change, and look up your restaurant documents. I only read records; I never change them.")
-REFUSED = ("I can't do that. I only read records, so nothing was changed, and I don't share private configuration or make up figures. "
-           "People make changes, for example on the Orders page.")
+REFUSED = "I can't do that. I only read your records, so nothing was changed, and I don't share private settings. You can make changes on the Orders page."
+
+NO_SALES = "There are no sales records yet. An owner or manager can import past sales under Data & Documents."
+
+# A question about another restaurant is answered from this one's records only, and says so.
+OTHER_PLACE = re.compile(r"\b(?:other|another|different|second|sister|all (?:the|our)|every) (?:restaurants?|branch(?:es)?|locations?|sites?|outlets?)\b|\brestaurant\s+(?:#\s*)?\d+\b", re.I)
+ONLY_HERE = "I can only see this restaurant's records, so this is about yours."
+
+# Answer length (Phase 9.5). Writers wrap supporting text in markers: MORE for text kept out of the standard and brief answers, EXTRA for
+# text kept out of the brief answer only. Unmarked text is always shown, so requested figures, limits and uncertainty stay in the answer.
+MORE, EXTRA, END = "\x02", "\x03", "\x04"
+LEVELS = ("brief", "standard", "detailed")
+DETAILED = re.compile(r"\b(?:in detail|detailed|details|full (?:list|report|breakdown|picture)|breakdown|break (?:it )?down|everything|complete list|"
+                      r"report on|explain|(?:show|tell|give) me more|more about|elaborate|walk me through|step by step|month by month|day by day)\b", re.I)
+
+
+def more(text, brief_only=False):
+    return f"{EXTRA if brief_only else MORE}{text}{END}"
+
+
+def shape(text, level):
+    """The answer at one length. Detailed keeps everything; the shorter ones drop the marked supporting text."""
+    hidden = {"detailed": "", "standard": MORE, "brief": MORE + EXTRA}[level]
+    out = re.sub(f"[{hidden}][^{END}]*{END}", "", text) if hidden else text
+    out = re.sub(f"[{MORE}{EXTRA}{END}]", "", out)
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", re.sub(r"(?<=\S) {2,}", " ", out))).strip()
 
 
 def day(value):
@@ -211,7 +235,7 @@ def order_plan(ask, v):
     else:
         head = f"Start {orders}{', oldest first' if len(listed) > 1 else ''}. Stock and free slots cover {'them' if len(listed) > 1 else 'it'}."
     return (head + ("\nThese have to wait:\n" + bullets(held) if held else "")
-            + "\n\nThis is a suggestion. You can review and approve a full plan on the Agent Collaboration page.")
+            + "\n\nThis is only a suggestion." + more(" You can review and approve a full plan on the Smart Planning page."))
 
 
 # Staff
@@ -319,7 +343,7 @@ def overview(ask, v):
         good.append(f"Sales: {num(p.values['units'])} units and INR {num(p.values['revenue'])} from {span(p.values['start'], p.values['end'])}.")
     head = (f"{count(len(points), 'point')} {'needs' if len(points) == 1 else 'need'} attention:\n" + bullets(points) if points
             else "Nothing needs attention in the current records.")
-    return head + ("\n\nElsewhere:\n" + bullets(good) if good else "")
+    return head + (more("\n\nElsewhere:\n" + bullets(good), brief_only=True) if good else "")
 
 
 # Sales
@@ -338,7 +362,7 @@ def nothing_recorded(f, v):
 
 def sales_history(ask, v):
     if v.one("no_sales"):
-        return "There are no sales records yet."
+        return NO_SALES
     labels = [w.label for w in (ask.compare or ([ask.when] if ask.when else []))] or ["all records"]
     found, empty = v.all("period", labels), v.all("no_period", labels)
     if len(found) > 1:
@@ -371,7 +395,7 @@ def sales_trend(ask, v):
         return weekdays(ask, v, days)
     rows = v.all("trend")
     if not rows:
-        return "There are no sales records yet." if v.one("no_sales") else ""
+        return NO_SALES if v.one("no_sales") else ""
     metric = "units" if "units" in ask.metrics else "transactions" if "transactions" in ask.metrics else "revenue"
     period = rows[0].values["period"]
 
@@ -405,7 +429,7 @@ def top_items(ask, v):
     def line(f):
         return f"{num(f.values['units'])} units, INR {num(f.values['revenue'])} ({num(f.values['share'])}% of all {by})"
     if not rows:
-        return "There are no sales records yet." if v.one("no_sales") else ""
+        return NO_SALES if v.one("no_sales") else ""
     if ask.records.products:
         text = f"{rows[0].subject} sold {line(rows[0])}." if len(rows) == 1 else bullets(f"**{f.subject}**: {line(f)}." for f in rows)
     elif len(rows) == 1:
@@ -448,12 +472,15 @@ def sales_forecast(ask, v):
             places = {"busier than" if f.values["units"] > high else "quieter than" if f.values["units"] < low else "close to" for f in rows}
             if len(places) == 1:
                 text.append(f"That is {places.pop()} a usual day.")
+        # Accuracy and basis are supporting detail, unless they are what was asked.
+        asked = re.search(r"\b(?:reliab\w*|accura\w*|sure|confiden\w*|trust|error|wrong|based|basis|data|records?|how good)\b", ask.text, re.I)
+        side = (lambda s: s) if asked else more
         if err := v.one("forecast_error"):
-            text.append(f"In past tests this forecast was off by {num(err.values['mae'])} units a day on average"
-                        + (f", and the actual sales fell inside its range on {num(err.values['held'])}% of the dates." if first.values["low"] is not None else "."))
+            text.append(side(f"In past tests this forecast was off by {num(err.values['mae'])} units a day on average"
+                        + (f", and the actual sales fell inside its range on {num(err.values['held'])}% of the dates." if first.values["low"] is not None else ".")))
         if basis := v.one("forecast_basis"):
             b = basis.values
-            text.append(f"It uses sales records from {span(b['first'], b['last'])} ({num(b['dates'])} dates)."
+            text.append(side(f"It uses sales records from {span(b['first'], b['last'])} ({num(b['dates'])} dates).")
                         + (" It is an average of past days, so it can't tell which days will be busy." if b["average"] else ""))
         if limit := v.one("forecast_limit"):
             text.append(f"I can't see further ahead than {day(limit.values['end'])}, because a forecast reaches at most 7 days past the last record.")
@@ -461,8 +488,9 @@ def sales_forecast(ask, v):
         text.append("Revenue is not forecast, because future prices and the product mix are not known.")
     if usual:
         u = usual.values
-        text.append(f"\n\nPast records{of}: an average day had {num(u['units'])} units and INR {num(u['revenue'])} in revenue, and most days had "
-                    f"{num(u['low'])} to {num(u['high'])} units." + (" That is history, not a prediction." if none else ""))
+        past = (f"\n\nPast records{of}: an average day had {num(u['units'])} units and INR {num(u['revenue'])} in revenue, and most days had "
+                f"{num(u['low'])} to {num(u['high'])} units." + (" That is history, not a prediction." if none else ""))
+        text.append(past if none else more(past))  # with a forecast, "close to a usual day" already compares it
     return re.sub(r" *\n *(?!- )", "\n", " ".join(text))
 
 

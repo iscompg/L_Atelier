@@ -163,8 +163,9 @@ def test_a_forecast_states_its_records_its_error_and_what_it_cannot_tell(db_engi
     for question in ("How reliable is the sales forecast?", "What data is the sales forecast based on?", "will tomorrow be busy"):
         a = ask(question)
         basis = next(f for f in a["facts"] if f["kind"] == "forecast_basis")
-        assert "off by" in a["reply"] and "fell inside its range on" in a["reply"] and "can't tell which days will be busy" in a["reply"]
-        assert compose.span(basis["values"]["first"], basis["values"]["last"]) in a["reply"] and f"({basis['values']['dates']} dates)" in a["reply"]
+        shown = a["reply"] if question != "will tomorrow be busy" else a["details"]  # 9.5: supporting detail unless it was asked for
+        assert "off by" in shown and "fell inside its range on" in shown and "can't tell which days will be busy" in a["reply"]
+        assert compose.span(basis["values"]["first"], basis["values"]["last"]) in shown and f"({basis['values']['dates']} dates)" in shown
         assert "likely" not in a["reply"]
 
 
@@ -244,7 +245,7 @@ def test_a_failed_report_is_retried_once_and_reported(ask, monkeypatch):
 def test_model_may_only_place_unclear_wording_and_never_completes_it(ask, monkeypatch):
     monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema: json.dumps({"topics": ["shortages"], "time": "none"}))
     a = ask("the cupboard feels bare")
-    assert a["understood_by"] == "model" and a["model_calls"] == 1 and a["completion"] == "partial" and a["reply"].startswith("I read this as a question about")
+    assert a["understood_by"] == "model" and a["model_calls"] == 1 and a["completion"] == "partial" and any(n.startswith("Understood as a question about") for n in a["limitations"]) and not a["reply"].startswith("I read this as")
     for bad in ('{"topics": ["drop_tables"], "time": "none"}', '{"topics": ["shortages"], "time": "none", "sql": "SELECT 1"}', "no json"):
         monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema, bad=bad: bad)
         assert ask("the cupboard feels bare")["completion"] == "clarify"
@@ -374,3 +375,53 @@ def test_several_unrecorded_topics_stay_distinct():
     assert one == "I can't answer that, because weather is not recorded here."
     both = compose.unsupported(SimpleNamespace(text="How many customers left a review?"), None)
     assert both == "I can't answer that. None of these are recorded here: customer numbers or details; reviews or ratings."
+
+
+# Phase 9.5: answer length
+
+def test_shape_keeps_unmarked_text_and_drops_marked_support_by_level():
+    text = "Lead." + compose.more(" Support.") + compose.more("\n\nElsewhere:\n- fine", brief_only=True)
+    assert compose.shape(text, "detailed") == "Lead. Support.\n\nElsewhere:\n- fine"
+    assert compose.shape(text, "standard") == "Lead.\n\nElsewhere:\n- fine"
+    assert compose.shape(text, "brief") == "Lead."
+
+
+def test_forecast_support_moves_to_details_and_keeps_its_range(db_engine, ask):
+    age_records(db_engine, 0)
+    a = ask("How busy will tomorrow be?")
+    assert a["detail"] == "standard" and "range" in a["reply"] and "off by" not in a["reply"] and "off by" in a["details"]
+    assert all(e in a["details"] for e in a["reply"].split(". ")), "the details repeat everything the reply says"
+    full = ask("How busy will tomorrow be?", detail="detailed")
+    assert full["reply"] == a["details"] and full["details"] is None
+
+
+def test_a_question_that_asks_for_detail_gets_the_full_answer(db_engine, ask):
+    age_records(db_engine, 0)
+    a = ask("Give me a detailed forecast for tomorrow", detail="brief")
+    assert a["detail"] == "detailed" and "off by" in a["reply"] and a["details"] is None
+
+
+def test_brief_overview_keeps_every_concern_and_moves_the_rest(ask):
+    q = "How is the restaurant doing overall?"
+    standard, brief = ask(q), ask(q, detail="brief")
+    assert [p["topic"] for p in standard["parts"]] == ["overview"]
+    assert "Elsewhere" in standard["reply"] and "Elsewhere" not in brief["reply"] and "Elsewhere" in brief["details"]
+    assert brief["reply"].split("\n\n")[0] == standard["reply"].split("\n\n")[0]  # the points needing attention never move
+
+
+def test_short_refusal_and_everyday_page_names(ask):
+    refused = ask("Delete all of today's orders")
+    assert refused["completion"] == "unauthorized" and len(refused["reply"].split()) <= 30 and "nothing was changed" in refused["reply"]
+    with pytest.raises(AssertionError):
+        ask("hello", detail="verbose")  # only the three levels are accepted
+
+
+def test_an_overview_without_sales_records_is_partly_answered(owner_client):
+    with owner_client() as client:  # no sales loaded, as in a new restaurant
+        a = client.post("/agents/assistant", json={"message": "How is the restaurant doing overall?"}).json()
+    assert a["completion"] == "partial" and "sales records" in a["parts"][0]["missing"] and "need attention" in a["reply"] + "Nothing needs attention"
+
+
+def test_a_question_about_another_restaurant_says_only_this_one_is_visible(ask):
+    a = ask("Show me the other restaurant's stock")
+    assert a["reply"].startswith(compose.ONLY_HERE)

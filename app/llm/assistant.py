@@ -89,6 +89,8 @@ class AssistantAnswer(Answer):
     suggestions: list[str] = Field(default_factory=list)
     approved_context: list[dict] = Field(default_factory=list)
     context: Context | None = None
+    detail: Literal["brief", "standard", "detailed"] = "standard"  # the length this answer was written at
+    details: str | None = None  # the fuller answer, when it says more than the reply
     model_calls: int = 0
     elapsed_ms: float = 0
     agent_trace: list[TimedEvent] = Field(default_factory=list)
@@ -100,6 +102,7 @@ class AssistantRequest(BaseModel):
     context: Context | None = None  # returned by the previous answer; ignored for another user or restaurant
     use_model: bool = True
     use_memory: bool = False
+    detail: Literal["brief", "standard", "detailed"] = "standard"  # answer length; a question that asks for detail gets it anyway
 
 
 # Choosing reports
@@ -177,7 +180,11 @@ def judge(ask, facts, failed, inferred):
     if "no_period" in kinds and history:
         missing.append("sales records for " + ", ".join(f.subject for f in facts if f.kind == "no_period"))
     if "no_sales" in kinds:
-        nothing = True
+        # A cross-department answer still stands on its other records; only sales are missing from it.
+        if ask.topic in ("readiness", "improve", "delay", "overview") and any(d != "demand" for d in found):
+            missing.append("sales records")
+        else:
+            nothing = True
     if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and history and ask.topic in SALES_TOPICS:
         missing.append("sales records for the whole period")
     if ask.topic == "sales_forecast":
@@ -485,16 +492,21 @@ def run(request, body):
     states = {p.status for p in parts}
     completion = ("clarify" if states == {"clarify"} else next(iter(states)) if len(states) == 1 else "partial" if states & {"complete", "partial"} else
                   "failed" if "failed" in states else "missing")
-    reply = sections[0][1] if len(sections) == 1 else "\n\n".join(f"**{title}**\n\n{text}" for title, text in sections)
-    if inferred and completion in ("complete", "partial"):
+    # One short label per part instead of a heading block, so a two-part answer still reads as one reply.
+    marked = sections[0][1] if len(sections) == 1 else "\n\n".join(f"**{title}:**{chr(10) if text.lstrip(compose.MORE + compose.EXTRA).startswith('- ') else ' '}{text}" for title, text in sections)
+    if inferred and completion in ("complete", "partial"):  # said once, in the notes, rather than in front of every answer
         names = {"overview": "the restaurant as a whole", "improve": "what to improve", "order_plan": "which orders to start", "top_items": "which products sell"}
-        reply = f"I read this as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.\n\n{reply}"
+        limits.append(f"Understood as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.")
+    if compose.OTHER_PLACE.search(body.message):
+        marked = f"{compose.ONLY_HERE}\n\n{marked}"
+    level = "detailed" if compose.DETAILED.search(body.message) else body.detail
+    full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
     disagreements = conflicts(facts)
-    if compose.grounded(reply, evidence, body.message + " ".join(reasons.values())):
+    if compose.grounded(full, evidence, body.message + " ".join(reasons.values())):
         checks.append("Every figure in the answer is in the evidence.")
     else:  # Never shown to the user unless wording and evidence disagree; the plain evidence is always safe.
         checks.append("The worded answer contained a figure without evidence, so the evidence is listed instead.")
-        reply = synthesize(evidence, recommendations)
+        reply = full = synthesize(evidence, recommendations)
     checks += [f"{compose.TITLES[p.topic]}: {p.status}" + (f" (missing: {', '.join(p.missing)})" if p.missing else "") for p in parts]
     approved = []
     if body.use_memory:
@@ -507,7 +519,7 @@ def run(request, body):
                   recommendations=recommendations, traces=traces)
     return finish(base, completion, intent=intent, understood_by="model" if inferred else "rules", parts=parts, participants=list(people.values()), facts=facts,
                   conflicts=disagreements, suggestions=compose.suggestions(intent.asks, facts), approved_context=approved,
-                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls)
+                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls, detail=level, details=full if full != reply else None)
 
 
 def relevant(ask: Ask, fact: Fact):

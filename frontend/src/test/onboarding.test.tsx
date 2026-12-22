@@ -99,13 +99,44 @@ describe("answers", () => {
     const order = [...reply.querySelectorAll("p, h3, summary")].map((e) => e.textContent ?? "");
     const at = (t: string) => order.findIndex((x) => x.includes(t));
     expect(at("Paneer is below")).toBeLessThan(at("What you could do"));
-    expect(at("What you could do")).toBeLessThan(at("How sure this is"));
-    expect(at("How sure this is")).toBeLessThan(at("Sources and evidence"));
+    const sure = within(reply).getByLabelText("How sure this is");
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(within(reply).getByText("What you could do"), sure)).toBe(true);
+    expect(after(sure, within(reply).getByText(/Sources and evidence/))).toBe(true);
     expect(at("Sources and evidence")).toBeLessThan(at("How we found your answer"));
     expect(within(reply).getByText("Not in the records: supplier lead time")).toBeTruthy();
     const advanced = reply.querySelector("details.advanced") as HTMLDetailsElement;
     expect(advanced.open).toBe(false);
     expect(within(advanced).getByText(/Inventory · Done/)).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Ask L'Atelier" })).toBeTruthy());
+  });
+});
+
+describe("answer length", () => {
+  it("sends the chosen length and shows the fuller answer on View details", async () => {
+    window.location.hash = "/assistant";
+    const sent: unknown[] = [];
+    server((url, init) => {
+      if (url === "/api/auth/me") return [200, { id: 7, username: "asha", restaurant_id: 3, memberships: [{ id: 3, name: "Cafe B", role: "manager" }] }];
+      if (url === "/api/ai/health") return [200, { status: "ok", model: "m" }];
+      if (url === "/api/agents/assistant") {
+        sent.push(JSON.parse(String(init?.body)));
+        return [200, {
+          reply: "Expect about 23 units tomorrow.", details: "Expect about 23 units tomorrow. In past tests this forecast was off by 11 units.", detail: "brief",
+          completion: "complete", understood_by: "rules", model_calls: 0, elapsed_ms: 10, context: null, suggestions: [], facts: [], recommendations: [], parts: [],
+          participants: [], evidence: [], approved_context: [], conflicts: [], revisions: [], checks: [], limitations: [], agent_trace: [],
+        }];
+      }
+      return [404, { detail: "Not found" }];
+    });
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText("Answer length"), { target: { value: "brief" } });
+    fireEvent.click(await screen.findByRole("button", { name: "How busy is the kitchen?" }));
+    await screen.findByText("Expect about 23 units tomorrow.");
+    expect((sent[0] as { detail: string }).detail).toBe("brief");
+    expect(screen.queryByText(/off by 11 units/)).toBeNull();
+    expect(screen.queryByText("Complete")).toBeNull();  // no badge on a complete answer
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
+    expect(await screen.findByText(/off by 11 units/)).toBeTruthy();
   });
 });

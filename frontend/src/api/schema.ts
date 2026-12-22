@@ -1807,6 +1807,14 @@ export interface components {
             conflicts: string[];
             context: components["schemas"]["Context"] | null;
             /**
+             * Detail
+             * @default standard
+             * @enum {string}
+             */
+            detail: "brief" | "standard" | "detailed";
+            /** Details */
+            details: string | null;
+            /**
              * Elapsed Ms
              * @default 0
              */
@@ -1862,6 +1870,12 @@ export interface components {
         /** AssistantRequest */
         AssistantRequest: {
             context?: components["schemas"]["Context"] | null;
+            /**
+             * Detail
+             * @default standard
+             * @enum {string}
+             */
+            detail: "brief" | "standard" | "detailed";
             /** Message */
             message: string;
             /**

@@ -584,6 +584,27 @@
        }
       ]
      },
+     "detail": {
+      "default": "standard",
+      "enum": [
+       "brief",
+       "standard",
+       "detailed"
+      ],
+      "title": "Detail",
+      "type": "string"
+     },
+     "details": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Details"
+     },
      "elapsed_ms": {
       "default": 0,
       "title": "Elapsed Ms",
@@ -709,6 +730,8 @@
      "completion",
      "conflicts",
      "context",
+     "detail",
+     "details",
      "elapsed_ms",
      "empty",
      "evidence",
@@ -742,6 +765,16 @@
         "type": "null"
        }
       ]
+     },
+     "detail": {
+      "default": "standard",
+      "enum": [
+       "brief",
+       "standard",
+       "detailed"
+      ],
+      "title": "Detail",
+      "type": "string"
      },
      "message": {
       "maxLength": 1500,
