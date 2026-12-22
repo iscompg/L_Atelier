@@ -1,0 +1,38 @@
+# L'Atelier behind one HTTPS origin: the built frontend at /, the API at /api. Nothing else is exposed.
+# Replace the site address with your host name; Caddy obtains and renews the certificate itself.
+# For a machine on a private network only, use an internal name and `tls internal` instead.
+# Run: caddy run --config deploy/Caddyfile   (with the API on 127.0.0.1:8000 and the frontend built into frontend/dist)
+
+{$LATELIER_SITE:latelier.example.com} {
+	encode zstd gzip
+
+	# The API sees requests without the /api prefix, exactly as in development (vite.config.ts).
+	handle_path /api/* {
+		reverse_proxy 127.0.0.1:8000 {
+			# The API listens on loopback only; the proxy is its single client.
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# The single-page app; unknown paths fall back to index.html. Hashed assets are cached; index.html is not.
+	handle {
+		root * {$LATELIER_FRONTEND:frontend/dist}
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-store"
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
+	# The Streamlit fallback is not published here. Reach it on the server itself (127.0.0.1:8501) or over an SSH tunnel.
+}

@@ -5,7 +5,7 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 8 are complete (release `v0.11.0`). Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
+**Status:** Phases 1 to 9 are complete (release `v0.12.0`). Phase 9 adds the React web app, with light and dark themes, browser sessions in secure cookies, least-privileged database roles and a deployment layout that has not run on a server. Streamlit stays as a fallback. Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
 checks the quality of the records, imports past data, and adds recovery and security measures. No pilot has taken place.
 
 **Upgrading from `v0.10.0`** needs database migration 0009. Back up first and follow [docs/operations.md](docs/operations.md).
@@ -117,12 +117,12 @@ Approval rechecks the current records, refuses stale or expired proposals, and i
 ## Technology
 
 Python 3.11, FastAPI, SQLAlchemy 2, Psycopg 3, Alembic, PostgreSQL 19 with pgvector, LangGraph, scikit-learn,
-Ollama, Streamlit, pytest.
+Ollama, pytest. The web app uses React 19, TypeScript and Vite, with light, dark and system themes ([docs/frontend.md](docs/frontend.md)). The earlier Streamlit dashboard is kept as a fallback.
 
 ## Getting started
 
-You need Python 3.11, PostgreSQL 19 with the [pgvector](https://github.com/pgvector/pgvector) extension, and
-[Ollama](https://ollama.com). Commands are for PowerShell.
+You need Python 3.11, PostgreSQL 19 with the [pgvector](https://github.com/pgvector/pgvector) extension,
+[Ollama](https://ollama.com) and Node.js 24 or later. Commands are for PowerShell.
 
 **1. Install**
 
@@ -164,16 +164,20 @@ python -m app.auth                  # asks for the first owner's username and pa
 
 ```powershell
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-python -m streamlit run dashboard/main.py --server.address 127.0.0.1
 python -m app.monitor_worker --poll-seconds 5     # optional background monitoring
+cd frontend; npm ci; npm run dev                  # the web app
 ```
 
-Open the dashboard at http://127.0.0.1:8501.
+Open the web app at http://127.0.0.1:5173. It reaches the API through its own origin (`/api`), and its session is a secure cookie.
+The Streamlit fallback runs at http://127.0.0.1:8501 with `python -m streamlit run dashboard/main.py --server.address 127.0.0.1`.
+For a server, see [docs/deployment.md](docs/deployment.md).
 
 ## API
 
 Interactive documentation is at http://127.0.0.1:8000/docs. Sign in with `POST /auth/login` and send the returned token as
 `Authorization: Bearer <token>`.
+The web app uses `POST /auth/browser-login` instead. It sets an HttpOnly cookie, and requests that change something must then send `X-Latelier-CSRF: 1`.
+`GET /auth/options` says whether registration is open (`ALLOW_REGISTRATION`).
 
 | Endpoint | Purpose |
 |---|---|
@@ -287,7 +291,9 @@ original commit hashes, listed in [docs/commit-map.md](docs/commit-map.md).
 app/            API, operations, analytics, forecasting, simulation, access control and monitoring
 app/llm/        Assistant modes, specialists, Manager Agent and collaborative planning
 rl/             Reinforcement learning experiments in the simulator, separate from the API
-dashboard/      Streamlit pages
+frontend/       React and TypeScript web app, its tests and browser checks
+dashboard/      Streamlit pages (fallback)
+deploy/         Reverse proxy, database roles, environment examples and container files
 migrations/     Alembic database migrations
 evaluations/    Frozen cases, runners, checks and recorded results
 tests/          Automated tests
@@ -311,7 +317,8 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; research code only |
 | 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Complete |
 | 8 | Real records, data quality, recovery, security and pilot documents | Complete; a pilot and real calibration still need a restaurant |
-| Later | Deployment. Multi-agent RL is not recommended with the data available | Not started |
+| 9 | Web app, secure browser sessions, database roles, deployment configuration | Built and verified locally on `phase-9-professional-frontend`; not merged or released |
+| Later | Public deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
 
@@ -326,7 +333,8 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - No real start and finish times exist yet, so calibration and replay have only been tested with made-up records.
 - Replanning relies on recorded preparation times and can make a long order wait longer. Its gains are simulated, not measured in a kitchen.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
-- It is not ready for public access. It needs HTTPS, a restricted database role and limits at a proxy; [docs/operations.md](docs/operations.md) has the list.
+- It has not been deployed. HTTPS, restricted database roles and production checks are prepared in [docs/deployment.md](docs/deployment.md). The configured database still runs as a superuser, and request-rate limits at the proxy are still missing.
+- The web app does not yet have Streamlit's AI comparison modes, manual one-row setup entry or Excel templates. See [docs/frontend.md](docs/frontend.md).
 
 ## Licence
 

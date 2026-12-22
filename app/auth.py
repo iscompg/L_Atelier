@@ -1,4 +1,4 @@
-"""Opaque bearer sessions. Membership and restaurant scope are resolved inside each transaction."""
+"""Opaque sessions, sent as a bearer token or, for the browser frontend, as an HttpOnly cookie. Membership and restaurant scope are resolved inside each transaction."""
 import hashlib
 import re
 import secrets
@@ -11,13 +11,18 @@ from typing import Literal
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from app import settings
 from app.db import database_engine
 
 router = APIRouter(prefix="/auth")
 hasher = PasswordHasher()
+# The browser frontend keeps its session in this cookie, which page scripts cannot read. Requests that change something must also carry
+# CSRF_HEADER: another site cannot add a custom header to a request without a CORS preflight, and the API allows no other origin.
+COOKIE, CSRF_HEADER, SESSION_SECONDS = "latelier_session", "x-latelier-csrf", 8 * 3600
+TOKEN = re.compile(r"[A-Za-z0-9_-]{43}")
 dummy_hash = hasher.hash(secrets.token_urlsafe(32))
 
 
@@ -74,14 +79,26 @@ def bootstrap(conn, credentials):
     conn.exec_driver_sql("INSERT INTO restaurant_memberships VALUES (%s,1,'owner')", (uid,))
 
 
+@router.get("/options")
+def options():
+    """What the sign-in screen may offer. Public, and holds no secret."""
+    return {"registration": settings.registration_open()}
+
+
+def require_csrf(request):
+    if request.headers.get(CSRF_HEADER) != "1":
+        raise HTTPException(403, "Request refused: missing the frontend's request header.")
+
+
 @router.post("/register", status_code=201)
 def register(body: Credentials, request: Request):
+    if not settings.registration_open():
+        raise HTTPException(403, "Registration is turned off. Ask the restaurant owner for an account.")
     with request.app.state.db.begin() as conn:
         return {"user_id": new_user(conn, body)}
 
 
-@router.post("/login")
-def login(body: Credentials, request: Request):
+def open_session(body, request):
     throttle(body.username.lower())
     with request.app.state.db.begin() as conn:
         user = conn.exec_driver_sql("SELECT id,password_hash FROM users WHERE username=%s",
@@ -99,13 +116,31 @@ def login(body: Credentials, request: Request):
         conn.exec_driver_sql("""INSERT INTO auth_sessions VALUES (%s,%s,
             (SELECT min(restaurant_id) FROM restaurant_memberships WHERE user_id=%s),now()+interval '8 hours')""",
             (digest,user.id,user.id))
-        return {"access_token": token, "token_type": "bearer"}
+        return token
+
+
+@router.post("/login")
+def login(body: Credentials, request: Request):
+    return {"access_token": open_session(body, request), "token_type": "bearer"}
+
+
+@router.post("/browser-login")
+def browser_login(body: Credentials, request: Request, response: Response):
+    """Sign in for the browser frontend. The token goes only into an HttpOnly, Secure, SameSite=Strict cookie."""
+    require_csrf(request)
+    response.set_cookie(COOKIE, open_session(body, request), max_age=SESSION_SECONDS, httponly=True, secure=True, samesite="strict", path="/")
+    return {"ok": True}
 
 
 def session(conn, request):
     match = re.fullmatch(r"Bearer ([A-Za-z0-9_-]{43})", request.headers.get("Authorization", ""), re.I)
-    if match:
-        digest = hashlib.sha256(match[1].encode()).hexdigest()
+    token = match[1] if match else None
+    if token is None and TOKEN.fullmatch(cookie := request.cookies.get(COOKIE, "")):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            require_csrf(request)
+        token = cookie
+    if token:
+        digest = hashlib.sha256(token.encode()).hexdigest()
         row = conn.exec_driver_sql("""SELECT s.token_hash,s.user_id,s.restaurant_id,m.role,u.username
             FROM auth_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN restaurant_memberships m
             ON m.user_id=s.user_id AND m.restaurant_id=s.restaurant_id
@@ -138,10 +173,11 @@ def select_restaurant(body: Selection, request: Request):
 
 
 @router.post("/logout")
-def logout(request: Request):
+def logout(request: Request, response: Response):
     with request.app.state.db.begin() as conn:
         s = session(conn, request)
         conn.exec_driver_sql("DELETE FROM auth_sessions WHERE token_hash=%s",(s.token_hash,))
+    response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="strict")
     return {"ok":True}
 
 
@@ -190,7 +226,7 @@ def authorize(request: Request):
             allowed = path in SERVICE
         if path in ('/knowledge','/knowledge/search') and request.method == 'GET':
             allowed = True
-        if path in ('/memory','/memory/search','/memory/{key}','/memory/{key}/approve'):
+        if path in ('/memory','/memory/options','/memory/search','/memory/{key}','/memory/{key}/approve'):
             allowed = s.role in ('owner','manager','service_staff','kitchen_staff')
         if not allowed:
             raise HTTPException(403, "Insufficient restaurant permissions.")

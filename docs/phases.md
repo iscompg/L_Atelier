@@ -1593,3 +1593,116 @@ and human overrides are not recorded by the system.
 - The thresholds for calibration and replay are assumptions.
 - Attendance, guest numbers, lost sales and changes in station slots are still not recorded.
 - Event times cannot be corrected later.
+
+## Phase 9: professional frontend
+
+Branch `phase-9-professional-frontend`, from `v0.11.0` (`8571c41`), on 2026-12-22. It is local only: not pushed, merged or tagged. API version `0.12.0.dev0`.
+
+### 9A to 9D: the web app
+
+[frontend.md](frontend.md) has the decisions, pages, coverage matrix against the 17 Streamlit pages, and commands.
+- React 19 and TypeScript, with types generated from the API.
+- One stylesheet and system fonts. Every text colour meets WCAG AA.
+- Role-aware navigation, a restaurant switcher, and loading, empty, error and success states on every page.
+- Tables with sorting, search and pages that turn into cards on phones.
+- SVG charts with interval bands.
+- Every daily workflow uses the real API: orders, kitchen tickets, stock movements, menu, staff, sales, forecasts, the AI Manager and agents, knowledge, memory, scheduling with replay, what-if, the digital twin, operations center, imports, data quality, access and new restaurants.
+
+### 9E: security and deployment
+
+- **Browser session.** `POST /auth/browser-login` puts the session in an HttpOnly, Secure, SameSite=Strict cookie. With the cookie, every change must send `X-Latelier-CSRF: 1`. Signing out deletes the server session. Bearer tokens are unchanged.
+- **Settings** (`app/settings.py`).
+  - `ALLOW_REGISTRATION=false` turns off sign-up.
+  - With `APP_ENV=production`, the API refuses to start when registration is open or its database role is too powerful. `/diagnostics` shows the same checks as **Configuration**.
+  - `GET /auth/options` and `GET /memory/options` serve the sign-in screen and memory form.
+- **Database roles** (`deploy/postgres/roles.sql`). A migration role owns the schema; the application role can only read and write rows. It was checked in a throwaway database and all 29 checks passed:
+  - migrating and the document index as the migration role;
+  - the API in production mode as the application role (sign-in, order, status, delivery, settings, memory, new restaurant, data quality, diagnostics, sign-out);
+  - ten kinds of schema change refused;
+  - tenant views scoped;
+  - everything removed afterwards.
+  The configured database was not changed.
+- **Deployment** ([deployment.md](deployment.md)). Caddy serves one HTTPS origin with security headers and a strict CSP. There are environment examples without credentials, and container files that were written but not run, because Docker is not installed.
+- **CI.** A frontend job runs `npm ci`, a check that the generated types are current, typecheck, lint, tests and build. The backend job also checks that `frontend/openapi.json` matches the API and runs the roles check. It has not run remotely yet.
+
+### 9F: verification, 2026-12-22
+
+- **Frontend**: `npm run typecheck`, `npm run lint`, `npm test` (25 passed) and `npm run build` pass. The main bundle is 236 kB (75 kB gzip), and pages load on demand.
+- **Browser**, headless Chrome 1440, 820 and 390 px wide. The production build was served by `vite preview`, against a throwaway API on its own schema with the demo restaurant and four users. It was run five times while fixing the checks and the app (30 of 37, 32 of 37, 37 of 38, then 38 of 38 twice; the last run was after the final fix):
+  - Sign-in, the cookie flags, and no use of browser storage.
+  - An order placed, started, completed and refused when moved backwards. A change without the CSRF header was refused.
+  - Delivery and waste recorded. Menu, recipes, stations, suppliers, tables and staff shown.
+  - Empty sales, and forecasting without enough history, explained rather than shown as zeros.
+  - An AI Manager answer with evidence and recorded steps; agent cards.
+  - Monitoring settings saved. A collaborative plan, and a scheduling alternative, each sent for review and then approved in Operations center, with the audit log.
+  - Changing the form did not relabel a shown result. The replay message when timings are missing.
+  - What-if analysis and the digital twin.
+  - An import validated, previewed and saved. A document uploaded and found with its citation. A memory drafted and approved. The access list.
+  - Keyboard: skip link and arrow keys in tabs.
+  - Tablet and phone: no sideways scrolling, the menu behind a button, tables as cards.
+  - Sign-out ending the server session.
+  - Kitchen staff, service staff and manager each limited correctly, both in the menu and by the API.
+  - Registration, then a second restaurant that saw none of the first one's records and could not switch to it.
+  - An expired session, and an API outage, each explained.
+  - No console errors, no requests to other origins and no `Authorization` header in any check.
+- **Faults found by the browser checks and fixed**:
+  - The confirmation after saving monitoring settings was hidden when the settings panel closed.
+  - The order quantity buttons stacked on phones.
+  - Proxy errors (500, 502) showed a raw status code instead of a sentence.
+- **Backend suite**, once, without a model: 483 passed and 8 skipped (the live Ollama tests), in 12.3 minutes. Each test used its own throwaway schema.
+- **Live database**: a checksum of every table outside test schemas was identical before and after all browser and role checks (37 tables). The three old `test_arora_…` schemas were left alone.
+
+### 9.1: corrections, 2026-12-22
+
+The 9F results above are kept as they were. The results below are new.
+
+- **Kitchen tickets.** `GET /orders` now returns each order's `items` (`menu_id`, `name` from the restaurant's own menu view, `quantity`). Permissions, the status lifecycle and stock reservation are unchanged. Kitchen tickets list the dishes, and the Orders table has a Dishes column. The API tests assert the lines for the owner, manager, kitchen staff and service staff.
+- **Kept page state.** Digital twin, What-if analysis and Scheduling keep their form, result and tab across navigation, in memory only. A result keeps the label of the scenario it was computed for. The state is forgotten on sign-out, on an ended session and on a restaurant change.
+- **Model-read AI answer.** A question the fixed rules do not recognise ("Is the place humming along?") was read by qwen2.5:3b through Ollama. The page showed "Question understood by the local model. Model calls: 1", 3 agents, evidence and the busy state. A control question ("Which ingredients should we reorder?") was read by rules, with 0 model calls.
+  - With a cold model the same questions fell back: the model took about 22 s to load, the assistant waits at most 8 s, and the answer said "The local model was unavailable, so only clear wording could be understood." The check therefore loads the model first.
+- **Fault found and fixed.** Answers showed the server's `**name**` marks as literal asterisks. They are now bold text.
+- **Verification:**
+  - Targeted API tests (`test_api`, `test_auth`, `test_dashboard`, `test_data_quality`, `test_browser_session`): 31 passed. The full backend suite was not rerun.
+  - Frontend: typecheck, lint, 30 Vitest tests (25 before) and the build pass. The OpenAPI export and generated types are unchanged.
+  - Browser, one complete run on a fresh throwaway stack: 46 of 46 (the 38 earlier checks plus 8 new ones at 1440 and 390 px).
+  - Live database: checksum identical before and after (37 tables, `bfc00349…`).
+- **Local demonstration.** The API on 127.0.0.1:8000 was restarted on this branch, and the dev frontend runs on http://127.0.0.1:5173. The sign-in page was checked through the proxy at 1440 and 390 px. Signed-in pages were not opened against the live restaurant, because that needs a real account's password. Streamlit on 8501 was left running.
+
+### Release `v0.12.0`, 2026-12-22
+
+Phase 9 with 9.1 and 9.2 was released as `v0.12.0` (API version 0.12.0). Verified results, each from its own run: backend suite 483 passed and 8 skipped (9F); 31 targeted backend tests (9.1); 29 database permission checks (9E); 34 frontend tests and 57 browser checks (9.2); all 19 pages in light and dark themes (9.2). The limits below still apply.
+
+### 9.2: visual redesign and dark mode, 2026-12-22
+
+The results for 9F and 9.1 above are kept as they were. The results below are new. No API, database or AI code changed.
+
+- **Design system.** Tokens as CSS variables for light (warm ivory, charcoal) and dark (charcoal, graphite), a copper accent, and emerald, amber and red for state. Cards, tables, forms, tabs, badges, notices, charts, dialogs and loading placeholders all use them.
+- **Themes.** Light, Dark and System, in the top bar and on the sign-in screen. The theme is set before the first paint by a same-origin script. Only the preference is stored.
+- **Navigation.** Six groups (Overview; Operations; Intelligence and analytics; Knowledge and AI; Planning and simulation; Administration) with icons and an active marker. The sidebar collapses to icons. The top bar shows where you are, the theme, the user and role, and Sign out. Roles and restaurant isolation are unchanged.
+- **Overview.** KPI cards, frequent tasks, recorded weekly demand, kitchen stations, low stock, staffing, recent orders, and alerts and proposals waiting for review. All of it is API data, labelled recorded, synthetic or recommendation.
+- **AI Manager.** Grouped suggested questions (each checked to be understood by the rules), Markdown answers, agent chips, recommendations set apart, and whether rules or the model read the question.
+- **Kitchen tickets.** Status, time placed, item count and each dish with its quantity.
+- **Confirmation dialogs** for deleting a memory and removing access.
+- **Verification:**
+  - Frontend: typecheck, lint, 34 Vitest tests (30 before) and the build pass. The main bundle is 244 kB (77 kB gzip), the stylesheet 25 kB (6 kB gzip).
+  - Browser, one complete run on a fresh throwaway stack: 57 of 57, the 46 earlier checks plus 11 new ones:
+    - the dark theme kept after a reload, and already set when HTML parsing finished;
+    - System following the device's setting live, and storing nothing;
+    - 15 colour pairs at WCAG AA in each theme;
+    - a theme switch leaving a scheduling result and form in place;
+    - Overview, AI Manager, Kitchen, Inventory and Scheduling in both themes at 1440, 1280, 820 and 390 px with no sideways scrolling or clipped text;
+    - all 19 pages in both themes with no error and no sideways scrolling;
+    - the collapsible sidebar.
+  - One earlier run failed one check: the menu check looked for "Per portion", and table headers had been made uppercase. Headers keep their written case now.
+  - Screenshots of both themes at desktop and phone size were inspected, and the defects found were fixed before the final run: an orphaned KPI card, a repeated breadcrumb, cramped kitchen figures and misaligned form fields.
+  - Live database: the checksum was identical before and after the final browser run (`d77de87…`). It differs from the 9.1 value (`bfc00349…`) because of four order status changes made through the live web app at 14:13 by the restaurant's owner account: orders 3 and 4 started or completed, order 5 cancelled (out of stock). The browser checks only use the throwaway API on port 8010.
+
+### Limits
+
+- Not deployed. Caddy, the container files and the production environment have not run anywhere.
+- The configured database still runs as the `postgres` superuser.
+- The coverage gaps against Streamlit are listed in [frontend.md](frontend.md). Streamlit stays as the fallback.
+- A cold Ollama model takes longer to load than the assistant's 8 s wait, so the first unclear question after a restart falls back to rules and says so.
+- Kept page state is lost on a full page reload.
+- Contrast was measured for the shared colour tokens, not for every element. No screen-reader session was recorded.
+- Remote CI has not run for this phase.

@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import data_quality, diagnostics, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
+from app import data_quality, diagnostics, settings, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -40,13 +40,14 @@ def create_app(engine=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.db = engine if engine is not None else database_engine()
+        settings.check_start(app.state.db)
         try:
             yield
         finally:
             if engine is None:
                 app.state.db.dispose()
 
-    app = FastAPI(title="L'Atelier", version="0.11.0", lifespan=lifespan,
+    app = FastAPI(title="L'Atelier", version="0.12.0", lifespan=lifespan,
                   description="Restaurant operations API with read-only AI agents and human-approved planning.")
 
     app.include_router(auth_router)
@@ -123,8 +124,11 @@ def create_app(engine=None):
 
     @protected.get('/orders')
     def orders(request: Request):
-        return query(request, '''SELECT o.id, o.created_at, o.status, SUM(i.quantity*i.unit_price_paise) AS total_paise
-                        FROM orders o JOIN order_items i ON o.id=i.order_id GROUP BY o.id, o.created_at, o.status ORDER BY o.id DESC''')
+        # Dishes come from the restaurant's own menu view, so a line never names another restaurant's dish.
+        return query(request, '''SELECT o.id, o.created_at, o.status, SUM(i.quantity*i.unit_price_paise) AS total_paise,
+                        json_agg(json_build_object('menu_id',i.menu_id,'name',m.name,'quantity',i.quantity) ORDER BY i.menu_id) AS items
+                        FROM orders o JOIN order_items i ON o.id=i.order_id LEFT JOIN menu m ON m.id=i.menu_id
+                        GROUP BY o.id, o.created_at, o.status ORDER BY o.id DESC''')
 
     @protected.get('/analytics/summary')
     def summary(request: Request):
