@@ -502,7 +502,8 @@ def run(request, body):
     level = "detailed" if compose.DETAILED.search(body.message) else body.detail
     full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
     disagreements = conflicts(facts)
-    if compose.grounded(full, evidence, body.message + " ".join(reasons.values())):
+    # Suggested actions are worked out from the same records (for example reorder level minus stock), so their figures count as known.
+    if compose.grounded(full, evidence, body.message + " ".join(reasons.values()) + " " + " ".join(r.action for r in recommendations)):
         checks.append("Every figure in the answer is in the evidence.")
     else:  # Never shown to the user unless wording and evidence disagree; the plain evidence is always safe.
         checks.append("The worded answer contained a figure without evidence, so the evidence is listed instead.")

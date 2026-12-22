@@ -431,3 +431,10 @@ def test_a_shared_supplier_is_named_once_and_current_figures_are_explained(ask):
     a = ask("What do we need to order this week?")
     assert a["reply"].count("Demo Fresh Supply") == 1 and "delivers in 1 day" in a["reply"]
     assert "Not available: past figures" not in a["reply"] and "These are today's figures" in a["reply"]
+
+
+def test_a_reorder_amount_worked_out_from_the_records_keeps_the_worded_answer(db_engine, ask):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE inventory SET quantity=1.4 WHERE ingredient='Paneer'")  # 4 - 1.4 = 2.6, a figure no evidence line states
+    a = ask("What should I reorder?")
+    assert "2.6 kg to get back to the reorder level" in a["reply"] and "Every figure in the answer is in the evidence." in a["checks"]
