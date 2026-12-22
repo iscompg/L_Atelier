@@ -41,7 +41,8 @@ ACCOUNTS = [
 ]
 B_DATA = {
     "kitchen_stations": ("id,name,capacity", [(1, "Espresso bar", 2), (2, "Bakery oven", 1)]),
-    "menu": ("id,name,price_paise,prep_minutes,station_id", [(1, "Cappuccino", 18000, 4, 1), (2, "Butter croissant", 15000, 6, 2), (3, "Banana bread", 16000, 5, 2)]),
+    "menu": ("id,name,price_paise,prep_minutes", [(1, "Cappuccino", 18000, 4), (2, "Butter croissant", 15000, 6), (3, "Banana bread", 16000, 5)]),
+    "menu_stations": ("menu_id,station_id", [(1, 1), (2, 2), (3, 2)]),
     "inventory": ("id,ingredient,unit,quantity,reorder_level", [(1, "Coffee beans", "kg", 1.5, 2), (2, "Milk", "litre", 12, 5), (3, "Flour", "kg", 9, 4), (4, "Butter", "kg", 1, 1.5)]),
     "recipe_quantities": ("menu_id,ingredient_id,quantity", [(1, 1, 0.02), (1, 2, 0.15), (2, 3, 0.08), (2, 4, 0.04), (3, 3, 0.1), (3, 4, 0.03)]),
     "staff": ("id,name,role,available", [(1, "Barista (synthetic)", "chef", 1), (2, "Baker (synthetic)", "chef", 1), (3, "Server (synthetic)", "waiter", 1)]),
