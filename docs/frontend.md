@@ -1,4 +1,4 @@
-# Frontend (Phase 9)
+# Frontend (Phase 9, released in `v0.12.0`)
 
 A React and TypeScript single-page app in [`frontend/`](../frontend). It replaces the Streamlit dashboard for daily use. Streamlit stays as a working fallback until the gaps listed below are closed.
 

@@ -1668,6 +1668,10 @@ The 9F results above are kept as they were. The results below are new.
   - Live database: checksum identical before and after (37 tables, `bfc00349…`).
 - **Local demonstration.** The API on 127.0.0.1:8000 was restarted on this branch, and the dev frontend runs on http://127.0.0.1:5173. The sign-in page was checked through the proxy at 1440 and 390 px. Signed-in pages were not opened against the live restaurant, because that needs a real account's password. Streamlit on 8501 was left running.
 
+### Release `v0.12.0`, 2026-12-22
+
+Phase 9 with 9.1 and 9.2 was released as `v0.12.0` (API version 0.12.0). Verified results, each from its own run: backend suite 483 passed and 8 skipped (9F); 31 targeted backend tests (9.1); 29 database permission checks (9E); 34 frontend tests and 57 browser checks (9.2); all 19 pages in light and dark themes (9.2). The limits below still apply.
+
 ### 9.2: visual redesign and dark mode, 2026-12-22
 
 The results for 9F and 9.1 above are kept as they were. The results below are new. No API, database or AI code changed.

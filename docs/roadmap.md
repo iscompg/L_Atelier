@@ -11,7 +11,7 @@
 | 13–14 | decision logging, agent evaluation | single-agent RL vs heuristics | V6 learned policy |
 | 15–16 | interface and evaluation | integration, testing, deployment | V7 complete prototype |
 
-Phase 9, on 2026-12-22 (branch `phase-9-professional-frontend`, not merged or released):
+Phase 9, released on 2026-12-22 as `v0.12.0` (with corrections 9.1 and the visual redesign 9.2):
 - a React and TypeScript web app for every daily workflow, with sessions in secure cookies, role-aware pages and clear labels for recorded, forecast and simulated figures;
 - least-privileged database roles, production start checks and a deployment layout with one HTTPS origin.
 

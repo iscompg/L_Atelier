@@ -3,13 +3,14 @@
 State as of 2026-12-22. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
-- Phases 1 to 8 are complete and merged into `main`. Latest release: `v0.11.0`.
+- Phases 1 to 9 are complete and merged into `main`. Latest release: `v0.12.0`.
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. It was merged through pull request #3 (`e1ba292`) and
   released as `v0.11.0`.
 - The configured database `latelier_arora` was upgraded to migration 0009 on 2026-12-22, after a tested backup (`D:\Backups\latelier`, outside Git). It still runs as the `postgres` superuser.
-- **`phase-9-professional-frontend`** (from `v0.11.0`) holds Phase 9: the React web app, browser sessions in cookies, database roles and deployment configuration. It is local only: not pushed, merged or tagged.
+- `phase-9-professional-frontend` (from `v0.11.0`) holds Phase 9, 9.1 and 9.2: the React web app with light and dark themes, browser sessions in cookies, database roles and deployment configuration. It was merged into `main` with a merge commit and released as `v0.12.0`.
+- Phase 9 verified results, kept separately: backend suite 483 passed and 8 skipped (9F); 31 targeted backend tests after the order-lines change (9.1); 29 database permission checks; 34 frontend tests; 57 browser checks; all 19 pages in light and dark themes (9.2).
 - `main` is the integration branch. `master` is kept as history and stays at `2b0f10f`, the state before Phase 6.
 - `phase-7-reinforcement-learning` holds Phases 7A, 7B, 7B.1 and 7C, built on `v0.9.1`. It was merged through pull request #2 and released as `v0.10.0`.
   7A and 7B were pushed on 2026-12-16, 7B.1 on 2026-12-18 and 7C (scheduling in the application) on 2026-12-19. Multi-agent learning was assessed and is not recommended.
