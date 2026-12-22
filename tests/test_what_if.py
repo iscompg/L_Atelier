@@ -183,13 +183,13 @@ def test_infeasible_candidates_cannot_be_submitted(ready):
     assert ready.post("/monitor/what-if", json=sent).status_code == 409
 
 
-def test_what_if_tenants_roles_and_limits(db_engine, ready):
+def test_what_if_tenants_roles_and_limits(db_engine, ready, add_restaurant):
     for bad in ({"question": {"extra_slots": {"Oven": 1}}}, {"question": {"seeds": []}}, {"question": {"scenario": {"minutes": 10 ** 6}}}, {"restaurant_id": 2}):
         assert ready.post("/what-if/analyse", json=bad).status_code == 422
     own = ready.post("/what-if/analyse", json={}).json()["analysis"]
     sent = dict(question=own["question"], candidate="feasible_first", fingerprint=own["fingerprint"])
     proposal = ready.post("/monitor/what-if", json=sent).json()["proposal"]
-    ready.post("/restaurants", json=dict(name="Second", location="Pune", cuisine="Cafe", operating_hours="9-5")).raise_for_status()
+    add_restaurant(db_engine, ready)
     other = ready.post("/what-if/analyse", json={}).json()["analysis"]
     assert other["recommendation"]["reason"] == "There are no orders to compare." and "Paneer" not in json.dumps(other)
     ready.put("/monitor/config", json={"staffing": {}}).raise_for_status()

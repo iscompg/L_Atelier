@@ -1697,6 +1697,25 @@ The results for 9F and 9.1 above are kept as they were. The results below are ne
   - Screenshots of both themes at desktop and phone size were inspected, and the defects found were fixed before the final run: an orphaned KPI card, a repeated breadcrumb, cramped kitchen figures and misaligned form fields.
   - Live database: the checksum was identical before and after the final browser run (`d77de87…`). It differs from the 9.1 value (`bfc00349…`) because of four order status changes made through the live web app at 14:13 by the restaurant's owner account: orders 3 and 4 started or completed, order 5 cancelled (out of stock). The browser checks only use the throwaway API on port 8010.
 
+### 9.4: product simplification and controlled restaurant onboarding, 2026-12-22
+
+On branch `phase-9-4-product-experience` from `v0.12.0`. The results above are kept as they were; the results below are new.
+
+- **Controlled registration.** Platform administrators (a separate table, made only at the server console, never by promotion) register restaurants and give each its first owner: an existing account or a one-time activation link. They see no restaurant records. `POST /restaurants` now records a request for approval; self-registration is closed by default. Owners invite managers and staff; nobody can invite or grant an owner or administrator through a restaurant. Administration actions, including refused ones, are logged. Details: [permissions.md](permissions.md).
+- **Onboarding.** Activation page, the owner's restaurant details, and a readiness checklist (required: details, stations, menu, stock, recipes, team; optional: tables, suppliers, sales history) on top of the existing validated imports. New restaurants start empty.
+- **Navigation and names.** Twelve sections (Overview, Orders, Kitchen, Inventory, Menu, Team, Reports, Ask L'Atelier, Smart Planning, Data & Documents, Alerts & Approvals, Settings) and everyday names for the AI features; routes and APIs unchanged. Details: [navigation.md](navigation.md).
+- **Answers.** Summary first: the answer, what you could do (suggestions only), how sure it is, then sources and figures; agents, tools, model details and recorded steps in a closed "How we found your answer (advanced)" section.
+- **Migration 0010** (four tables). Applied only to throwaway test schemas and databases. **Not applied to the configured database.** `REVISION` in `app/diagnostics.py` is now 0010, so `/diagnostics` from this branch reports the configured database as needing the migration until it is applied.
+- **Verification:**
+  - Backend, targeted (platform, auth, browser session, API, restaurants, onboarding, forecasting, simulation, what-if, knowledge, memory, monitor, dashboard): 119 passed, 2 skipped (live Ollama). Reliability tests (migration head equals `REVISION`): 13 passed. The full suite was not run.
+  - Database roles check (`deploy/postgres/check_roles.py`, throwaway database): 33 of 33, including four new checks that the application role cannot add or remove administrators or change the administration log.
+  - Frontend: typecheck, lint, 41 Vitest tests (34 before) and the build pass.
+  - Browser, one complete run on a fresh throwaway stack: 61 of 61. These are the 57 earlier checks, renamed where the wording changed, plus new 9.4 checks: registration closed, an account with no restaurant, the administrator's console and refusals, owner activation from a single-use link, readiness, staff invitation and activation, and restaurant B's owner and manager. The run records a role matrix of 35 expected-versus-actual results; all 35 met.
+  - Three earlier complete runs failed for test reasons, fixed before the passing run: a check clicked the "Ask L'Atelier" menu link instead of the Ask button; checks waited for the old "waiting for review" wording; checks read page headings before the page had loaded, and one failure then cascaded because a session stayed open (sign-in in the checks now ends any open session first).
+  - After the complete run, a tab-row scrollbar (present since 9.2) was fixed in CSS. The theme, layout, all-pages and 9.4 checks were then run again on a fresh stack: all passed except one check that the filter left signed in; that check now signs out first and then passed.
+  - Live database: checksum `d77de87…` identical before and after the browser runs.
+- **Demonstration instance.** `scripts/demo_setup.py`, see [demo.md](demo.md). Its guards have a unit test and were also run against the real settings: the configured database, `APP_ENV=production` and a credentials file inside the repository were each refused. The first real run failed on restaurant B's menu (the station is stored in `menu_stations`, not a `menu` column); after the fix it created `latelier_demo` with eight accounts, and a second run reset them. Against the demonstration API, a role check of 79 expectations (sign-in, role and restaurant, allowed and refused data, A/B isolation, no restaurant creation or escalation outside the administrator, sign-out and expiry) met all 79. The live checksum stayed `d77de87…`.
+
 ### Limits
 
 - Not deployed. Caddy, the container files and the production environment have not run anywhere.
@@ -1705,4 +1724,4 @@ The results for 9F and 9.1 above are kept as they were. The results below are ne
 - A cold Ollama model takes longer to load than the assistant's 8 s wait, so the first unclear question after a restart falls back to rules and says so.
 - Kept page state is lost on a full page reload.
 - Contrast was measured for the shared colour tokens, not for every element. No screen-reader session was recorded.
-- Remote CI has not run for this phase.
+- Remote CI has not run for 9.4.

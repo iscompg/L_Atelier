@@ -1,4 +1,4 @@
-"""Authenticated restaurant creation and tenant-scoped setup imports."""
+"""Tenant-scoped restaurant setup: profile, imports and readiness. Restaurants are created by platform administrators (app/platform.py)."""
 import hashlib
 import json
 import re
@@ -10,11 +10,9 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import session
 from app.forecasting import local_today
 from app.import_files import FileValidationError, MAX_BYTES, MAX_HISTORY_ROWS, MAX_ROWS, MAX_COLUMNS, parse_upload
 
-creation = APIRouter()
 router = APIRouter(prefix="/setup")
 Text = Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=200,pattern=r'^[^\x00-\x1f\x7f]+$')]
 Dataset = Literal["stations","menu","inventory","recipes","staff","tables","suppliers","supplier_items","sales_history","order_log"]
@@ -48,15 +46,43 @@ class Profile(Strict):
     operating_hours: Text
 
 
-@creation.post("/restaurants",status_code=201)
-def create_restaurant(body: Profile, request: Request):
-    with request.app.state.db.begin() as conn:
-        actor = session(conn,request)
-        rid = conn.exec_driver_sql("""INSERT INTO restaurants(name,location,cuisine,operating_hours)
-            VALUES (%s,%s,%s,%s) RETURNING id""",(body.name,body.location,body.cuisine,body.operating_hours)).scalar_one()
-        conn.exec_driver_sql("INSERT INTO restaurant_memberships VALUES (%s,%s,'owner')",(actor.user_id,rid))
-        conn.exec_driver_sql("UPDATE auth_sessions SET restaurant_id=%s WHERE token_hash=%s",(rid,actor.token_hash))
-        return {"restaurant_id":rid}
+@router.put("/profile")
+def update_profile(body: Profile, request: Request):
+    """The owner completes or corrects the restaurant's details."""
+    if request.state.role != "owner":
+        raise HTTPException(403, "Owner permission required.")
+    request.state.conn.exec_driver_sql("UPDATE restaurants SET name=%s,location=%s,cuisine=%s,operating_hours=%s WHERE id=%s",
+                                      (body.name, body.location, body.cuisine, body.operating_hours, request.state.restaurant_id))
+    return {"ok": True}
+
+
+# What a restaurant needs before the daily pages are useful, in the order an owner would add it. Counts only; nothing is filled in.
+READINESS = [
+    ("profile", "Restaurant details", True, "Add the name, location, cuisine and opening hours."),
+    ("stations", "Kitchen stations", True, "Add the kitchen stations and how many dishes each can prepare at once."),
+    ("menu", "Menu", True, "Add the dishes, their prices and preparation times."),
+    ("inventory", "Ingredients and stock", True, "Add the ingredients you keep, with current stock and reorder levels."),
+    ("recipes", "Recipes", True, "Say how much of each ingredient a dish uses, so stock and kitchen checks work."),
+    ("staff", "Team", True, "Add the people who work in the restaurant and their roles."),
+    ("tables", "Tables", False, "Optional: add tables and seats."),
+    ("suppliers", "Suppliers", False, "Optional: add suppliers and delivery times, for reorder advice."),
+    ("sales_history", "Past sales", False, "Optional: upload past sales. Expected Sales needs about 200 days of history."),
+]
+COUNTS = {"stations": "kitchen_stations", "menu": "menu", "inventory": "inventory", "recipes": "recipe_quantities", "staff": "staff",
+          "tables": "restaurant_tables", "suppliers": "suppliers", "sales_history": "balaji_sales"}
+
+
+@router.get("/readiness")
+def readiness(request: Request):
+    conn = request.state.conn
+    profile = conn.exec_driver_sql("SELECT name,location,cuisine,operating_hours FROM restaurants WHERE id=%s", (request.state.restaurant_id,)).one()
+    items = []
+    for key, label, required, hint in READINESS:
+        count = sum(1 for v in profile if v and str(v).strip()) if key == "profile" else conn.exec_driver_sql(f"SELECT count(*) FROM {COUNTS[key]}").scalar_one()
+        ready = count == 4 if key == "profile" else count > 0
+        items.append({"key": key, "label": label, "required": required, "count": count, "ready": ready, "hint": None if ready else hint})
+    missing = [i["label"] for i in items if i["required"] and not i["ready"]]
+    return {"ready": not missing, "missing": missing, "items": items}
 
 
 @router.get("/configuration")

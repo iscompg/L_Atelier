@@ -124,12 +124,12 @@ function SubmitReview({ result, options, titles }: { result: Analysis; options: 
     const made = await api<{ proposal: number }>("/monitor/what-if", {
       method: "POST", body: { question: result.question, candidate: pick, fingerprint: result.fingerprint }, timeoutMs: 60_000,
     });
-    setSent(`Proposal ${made.proposal} is waiting for review in Operations center.`);
+    setSent(`Proposal ${made.proposal} is waiting under Alerts & Approvals → Review and Approve.`);
   });
   if (!options.length) return <Notice tone="info">Every alternative breaks a recorded limit, so there is nothing to send.</Notice>;
   return (
     <div className="stack">
-      <p className="muted" style={{ margin: 0 }}>A reviewer decides in Operations center. Approval records the decision and changes nothing in the restaurant.</p>
+      <p className="muted" style={{ margin: 0 }}>A reviewer decides under Alerts & Approvals → Review and Approve. Approval records the decision and changes nothing in the restaurant.</p>
       <div className="form">
         <Field label="Alternative to review">
           <select value={pick} onChange={(e) => { setPick(e.target.value); setSent(null); }}>
@@ -186,7 +186,7 @@ function WhatIf() {
   const titles = Object.fromEntries((result?.candidates ?? []).map((c) => [c.key, c.title]));
   const chosen = result?.candidates.find((c) => c.key === (picked || result.candidates[1]?.key));
   return (
-    <Page title="What-if analysis" intro="Simulates alternatives on a copy of the current records and compares each with making no change. Nothing is carried out.">
+    <Page title="Try a Scenario" intro="Try alternatives on a copy of the current records and compares each with making no change. Nothing is carried out.">
       <Async res={snapshot} label="Reading the current records">
         {(snap) => (
           <Card title="Question">
@@ -305,7 +305,7 @@ function Scheduling() {
   const examples = saved?.runs.examples ?? [];
   const one = examples.find((r) => r.policy === policy) ?? examples[0];
   return (
-    <Page title="Scheduling" intro="Compares ways of choosing which order the kitchen starts next, on a copy of the current records. Results come from the simulator only; nothing here starts an order, uses stock or changes a roster.">
+    <Page title="Kitchen Order Planning" intro="Compares ways of choosing which order the kitchen starts next, on a copy of the current records. Results come from the simulator only; nothing here starts an order, uses stock or changes a roster.">
       <Async res={snapshot} label="Reading the current records">
         {(snap) => (
           <Card title="Scenario">
@@ -408,7 +408,7 @@ function Replay() {
   const [answer, setAnswer] = useState<S["Replay"] | null>(null);
   const go = useAction(async (d: string) => setAnswer(await api<S["Replay"]>("/data/replay", { query: { day: d }, timeoutMs: 90_000 })));
   return (
-    <Card title="Replay a recorded day">
+    <Card title="Review Past Operations: replay a recorded day">
       <p className="muted" style={{ marginTop: 0 }}>Repeats a day that was really recorded and simulates other ways of ordering its work. Needs recorded start and finish times for its orders.</p>
       <Async res={days}>
         {(list) => {
@@ -445,7 +445,7 @@ function Replay() {
   );
 }
 
-/* Digital twin: every policy on a copy of the recorded state, and the inside of one run. */
+/* Restaurant Simulator (technical name: digital twin): every policy on a copy of the recorded state, and the inside of one run. */
 
 const TWIN_POLICIES: Policy[] = ["fifo", "feasible_first", "collaborative", "collaborative_protect_stock", "replanning"];
 
@@ -466,7 +466,7 @@ function Twin() {
   const one = result?.examples.find((r) => r.policy === policy) ?? result?.examples[0];
   const scenario = result && `${words(result.preset)}, ${result.scenario.minutes} minutes${result.scenario.arrivals_per_hour ? `, ${num(result.scenario.arrivals_per_hour)} orders an hour` : ""}, ${result.seeds.length} random seeds${result.scenario.deliveries.length ? ", with an assumed delivery" : ""}`;
   return (
-    <Page title="Digital twin" intro="A simulation on a copy of the current records. Nothing here starts an order, uses stock or changes a roster.">
+    <Page title="Restaurant Simulator" intro="A simulation on a copy of the current records. Nothing here starts an order, uses stock or changes a roster.">
       <Async res={snapshot} label="Reading the current records">
         {(snap) => (
           <>

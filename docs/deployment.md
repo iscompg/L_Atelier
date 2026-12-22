@@ -22,7 +22,8 @@ Only Caddy listens on a public interface. The API, database, Ollama and Streamli
 | Setting | Where | Effect |
 |---|---|---|
 | `APP_ENV=production` | API environment | The API refuses to start if registration is open, or if its database role is a superuser, can create roles or databases, can bypass row security, or can create objects. `/diagnostics` shows the same checks as the **Configuration** component. |
-| `ALLOW_REGISTRATION=false` | API environment | `POST /auth/register` returns 403. Owners give access by user number in Account & access. |
+| `ALLOW_REGISTRATION=false` | API environment | The default since Phase 9.4. `POST /auth/register` returns 403. Restaurants and their owners come from a platform administrator; owners invite their team (see [permissions.md](permissions.md)). |
+| Platform administrator | Server console | `python -m app.platform create-admin`, run interactively with the migration role's connection (the application role cannot write `platform_admins`). Creates a new account only; never promotes an existing one. |
 | Session cookie | `app/auth.py` | HttpOnly, Secure, SameSite=Strict, path `/`, 8 hours. Signing out deletes the server session, and a stolen cookie stops working. |
 | CSRF | `app/auth.py` | A request authenticated by the cookie must send `X-Latelier-CSRF: 1` for anything other than GET, HEAD and OPTIONS, and so must browser sign-in. A browser adds custom headers only for same-origin requests unless CORS allows it, and the API has no CORS middleware. Keep it that way: adding CORS would need a new CSRF design. |
 | Headers | `deploy/Caddyfile` | HSTS, a strict Content Security Policy (`'self'` only; inline style attributes allowed, because React sets some), `nosniff`, `no-referrer`, a restrictive Permissions-Policy, frame-ancestors none. |

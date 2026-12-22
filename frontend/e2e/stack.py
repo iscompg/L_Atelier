@@ -18,6 +18,8 @@ sys.path.insert(0, str(ROOT))
 from app.db import database_engine  # noqa: E402
 
 ROLES = {"owner": "owner", "manager": "manager", "kitchen": "kitchen_staff", "service": "service_staff"}
+# A second restaurant with its own owner and manager, an account with no restaurant, and a platform administrator with no membership.
+EXTRA = {"owner_b": "owner", "manager_b": "manager", "outsider": None, "admin": None}
 
 
 def engine_for(schema):
@@ -36,7 +38,8 @@ def serve(info_path, port):
     with database_engine().begin() as conn:
         conn.exec_driver_sql(f"CREATE SCHEMA {schema}")
     engine = engine_for(schema)
-    users = {name: {"username": f"e2e_{name}", "password": secrets.token_urlsafe(18)} for name in ROLES}
+    from app.platform import create_admin
+    users = {name: {"username": f"e2e_{name}", "password": secrets.token_urlsafe(18)} for name in [*ROLES, *EXTRA]}
     with engine.begin() as conn:
         cfg = Config(str(ROOT / "alembic.ini"))
         cfg.attributes["connection"] = conn
@@ -49,7 +52,16 @@ def serve(info_path, port):
             if name != "owner":
                 uid = new_user(conn, Credentials(**users[name]))
                 conn.exec_driver_sql("INSERT INTO restaurant_memberships VALUES (%s,1,%s)", (uid, role))
-    Path(info_path).write_text(json.dumps({"schema": schema, "port": port, "users": users}), encoding="utf-8")
+        rid = conn.exec_driver_sql("""INSERT INTO restaurants(name,location,cuisine,operating_hours)
+            VALUES ('E2E Cafe B (synthetic)','Elsewhere','Cafe','08:00-16:00') RETURNING id""").scalar_one()
+        for name, role in EXTRA.items():
+            if name == "admin":
+                create_admin(conn, Credentials(**users[name]))
+                continue
+            uid = new_user(conn, Credentials(**users[name]))
+            if role:
+                conn.exec_driver_sql("INSERT INTO restaurant_memberships VALUES (%s,%s,%s)", (uid, rid, role))
+    Path(info_path).write_text(json.dumps({"schema": schema, "port": port, "users": users, "restaurant_b": rid}), encoding="utf-8")
     uvicorn.run(create_app(engine), host="127.0.0.1", port=port, log_level="warning")
 
 

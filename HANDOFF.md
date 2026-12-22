@@ -4,6 +4,7 @@ State as of 2026-12-22. The project was called L'Atelier Arora until 2026-12-13;
 
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 9 are complete and merged into `main`. Latest release: `v0.12.0`.
+- Phase 9.4 (product simplification and controlled restaurant onboarding) is on branch `phase-9-4-product-experience`, not pushed or merged. It needs **migration 0010**, which has not been applied to the configured database; see [docs/permissions.md](docs/permissions.md#migration). Platform administrators, invitations and restaurant requests: [docs/permissions.md](docs/permissions.md). Everyday page names: [docs/navigation.md](docs/navigation.md). Local demonstration: [docs/demo.md](docs/demo.md).
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. It was merged through pull request #3 (`e1ba292`) and
@@ -107,6 +108,7 @@ Not built: open-ended agent negotiation, applying approved proposals, multi-agen
 | `app/llm/planning.py` | Phase 5C rules: records, allocation, constraint checks, feasibility, plan fingerprint. No model, no writes |
 | `app/llm/collaboration.py` | Collaboration graph, typed messages, proposals, conflicts and revisions, `/agents/collaborate` |
 | `app/llm/answers.py`, `app/llm/ollama.py` | Evidence rendering and reply synthesis; the model client and request deadline |
+| `app/platform.py` | Platform administrators, restaurant registration and requests, invitations and activation, the administration log, `create-admin` console command |
 | `app/settings.py` | `APP_ENV`, `ALLOW_REGISTRATION` and the production start checks, also shown in `/diagnostics` |
 | `frontend/` | React and TypeScript web app: `src/api/client.ts` (the only way to the API), `src/api/schema.ts` (generated; do not edit), `src/pages/`, `src/components/`, `src/test/`, `e2e/` (throwaway API and Chrome checks). See [docs/frontend.md](docs/frontend.md) |
 | `deploy/` | Caddyfile, `postgres/roles.sql` and its check, environment examples, container files (not run). See [docs/deployment.md](docs/deployment.md) |

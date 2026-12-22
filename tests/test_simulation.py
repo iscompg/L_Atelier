@@ -224,12 +224,12 @@ def test_simulation_api_reads_only(db_engine, owner_client):
         assert client.get("/simulation/snapshot").json()["fingerprint"] != view["fingerprint"]
 
 
-def test_simulation_tenants_roles_and_missing_minimum(db_engine, owner_client):
+def test_simulation_tenants_roles_and_missing_minimum(db_engine, owner_client, add_restaurant):
     with owner_client() as client:
         refused = client.post("/simulation/run", json={"preset": "staffing_shortage"})
         assert refused.status_code == 422 and "No staffing minimum" in refused.json()["detail"]
         assert any("No staffing minimum" in x for x in client.get("/simulation/snapshot").json()["unsupported"])
-        client.post("/restaurants", json=dict(name="Second", location="Pune", cuisine="Cafe", operating_hours="9-5")).raise_for_status()
+        add_restaurant(db_engine, client)
         empty = client.get("/simulation/snapshot").json()
         assert empty["pending"] == {} and empty["stock"] == [] and empty["source"] == "Restaurant operations"
         ran = client.post("/simulation/run", json={"preset": "peak_demand"}).json()

@@ -141,7 +141,8 @@ def session(conn, request):
         token = cookie
     if token:
         digest = hashlib.sha256(token.encode()).hexdigest()
-        row = conn.exec_driver_sql("""SELECT s.token_hash,s.user_id,s.restaurant_id,m.role,u.username
+        row = conn.exec_driver_sql("""SELECT s.token_hash,s.user_id,s.restaurant_id,m.role,u.username,
+            EXISTS(SELECT FROM platform_admins a WHERE a.user_id=s.user_id) AS platform_admin
             FROM auth_sessions s JOIN users u ON u.id=s.user_id LEFT JOIN restaurant_memberships m
             ON m.user_id=s.user_id AND m.restaurant_id=s.restaurant_id
             WHERE token_hash=%s AND expires_at>clock_timestamp()""", (digest,)).first()
@@ -157,7 +158,7 @@ def current_user(request: Request):
         memberships = conn.exec_driver_sql("""SELECT r.id,r.name,m.role FROM restaurant_memberships m
             JOIN restaurants r ON r.id=m.restaurant_id WHERE user_id=%s ORDER BY r.id""",(s.user_id,)).mappings().all()
         return {"id":s.user_id,"username":s.username,"restaurant_id":s.restaurant_id if s.role else None,
-                "memberships":memberships}
+                "memberships":memberships,"platform_admin":s.platform_admin}
 
 
 @router.post("/restaurant")
@@ -228,6 +229,8 @@ def authorize(request: Request):
             allowed = True
         if path in ('/memory','/memory/options','/memory/search','/memory/{key}','/memory/{key}/approve'):
             allowed = s.role in ('owner','manager','service_staff','kitchen_staff')
+        if s.role is None:  # no membership in the selected restaurant, platform administrators included
+            allowed = False
         if not allowed:
             raise HTTPException(403, "Insufficient restaurant permissions.")
         conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(s.restaurant_id),))

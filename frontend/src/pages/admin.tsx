@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
-import type { ImportResult, Member, Monitor, MonitorConfig, Proposal, SetupConfig } from "../api/types";
+import type { ImportResult, Member, Monitor, MonitorConfig, Proposal, Readiness, SetupConfig, StaffInvitation } from "../api/types";
+import { InvitationLink } from "./platform";
 import { DataTable } from "../components/table";
 import { Async, Badge, ConfirmButton, Button, Card, Field, Grid, List, Notice, Page, Pairs, Stat, Tabs, type Tone } from "../components/ui";
 import { dateTime, words } from "../lib/format";
@@ -18,7 +19,7 @@ const SEVERITY: Record<string, Tone> = { critical: "bad", high: "bad", warning: 
 const PROPOSAL: Record<string, Tone> = { pending: "info", approved: "good", rejected: "neutral", expired: "neutral" };
 const json = (v: unknown) => <pre>{JSON.stringify(v, null, 2)}</pre>;
 
-/* Operations center: monitoring settings, scans, alerts, proposals awaiting a person, the audit log and system status. */
+/* Alerts & Approvals (technical name: operations center, proactive monitoring and human-in-the-loop review): monitoring settings, scans, alerts, proposals awaiting a person, the audit log and system status. */
 
 function OperationsCenter() {
   const monitor = useResource("monitor", () => api<Monitor>("/monitor"));
@@ -30,7 +31,7 @@ function OperationsCenter() {
     monitor.reload();
   });
   return (
-    <Page title="Operations center" intro="Scans find conditions that need attention and prepare proposals. A proposal is only a suggestion: approving it records the decision and changes no record."
+    <Page title="Alerts & Approvals" intro="Smart Alerts watch the records for conditions that need attention and prepare a suggestion for each. Review and Approve: a suggestion is never carried out on its own, and approving it records your decision without changing any record."
       actions={<Button variant="primary" busy={run.busy} disabled={!monitor.data?.config} onClick={() => { setScan(null); void run.go(); }}>Run scan now</Button>}>
       {scan && <Notice tone="good">{scan}</Notice>}
       {run.error && <Notice tone="bad">{run.error}</Notice>}
@@ -43,12 +44,12 @@ function OperationsCenter() {
               <Grid min={180}>
                 <Stat label="Awaiting review" value={pending.length} tone={pending.length ? "info" : "neutral"} />
                 <Stat label="Open alerts" value={open.length} tone={open.length ? "warn" : "good"} />
-                <Stat label="Background scans" value={m.config?.enabled ? "On" : "Off"} hint={m.config ? `Every ${m.config.interval_seconds} s` : "Not configured"} />
+                <Stat label="Smart Alerts" value={m.config?.enabled ? "On" : "Off"} hint={m.config ? `Every ${m.config.interval_seconds} s` : "Not configured"} />
               </Grid>
               <MonitorSettings config={m.config} saved={monitor.reload} />
               <Card>
                 <Tabs label="Section" value={tab} onChange={setTab} tabs={[
-                  { id: "proposals", label: `Proposals (${m.proposals.length})` }, { id: "alerts", label: `Alerts (${m.alerts.length})` },
+                  { id: "proposals", label: `Review and Approve (${pending.length})` }, { id: "alerts", label: `Smart Alerts (${open.length})` },
                   { id: "audit", label: "Audit log" }, { id: "status", label: "System status" },
                 ]} />
                 <div className="stack" style={{ marginTop: 12 }}>
@@ -92,7 +93,7 @@ function ProposalCard({ p, reviewed }: { p: Proposal; reviewed: () => void }) {
       <Pairs rows={[["Created", dateTime(p.created_at)], ["Expires", dateTime(p.expires_at)], ...(p.reviewed_at ? [["Reviewed", `${dateTime(p.reviewed_at)} by user ${p.reviewer}`] as [string, string]] : [])]} />
       {p.feedback && <p><strong>Feedback:</strong> {p.feedback}</p>}
       <details><summary>Evidence</summary>{json(p.evidence)}</details>
-      <details><summary>Recorded investigation steps</summary>{json(p.trace)}</details>
+      <details><summary>How we found this (advanced)</summary>{json(p.trace)}</details>
       {p.effective_status === "pending" && (
         <div className="form" style={{ marginTop: 10 }}>
           <Field label="Feedback (optional)" wide><input value={feedback} maxLength={500} onChange={(e) => setFeedback(e.target.value)} /></Field>
@@ -128,7 +129,7 @@ function MonitorSettings({ config, saved }: { config: MonitorConfig | null; save
   return (
     <>
     <details className="card" open={!c}>
-      <summary>Monitoring settings</summary>
+      <summary>Smart Alert settings</summary>
       <form className="form" style={{ marginTop: 10 }} onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setDone(false); void save.go(new FormData(e.currentTarget)); }}>
         <label className="check"><input type="checkbox" name="enabled" defaultChecked={c?.enabled ?? false} />Background scans on</label>
         <Field label="Scan every (seconds)"><input name="interval" type="number" min={15} max={86400} defaultValue={c?.interval_seconds ?? 300} /></Field>
@@ -168,14 +169,73 @@ function SystemStatus() {
 /* Setup and data: the restaurant profile, imports with validation and preview before anything is saved, import history and data quality. */
 
 function Setup() {
-  const [tab, setTab] = useState<"import" | "quality" | "history">("import");
+  const [tab, setTab] = useState<"start" | "import" | "quality" | "history">("start");
   return (
-    <Page title="Setup & data" intro="Bring in the restaurant's menu, stock, staff and history, and check what the records can support. Every import is validated and previewed before anything is saved.">
-      <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "import", label: "Import data" }, { id: "quality", label: "Data quality and readiness" }, { id: "history", label: "Import history" }]} />
+    <Page title="Restaurant Data" intro="Bring in the restaurant's menu, stock, recipes, staff and sales history, and see what is still missing. Every import is checked and previewed before anything is saved.">
+      <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "start", label: "Getting started" }, { id: "import", label: "Import data" }, { id: "quality", label: "Data quality" }, { id: "history", label: "Import history" }]} />
+      {tab === "start" && <GettingStarted importNow={() => setTab("import")} />}
       {tab === "import" && <Importer />}
       {tab === "quality" && <Quality />}
       {tab === "history" && <History />}
     </Page>
+  );
+}
+
+/** What the restaurant still needs before it can run on L'Atelier, in plain words, and the owner's restaurant details. */
+function GettingStarted({ importNow }: { importNow: () => void }) {
+  const ready = useResource("readiness", () => api<Readiness>("/setup/readiness"));
+  const { role } = useSession();
+  return (
+    <>
+      <Async res={ready} label="Checking what is in place">
+        {(r) => (
+          <Card title={r.ready ? "Ready to run" : "Not ready yet"} actions={<Badge tone={r.ready ? "good" : "warn"}>{r.items.filter((i) => i.required && i.ready).length} of {r.items.filter((i) => i.required).length} required</Badge>}>
+            {r.ready
+              ? <Notice tone="good">Everything required is in place. Orders, the kitchen and stock can be run from L'Atelier.</Notice>
+              : <Notice tone="warn" title="Still missing:">{r.missing.join(", ")}.</Notice>}
+            <ul className="checklist">
+              {r.items.map((i) => (
+                <li key={i.key} className={i.ready ? "done" : ""}>
+                  <Badge tone={i.ready ? "good" : i.required ? "warn" : "neutral"}>{i.ready ? "Done" : i.required ? "Needed" : "Optional"}</Badge>
+                  <span><strong>{i.label}</strong>{i.count > 0 && <span className="muted"> · {i.count} recorded</span>}{!i.ready && <><br /><span className="muted">{i.hint}</span></>}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="row"><Button variant="primary" onClick={importNow}>Import data</Button><Button variant="ghost" onClick={ready.reload}>Check again</Button></div>
+          </Card>
+        )}
+      </Async>
+      {role === "owner" && <ProfileForm saved={ready.reload} />}
+    </>
+  );
+}
+
+function ProfileForm({ saved }: { saved: () => void }) {
+  const config = useResource("setupcfg", () => api<SetupConfig>("/setup/configuration"));
+  const { refresh } = useSession();
+  const [done, setDone] = useState(false);
+  const save = useAction(async (form: HTMLFormElement) => {
+    const f = new FormData(form);
+    await api("/setup/profile", { method: "PUT", body: Object.fromEntries(["name", "location", "cuisine", "operating_hours"].map((k) => [k, String(f.get(k) ?? "").trim()])) });
+    setDone(true);
+    saved();
+    config.reload();
+    await refresh();
+  });
+  return (
+    <Card title="Restaurant details">
+      <Async res={config}>{(c) => (
+        <form className="form" onSubmit={(e) => { e.preventDefault(); setDone(false); void save.go(e.currentTarget); }}>
+          <Field label="Name"><input name="name" required maxLength={200} defaultValue={c.restaurant.name} /></Field>
+          <Field label="Location"><input name="location" required maxLength={200} defaultValue={c.restaurant.location ?? ""} /></Field>
+          <Field label="Cuisine"><input name="cuisine" required maxLength={200} defaultValue={c.restaurant.cuisine ?? ""} /></Field>
+          <Field label="Opening hours" hint="For example: 11:00–23:00"><input name="operating_hours" required maxLength={200} defaultValue={c.restaurant.operating_hours ?? ""} /></Field>
+          <Button variant="primary" type="submit" busy={save.busy}>Save details</Button>
+        </form>
+      )}</Async>
+      {save.error && <Notice tone="bad">{save.error}</Notice>}
+      {done && <Notice tone="good">Details saved.</Notice>}
+    </Card>
   );
 }
 
@@ -345,9 +405,9 @@ function Account() {
     setDone("Password changed. Your other sessions were signed out.");
   });
   return (
-    <Page title="Account & access" intro="Your account, and for owners, who may use this restaurant.">
+    <Page title="Account & Access" intro="Your account, and for owners, who may use this restaurant.">
       <Card title="Your account">
-        <Pairs rows={[["Username", me.username], ["User number", me.id], ["Restaurant", current?.name ?? "None selected"], ["Role", role ? words(role) : "–"]]} />
+        <Pairs rows={[["Username", me.username], ["User number", me.id], ["Restaurant", current?.name ?? "None selected"], ["Role", role ? words(role) : me.platform_admin ? "Platform administrator" : "–"]]} />
         <p className="muted">Give your user number to a restaurant owner who wants to add you.</p>
       </Card>
       <Card title="Change password">
@@ -387,8 +447,9 @@ function Access() {
         ) },
       ]} />}</Async>
       {revoke.error && <Notice tone="bad">{revoke.error}</Notice>}
-      <h3 style={{ marginTop: 16 }}>Give access</h3>
-      <p className="muted">Ask the person to create an account and tell you their user number, shown under Account & access.</p>
+      <Invitations />
+      <h3 style={{ marginTop: 16 }}>Give access to an existing account</h3>
+      <p className="muted">If the person already has an account, enter the user number shown under their Account & Access.</p>
       <form className="form" onSubmit={(e) => { e.preventDefault(); void grant.go(e.currentTarget); }}>
         <Field label="User number"><input name="user" type="number" min={1} required /></Field>
         <Field label="Role"><select name="role" defaultValue="service_staff"><option value="service_staff">Service staff</option><option value="kitchen_staff">Kitchen staff</option><option value="manager">Manager</option></select></Field>
@@ -399,29 +460,83 @@ function Access() {
   );
 }
 
+function Invitations() {
+  const list = useResource("invitations", () => api<StaffInvitation[]>("/auth/invitations"));
+  const [made, setMade] = useState<Parameters<typeof InvitationLink>[0]["invitation"] | null>(null);
+  const send = useAction(async (form: HTMLFormElement) => {
+    const f = new FormData(form);
+    setMade(await api("/auth/invitations", { method: "POST", body: { username: String(f.get("username") ?? "").trim(), role: f.get("role") } }));
+    form.reset();
+    list.reload();
+  });
+  const revoke = useAction(async (id: number) => { await api(`/auth/invitations/${id}`, { method: "DELETE" }); list.reload(); });
+  const state = (i: StaffInvitation) => (i.accepted_at ? "accepted" : i.revoked_at ? "withdrawn" : new Date(i.expires_at) < new Date() ? "expired" : "open");
+  return (
+    <>
+      <h3 style={{ marginTop: 16 }}>Invite someone new</h3>
+      <p className="muted">They receive a link, choose their own password and join with the role you pick. The link works once, for 7 days.</p>
+      <form className="form" onSubmit={(e) => { e.preventDefault(); setMade(null); void send.go(e.currentTarget); }}>
+        <Field label="Username for them"><input name="username" required maxLength={100} pattern="[a-zA-Z0-9_.@\-]+" /></Field>
+        <Field label="Role"><select name="role" defaultValue="service_staff"><option value="service_staff">Service staff</option><option value="kitchen_staff">Kitchen staff</option><option value="manager">Manager</option></select></Field>
+        <Button variant="primary" type="submit" busy={send.busy}>Create invitation</Button>
+      </form>
+      {send.error && <Notice tone="bad">{send.error}</Notice>}
+      {made && <InvitationLink invitation={made} />}
+      <Async res={list}>{(rows) => rows.length === 0 ? null : (
+        <DataTable rows={rows} rowKey={(i) => i.id} caption="Invitations" columns={[
+          { key: "username", label: "Username" }, { key: "role", label: "Role", value: (i) => words(i.role) },
+          { key: "state", label: "State", value: state, render: (i) => <Badge tone={state(i) === "open" ? "info" : state(i) === "accepted" ? "good" : "neutral"}>{words(state(i))}</Badge> },
+          { key: "expires_at", label: "Valid until", render: (i) => dateTime(i.expires_at) },
+          { key: "actions", label: "", value: () => "", render: (i) => state(i) !== "open" || i.role === "owner" ? null : <Button variant="ghost" busy={revoke.busy} onClick={() => void revoke.go(i.id)}>Withdraw</Button> },
+        ]} />
+      )}</Async>
+      {revoke.error && <Notice tone="bad">{revoke.error}</Notice>}
+    </>
+  );
+}
+
+interface MyRequest { id: number; name: string; status: "pending" | "approved" | "rejected"; created_at: string; decided_at: string | null; note: string | null; restaurant_id: number | null }
+
+/** Ask the platform administrator for a restaurant. Nothing is created until they approve it. */
 function NewRestaurant() {
   const { refresh, me } = useSession();
+  const mine = useResource("my-requests", () => api<MyRequest[]>("/restaurants/requests"));
+  const [sent, setSent] = useState(false);
   const make = useAction(async (form: HTMLFormElement) => {
     const f = new FormData(form);
     const body = Object.fromEntries(["name", "location", "cuisine", "operating_hours"].map((k) => [k, String(f.get(k) ?? "").trim()]));
     await api("/restaurants", { method: "POST", body });
-    await refresh();
-    window.location.hash = "/setup";
+    form.reset();
+    setSent(true);
+    mine.reload();
   });
+  const waiting = mine.data?.some((r) => r.status === "pending");
+  const approved = mine.data?.some((r) => r.status === "approved" && !me.memberships.some((m) => m.id === r.restaurant_id));
   return (
-    <Page title="Add a restaurant" intro={me.memberships.length ? "Create another restaurant. You become its owner, and its records are kept apart from your other restaurants." : "You have no restaurant yet. Create one to start, or ask an owner to give you access using your user number."}>
-      {!me.memberships.length && <Notice tone="info">Your user number is {me.id}.</Notice>}
-      <Card>
+    <Page title="Request a Restaurant" intro={me.memberships.length ? "Ask for another restaurant. A platform administrator checks each request; once approved, you are its owner and its records are kept apart from your other restaurants." : "You have no restaurant yet. If you were invited, open the link you received. Otherwise ask for a restaurant here; a platform administrator checks each request."}>
+      {!me.memberships.length && <Notice tone="info">Your user number is {me.id}. An owner can use it to give you access.</Notice>}
+      {sent && <Notice tone="good">Request sent. It is waiting for a platform administrator's approval.</Notice>}
+      {approved && <Notice tone="good">A request was approved. <Button variant="ghost" onClick={() => void refresh()}>Open it</Button></Notice>}
+      <Async res={mine}>{(rows) => rows.length === 0 ? null : (
+        <Card title="Your requests">
+          <DataTable rows={rows} rowKey={(r) => r.id} caption="Your requests" columns={[
+            { key: "created_at", label: "Sent", render: (r) => dateTime(r.created_at) }, { key: "name", label: "Restaurant" },
+            { key: "status", label: "Status", render: (r) => <Badge tone={r.status === "approved" ? "good" : r.status === "pending" ? "info" : "neutral"}>{r.status === "pending" ? "Waiting for approval" : words(r.status)}</Badge> },
+            { key: "note", label: "Note", value: (r) => r.note || "–" },
+          ]} />
+        </Card>
+      )}</Async>
+      {!waiting && <Card title="New request">
         <form className="form" onSubmit={(e) => { e.preventDefault(); void make.go(e.currentTarget); }}>
           <Field label="Name"><input name="name" required maxLength={200} /></Field>
           <Field label="Location"><input name="location" required maxLength={200} /></Field>
           <Field label="Cuisine"><input name="cuisine" required maxLength={200} /></Field>
           <Field label="Opening hours" hint="For example: 11:00–23:00"><input name="operating_hours" required maxLength={200} /></Field>
-          <Button variant="primary" type="submit" busy={make.busy}>Create restaurant</Button>
+          <Button variant="primary" type="submit" busy={make.busy}>Send request</Button>
         </form>
         {make.error && <Notice tone="bad">{make.error}</Notice>}
-        <List items={["Next, import the menu, stations, stock and staff under Setup & data."]} />
-      </Card>
+        <List items={["After approval, add the menu, stations, stock, recipes and staff under Data & Documents → Restaurant Data."]} />
+      </Card>}
     </Page>
   );
 }

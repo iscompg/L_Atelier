@@ -43,10 +43,10 @@ def test_a_stolen_cookie_value_is_useless_after_logout_and_bearer_clients_still_
         assert bearer.post("/orders", json={"items": [{"menu_id": 1, "quantity": 1}]}).status_code == 201
 
 
-def test_registration_can_be_turned_off(db_engine, monkeypatch):
+def test_registration_is_off_unless_turned_on(db_engine, monkeypatch):
     with TestClient(create_app(db_engine)) as client:
         assert client.get("/auth/options").json() == {"registration": True}
-        monkeypatch.setenv("ALLOW_REGISTRATION", "false")
+        monkeypatch.delenv("ALLOW_REGISTRATION")
         assert client.get("/auth/options").json() == {"registration": False}
         refused = client.post("/auth/register", json={"username": "newcomer", "password": "a long enough password"})
         assert refused.status_code == 403 and "turned off" in refused.json()["detail"]

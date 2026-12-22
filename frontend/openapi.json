@@ -1,6 +1,30 @@
 {
  "components": {
   "schemas": {
+   "Acceptance": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "format": "password",
+      "maxLength": 256,
+      "minLength": 1,
+      "title": "Password",
+      "type": "string",
+      "writeOnly": true
+     },
+     "token": {
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "password"
+    ],
+    "title": "Acceptance",
+    "type": "object"
+   },
    "ActionProposal": {
     "properties": {
      "action": {
@@ -1791,6 +1815,30 @@
     "title": "Credentials",
     "type": "object"
    },
+   "Decision": {
+    "additionalProperties": false,
+    "properties": {
+     "decision": {
+      "enum": [
+       "approve",
+       "reject"
+      ],
+      "title": "Decision",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "decision"
+    ],
+    "title": "Decision",
+    "type": "object"
+   },
    "Deferral": {
     "properties": {
      "proposal": {
@@ -3112,6 +3160,82 @@
     "title": "Movement",
     "type": "object"
    },
+   "NewOwner": {
+    "additionalProperties": false,
+    "properties": {
+     "user_id": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "User Id"
+     },
+     "username": {
+      "anyOf": [
+       {
+        "pattern": "^[a-zA-Z0-9_.@-]{1,100}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Username"
+     }
+    },
+    "title": "NewOwner",
+    "type": "object"
+   },
+   "NewRestaurant": {
+    "additionalProperties": false,
+    "properties": {
+     "cuisine": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+      "title": "Cuisine",
+      "type": "string"
+     },
+     "location": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+      "title": "Location",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+      "title": "Name",
+      "type": "string"
+     },
+     "operating_hours": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+      "title": "Operating Hours",
+      "type": "string"
+     },
+     "owner": {
+      "$ref": "#/components/schemas/NewOwner"
+     }
+    },
+    "required": [
+     "name",
+     "location",
+     "cuisine",
+     "operating_hours",
+     "owner"
+    ],
+    "title": "NewRestaurant",
+    "type": "object"
+   },
    "Operations": {
     "properties": {
      "available_staff_snapshot": {
@@ -3289,6 +3413,21 @@
      "strategy"
     ],
     "title": "Outcome",
+    "type": "object"
+   },
+   "OwnerInvite": {
+    "additionalProperties": false,
+    "properties": {
+     "username": {
+      "pattern": "^[a-zA-Z0-9_.@-]{1,100}$",
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username"
+    ],
+    "title": "OwnerInvite",
     "type": "object"
    },
    "Participant": {
@@ -5299,6 +5438,31 @@
     "title": "StaffChange",
     "type": "object"
    },
+   "StaffInvite": {
+    "additionalProperties": false,
+    "properties": {
+     "role": {
+      "enum": [
+       "manager",
+       "kitchen_staff",
+       "service_staff"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "username": {
+      "pattern": "^[a-zA-Z0-9_.@-]{1,100}$",
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "role"
+    ],
+    "title": "StaffInvite",
+    "type": "object"
+   },
    "Start-Input": {
     "additionalProperties": false,
     "properties": {
@@ -5535,6 +5699,21 @@
      "tool"
     ],
     "title": "TimedEvent",
+    "type": "object"
+   },
+   "Token": {
+    "additionalProperties": false,
+    "properties": {
+     "token": {
+      "pattern": "^[A-Za-z0-9_-]{43}$",
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token"
+    ],
+    "title": "Token",
     "type": "object"
    },
    "Trace": {
@@ -7869,6 +8048,167 @@
     "summary": "Browser Login"
    }
   },
+  "/auth/invitations": {
+   "get": {
+    "operationId": "open_invitations_auth_invitations_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Open Invitations"
+   },
+   "post": {
+    "operationId": "invite_staff_auth_invitations_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/StaffInvite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invite Staff"
+   }
+  },
+  "/auth/invitations/accept": {
+   "post": {
+    "description": "Activate an account (a new one gets the password chosen here; an existing one must give its current password) and join the restaurant.",
+    "operationId": "accept_invitation_auth_invitations_accept_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Acceptance"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept Invitation"
+   }
+  },
+  "/auth/invitations/inspect": {
+   "post": {
+    "description": "What an invitation is for, so the activation page can say it. Needs the token itself; tokens are never listed.",
+    "operationId": "inspect_invitation_auth_invitations_inspect_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Token"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Inspect Invitation"
+   }
+  },
+  "/auth/invitations/{invitation_id}": {
+   "delete": {
+    "operationId": "revoke_invitation_auth_invitations__invitation_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invitation_id",
+      "required": true,
+      "schema": {
+       "title": "Invitation Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke Invitation"
+   }
+  },
   "/auth/login": {
    "post": {
     "operationId": "login_auth_login_post",
@@ -9368,14 +9708,110 @@
     "summary": "Update Status"
    }
   },
-  "/restaurants": {
+  "/platform/audit": {
+   "get": {
+    "operationId": "audit_log_platform_audit_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Audit Log"
+   }
+  },
+  "/platform/requests": {
+   "get": {
+    "operationId": "pending_requests_platform_requests_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Pending Requests"
+   }
+  },
+  "/platform/requests/{request_id}": {
    "post": {
-    "operationId": "create_restaurant_restaurants_post",
+    "description": "Approving creates the restaurant with the requester as its owner. Either way the decision is recorded.",
+    "operationId": "decide_platform_requests__request_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "integer"
+      }
+     }
+    ],
     "requestBody": {
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/Profile"
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide"
+   }
+  },
+  "/platform/restaurants": {
+   "get": {
+    "description": "Names, owners and how many people have access. No operational record.",
+    "operationId": "restaurants_platform_restaurants_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Restaurants"
+   },
+   "post": {
+    "description": "Create a restaurant and give it an owner: an existing account (by user number) or a new one through an invitation.",
+    "operationId": "create_restaurant_platform_restaurants_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewRestaurant"
        }
       }
      },
@@ -9402,6 +9838,106 @@
      }
     },
     "summary": "Create Restaurant"
+   }
+  },
+  "/platform/restaurants/{restaurant_id}/owner-invitations": {
+   "post": {
+    "operationId": "invite_owner_platform_restaurants__restaurant_id__owner_invitations_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "restaurant_id",
+      "required": true,
+      "schema": {
+       "title": "Restaurant Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OwnerInvite"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invite Owner"
+   }
+  },
+  "/restaurants": {
+   "post": {
+    "description": "Ask for a new restaurant. Nothing is created until a platform administrator approves it.",
+    "operationId": "request_restaurant_restaurants_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Profile"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Request Restaurant"
+   }
+  },
+  "/restaurants/requests": {
+   "get": {
+    "operationId": "my_requests_restaurants_requests_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "My Requests"
    }
   },
   "/setup/configuration": {
@@ -9542,6 +10078,59 @@
      }
     },
     "summary": "Import Rows"
+   }
+  },
+  "/setup/profile": {
+   "put": {
+    "description": "The owner completes or corrects the restaurant's details.",
+    "operationId": "update_profile_setup_profile_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Profile"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Profile"
+   }
+  },
+  "/setup/readiness": {
+   "get": {
+    "operationId": "readiness_setup_readiness_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Readiness"
    }
   },
   "/simulation/run": {

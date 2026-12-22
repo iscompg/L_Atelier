@@ -15,18 +15,24 @@ HISTORY = {"sales_history": "Past sales, one row per sale line. order_id is any 
 
 
 def add_restaurant():
-    st.title("Add Restaurant")
+    st.title("Request a Restaurant")
+    st.caption("A platform administrator reviews each request. The restaurant is created, with you as its owner, once it is approved.")
+    try:
+        for r in api.request("/restaurants/requests"):
+            st.write(f"Request {r['id']}: {r['name']} is {r['status']}." + (f" Note: {r['note']}" if r.get("note") else ""))
+    except api.APIError as exc:
+        st.error(str(exc))
     with st.form("new-restaurant"):
         values = {k:st.text_input(label,max_chars=200) for k,label in
                   [("name","Restaurant name"),("location","Location"),("cuisine","Cuisine"),
                    ("operating_hours","Operating hours (local time)")]}
-        if st.form_submit_button("Create restaurant"):
+        if st.form_submit_button("Send request"):
             if not all(v.strip() for v in values.values()):
                 st.error("Complete all four restaurant details.")
                 return
             try:
-                api.request("/restaurants",method="POST",payload=values)
-                st.rerun()
+                sent = api.request("/restaurants",method="POST",payload=values)
+                st.success(f"Request {sent['request_id']} sent. It is waiting for a platform administrator's approval.")
             except api.APIError as exc:
                 st.error(str(exc))
 

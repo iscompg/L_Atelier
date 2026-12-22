@@ -16,6 +16,8 @@ const Assistant = lazy(() => import("./pages/assistant"));
 const Knowledge = lazy(() => import("./pages/knowledge"));
 const Planning = lazy(() => import("./pages/planning"));
 const Admin = lazy(() => import("./pages/admin"));
+const Platform = lazy(() => import("./pages/platform"));
+const Activate = lazy(() => import("./pages/platform").then((m) => ({ default: m.Activate })));
 
 const MODULE: Record<string, React.ComponentType<{ route: string }>> = {
   overview: Operations, orders: Operations, kitchen: Operations, inventory: Operations, menu: Operations, staff: Operations,
@@ -23,7 +25,7 @@ const MODULE: Record<string, React.ComponentType<{ route: string }>> = {
   assistant: Assistant, agents: Assistant,
   knowledge: Knowledge, memory: Knowledge,
   scheduling: Planning, "what-if": Planning, twin: Planning,
-  operations: Admin, setup: Admin, account: Admin, "new-restaurant": Admin,
+  operations: Admin, setup: Admin, account: Admin, "new-restaurant": Admin, platform: Platform,
 };
 
 type State = { phase: "loading" } | { phase: "signed-out"; notice?: string } | { phase: "signed-in"; me: Me } | { phase: "offline"; error: string };
@@ -39,6 +41,7 @@ async function whoAmI(): Promise<State> {
 
 export function App() {
   const [state, setState] = useState<State>({ phase: "loading" });
+  const [route] = useRoute();
   const load = useCallback(async () => setState(await whoAmI()), []);
   useEffect(() => {
     onUnauthorized(() => { clearMemo(); setState((s) => (s.phase === "signed-in" ? { phase: "signed-out", notice: "Your session has ended. Sign in again." } : s)); });
@@ -49,6 +52,16 @@ export function App() {
     };
   }, []);
 
+  // An invitation link opens the activation page, signed in or not: the token, not a session, says which restaurant and role.
+  if (route.startsWith("activate")) {
+    const token = new URLSearchParams(route.split("?")[1] ?? "").get("token") ?? "";
+    return (
+      <div className="auth">
+        <div className="auth-tools"><ThemeSwitch /></div>
+        <Suspense fallback={<Loading />}><Activate token={token} done={() => void load()} /></Suspense>
+      </div>
+    );
+  }
   if (state.phase === "loading") return <div className="auth"><Loading label="Opening L'Atelier" /></div>;
   if (state.phase === "offline")
     return (
@@ -130,12 +143,13 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   const role = current?.role ?? null;
   // Kept page state belongs to one restaurant; switching restaurant forgets it.
   setMemoScope(current?.id ?? null);
-  const items = useMemo(() => allowed(role), [role]);
+  const admin = me.platform_admin === true;
+  const items = useMemo(() => allowed(role, admin), [role, admin]);
   const [route, go] = useRoute();
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
-  const page = items.some((i) => i.id === route) ? route : home(role);
+  const page = items.some((i) => i.id === route) ? route : home(role, admin);
   const title = useRef<string>("");
   const session: Session = { me, current, role, refresh };
   const known = items.find((i) => i.id === route);
@@ -186,15 +200,20 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
             </label>
           )}
           {switching && <Notice tone="bad">{switching}</Notice>}
-          {groups.map((group) => (
-            <div className="nav-group" key={group}>
-              <h2>{group}</h2>
-              {items.filter((i) => i.group === group).map((i) => (
-                <a key={i.id} className="nav-link" href={"#/" + i.id} title={collapsed ? i.label : undefined} aria-current={i.id === page ? "page" : undefined}
-                  onClick={() => { go(i.id); setDrawer(false); }}><Icon name={i.id} /><span className="nav-label">{i.label}</span></a>
-              ))}
-            </div>
-          ))}
+          {groups.map((group) => {
+            const pages = items.filter((i) => i.group === group);
+            // A section with one page of the same name is a single link; the others list their pages under the section's name.
+            const single = pages.length === 1 && pages[0].label === group;
+            return (
+              <div className={"nav-group" + (single ? " single" : "")} key={group} role={single ? undefined : "group"} aria-labelledby={single ? undefined : `nav-${group}`}>
+                {!single && <h2 id={`nav-${group}`}>{group}</h2>}
+                {pages.map((i) => (
+                  <a key={i.id} className="nav-link" href={"#/" + i.id} title={collapsed ? i.label : undefined} aria-current={i.id === page ? "page" : undefined}
+                    onClick={() => { go(i.id); setDrawer(false); }}><Icon name={i.id} /><span className="nav-label">{i.label}</span></a>
+                ))}
+              </div>
+            );
+          })}
           <div className="bottom">
             <Button className="collapse-btn" aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Expand the menu" : undefined}>
               <Icon name={collapsed ? "expand" : "collapse"} /><span className="collapse-text">Collapse menu</span>{collapsed && <span className="sr-only">Expand menu</span>}
@@ -203,12 +222,12 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
         </nav>
         <main id="main">
           <header className="appbar">
-            <div className="crumbs">{current ? <span>{current.name}</span> : null}{here && <>{here.group !== here.label && <><span aria-hidden="true">/</span><span>{here.group}</span></>}<span aria-hidden="true">/</span><strong>{here.label}</strong></>}</div>
+            <div className="crumbs">{[current?.name, here && here.group !== here.label ? here.group : null].filter(Boolean).map((c) => <span key={c}>{c}<span aria-hidden="true" className="crumb-sep">/</span></span>)}{here && <strong>{here.label}</strong>}</div>
             <div className="appbar-tools">
               <ThemeSwitch />
               <div className="profile">
                 <span className="avatar" aria-hidden="true">{me.username.slice(0, 1).toUpperCase()}</span>
-                <span className="profile-text"><strong>{me.username}</strong><span>{role ? words(role) : "No restaurant"}</span></span>
+                <span className="profile-text"><strong>{me.username}</strong><span>{role ? words(role) : admin ? "Platform administrator" : "No restaurant"}</span></span>
               </div>
               <Button variant="ghost" onClick={() => void logout()} title="Sign out"><Icon name="signout" /><span>Sign out</span></Button>
             </div>
