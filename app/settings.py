@@ -1,7 +1,8 @@
 """Deployment settings read from the environment, and the checks that a production start must pass.
 
 APP_ENV             development (default) or production
-ALLOW_REGISTRATION  true (default) or false; anyone who can reach the API can otherwise create an account
+ALLOW_REGISTRATION  false (default) or true. When true, anyone who can reach the API can create an account; it still has no restaurant until
+                    an owner or administrator gives it access, or an administrator approves its restaurant request.
 """
 import os
 
@@ -13,7 +14,7 @@ def environment():
 
 
 def registration_open():
-    return os.getenv("ALLOW_REGISTRATION", "true").strip().lower() in TRUE
+    return os.getenv("ALLOW_REGISTRATION", "false").strip().lower() in TRUE
 
 
 def problems(conn):

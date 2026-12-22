@@ -18,16 +18,17 @@ if not st.session_state.get("access_token"):
                 st.rerun()
             except api.APIError as exc:
                 st.error(str(exc))
-    with st.expander("Register a new account"):
-        with st.form("register",clear_on_submit=True):
-            new_name = st.text_input("New username")
-            new_password = st.text_input("New password (12 or more characters)",type="password")
-            if st.form_submit_button("Register"):
-                try:
-                    created = api.request("/auth/register",method="POST",payload={"username":new_name,"password":new_password})
-                    st.success(f"Account created. Sign in above. To join a restaurant, give its owner your user number: {created['user_id']}.")
-                except api.APIError as exc:
-                    st.error(str(exc))
+    if api.request("/auth/options").get("registration"):
+        with st.expander("Register a new account"):
+            with st.form("register",clear_on_submit=True):
+                new_name = st.text_input("New username")
+                new_password = st.text_input("New password (12 or more characters)",type="password")
+                if st.form_submit_button("Register"):
+                    try:
+                        created = api.request("/auth/register",method="POST",payload={"username":new_name,"password":new_password})
+                        st.success(f"Account created. Sign in above. To join a restaurant, give its owner your user number: {created['user_id']}.")
+                    except api.APIError as exc:
+                        st.error(str(exc))
     st.stop()
 
 try:
@@ -42,6 +43,9 @@ try:
         add_restaurant()
         st.stop()
     current = user["restaurant_id"]
+    if current not in memberships and len(memberships) == 1:  # e.g. just approved: there is only one restaurant to open
+        api.request("/auth/restaurant", method="POST", payload={"restaurant_id": next(iter(memberships))})
+        st.rerun()
     scope = (user["id"],current,memberships[current]["role"] if current in memberships else None)
     if st.session_state.get("active_scope") != scope:
         token = st.session_state.access_token

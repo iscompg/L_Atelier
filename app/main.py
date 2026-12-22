@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import data_quality, diagnostics, settings, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
+from app import data_quality, diagnostics, settings, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, platform, simulation_api, what_if
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -52,7 +52,9 @@ def create_app(engine=None):
 
     app.include_router(auth_router)
     app.include_router(diagnostics.public)
-    app.include_router(onboarding.creation)
+    app.include_router(platform.platform)
+    app.include_router(platform.invites)
+    app.include_router(platform.requests_router)
     protected = APIRouter(dependencies=[Depends(authorize, scope="function")])
     protected.include_router(onboarding.router)
     protected.include_router(memory_sessions.router)

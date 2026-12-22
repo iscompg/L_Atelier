@@ -66,6 +66,11 @@ BEGIN
   IF to_regclass(format('%I.alembic_version', current_setting('latelier.schema'))) IS NOT NULL THEN
     EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON %I.alembic_version FROM %I', current_setting('latelier.schema'), current_setting('latelier.app'));
   END IF;
+  -- Platform administrators are created from a terminal as the migration role, never by the API; the audit log is append-only.
+  IF to_regclass(format('%I.platform_admins', current_setting('latelier.schema'))) IS NOT NULL THEN
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON %I.platform_admins FROM %I', current_setting('latelier.schema'), current_setting('latelier.app'));
+    EXECUTE format('REVOKE UPDATE, DELETE ON %I.platform_audit FROM %I', current_setting('latelier.schema'), current_setting('latelier.app'));
+  END IF;
 END $$;
 
 -- Each role finds the application schema first.

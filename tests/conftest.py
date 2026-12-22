@@ -7,6 +7,27 @@ from alembic.config import Config
 from app.db import ROOT, database_engine
 
 
+@pytest.fixture(autouse=True)
+def open_registration(monkeypatch):
+    """Most tests register throwaway accounts. Registration is off by default; tests of that default remove this setting."""
+    monkeypatch.setenv("ALLOW_REGISTRATION", "true")
+
+
+def make_restaurant(engine, client, name="Second"):
+    """A restaurant owned by the client's account, created as a platform administrator would, with the client switched to it."""
+    uid = client.get("/auth/me").json()["id"]
+    with engine.begin() as conn:
+        rid = conn.exec_driver_sql("INSERT INTO restaurants(name,location,cuisine,operating_hours) VALUES (%s,'Pune','Cafe','9-5') RETURNING id", (name,)).scalar_one()
+        conn.exec_driver_sql("INSERT INTO restaurant_memberships VALUES (%s,%s,'owner')", (uid, rid))
+    client.post("/auth/restaurant", json={"restaurant_id": rid}).raise_for_status()
+    return rid
+
+
+@pytest.fixture
+def add_restaurant():
+    return make_restaurant
+
+
 @pytest.fixture
 def db_engine():
     schema = "test_arora_" + uuid4().hex

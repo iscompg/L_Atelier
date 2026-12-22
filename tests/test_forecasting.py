@@ -154,12 +154,12 @@ def test_orders_source_excludes_cancelled_and_unfinished_today(db_engine):
         assert f.daily(conn, "orders") == [(date(2026, 12, 5), 8.0), (date(2026, 12, 7), 4.0)]
 
 
-def test_tenants_and_roles(db_engine, owner_client):
+def test_tenants_and_roles(db_engine, owner_client, add_restaurant):
     with db_engine.begin() as conn:
         load_sales(conn)
     with owner_client() as client:
         assert client.get("/forecasts/demand").json()["status"] == "supported"
-        client.post("/restaurants", json=dict(name="Second", location="Pune", cuisine="Cafe", operating_hours="9-5")).raise_for_status()
+        add_restaurant(db_engine, client)
         other = client.get("/forecasts/demand").json()
         assert other["status"] == "insufficient_data" and other["history"] == [] and other["source_label"] == "Restaurant sales history"
         assert client.get("/forecasts/audit").json()["transactions"] == 0

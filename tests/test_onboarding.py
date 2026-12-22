@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 
 from app.main import create_app
+from conftest import make_restaurant
 from app.llm.ollama import Ollama
 
 
@@ -20,10 +21,8 @@ def account(client):
 
 
 def restaurant(client, name):
-    response = client.post("/restaurants",json={"name":name,"location":"Delhi","cuisine":"Indian",
-                                               "operating_hours":"Mon-Sat 10:00-20:00"})
-    assert response.status_code==201
-    return response.json()["restaurant_id"]
+    """A new restaurant for the client's account, created as a platform administrator would."""
+    return make_restaurant(client.app.state.db, client, name)
 
 
 def batch(client, dataset, rows, action="commit", rename=False):
@@ -137,7 +136,15 @@ def test_registration_and_first_restaurant_ui(db_engine,monkeypatch):
         for label,val in [("Restaurant name","First Kitchen"),("Location","Delhi"),
                           ("Cuisine","Indian"),("Operating hours (local time)","09:00-18:00")]:
             fill(label,val)
-        click("Create restaurant")
+        click("Send request")
+        assert not ui.exception and not ui.error and any("waiting for a platform administrator" in m.value for m in ui.success)
+        with db_engine.begin() as conn:  # nothing exists until an administrator approves; approve as the console would
+            assert conn.exec_driver_sql("SELECT count(*) FROM restaurants WHERE name='First Kitchen'").scalar_one()==0
+            conn.exec_driver_sql("""INSERT INTO restaurants(name,location,cuisine,operating_hours) SELECT name,location,cuisine,operating_hours
+                FROM restaurant_requests WHERE status='pending'""")
+            conn.exec_driver_sql("""INSERT INTO restaurant_memberships SELECT q.user_id, r.id, 'owner' FROM restaurant_requests q
+                JOIN restaurants r ON r.name=q.name WHERE q.status='pending'""")
+        ui.run()
         assert not ui.exception and not ui.error and ui.session_state["active_scope"][2]=="owner"
         ui.switch_page("pages/restaurant_setup.py").run()
         assert not ui.exception and not ui.error

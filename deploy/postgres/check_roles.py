@@ -118,13 +118,13 @@ def main():
                 ("record delivery", client.post("/operations/movements", json={"ingredient_id": 1, "kind": "delivery", "quantity": "1"}, headers=csrf)),
                 ("monitor settings", client.put("/monitor/config", json={"enabled": False}, headers=csrf)),
                 ("memory draft", client.post("/memory", json={"audience": "personal", "kind": "preference", "topic": "orders", "choice": "first"}, headers=csrf)),
-                ("new restaurant", client.post("/restaurants", json={"name": "Check", "location": "Test", "cuisine": "Test", "operating_hours": "9-5"}, headers=csrf)),
+                ("restaurant request", client.post("/restaurants", json={"name": "Check", "location": "Test", "cuisine": "Test", "operating_hours": "9-5"}, headers=csrf)),
                 ("data quality", client.get("/data/quality")),
                 ("diagnostics", client.get("/diagnostics")),
                 ("sign out", client.post("/auth/logout", headers=csrf)),
             ]
             for name, response in steps:
-                record(f"API as application role: {name}", response.status_code in (200, 201), str(response.status_code))
+                record(f"API as application role: {name}", response.status_code in (200, 201, 202), str(response.status_code))
             config = next((c for c in steps[-2][1].json().get("components", []) if c["name"] == "Configuration"), {})
             record("diagnostics reports the production configuration as ok", config.get("status") == "ok", config.get("detail", ""))
         app_engine.dispose()
@@ -137,6 +137,10 @@ def main():
                 ("truncate", "TRUNCATE tenant_orders"),
                 ("replace a tenant view", "CREATE OR REPLACE VIEW orders AS SELECT * FROM tenant_orders"),
                 ("change the migration history", "UPDATE alembic_version SET version_num='0000'"),
+                ("make itself a platform administrator", "INSERT INTO platform_admins(user_id,granted_via) SELECT id,'console' FROM users LIMIT 1"),
+                ("remove a platform administrator", "DELETE FROM platform_admins"),
+                ("rewrite the administration log", "UPDATE platform_audit SET action='x'"),
+                ("erase the administration log", "DELETE FROM platform_audit"),
                 ("create a function", "CREATE FUNCTION f() RETURNS int LANGUAGE sql AS 'SELECT 1'"),
                 ("create a schema", "CREATE SCHEMA intruder"),
                 ("become the migration role", f'SET ROLE "{MIGRATOR}"'),
