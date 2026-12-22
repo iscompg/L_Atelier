@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
+from app import settings
 from app.knowledge import MODEL as EMBEDDINGS
 from app.llm.ollama import Ollama, ProviderError, model_window
 
@@ -70,4 +71,8 @@ def diagnostics(request: Request):
         worker = Component(name="Monitoring worker", status="unavailable", detail=f"A scan has been due for {late[1] // 60} minutes. The worker is probably not running.")
     else:
         worker = Component(name="Monitoring worker", status="ok", detail="Scans are on schedule.")
-    return Diagnostics(version=request.app.version, components=[Component(name="API", status="ok", detail="Answering."), database, model_status(), worker])
+    found = settings.problems(conn)
+    production = settings.environment() == "production"
+    config = Component(name="Configuration", status="degraded" if found and production else "ok",
+                       detail=("Production mode. " if production else "Development mode. ") + (" ".join(found) if found else "No unsafe setting found."))
+    return Diagnostics(version=request.app.version, components=[Component(name="API", status="ok", detail="Answering."), database, model_status(), worker, config])

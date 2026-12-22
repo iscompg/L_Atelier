@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import data_quality, diagnostics, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
+from app import data_quality, diagnostics, settings, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, simulation_api, what_if
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -40,13 +40,14 @@ def create_app(engine=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.db = engine if engine is not None else database_engine()
+        settings.check_start(app.state.db)
         try:
             yield
         finally:
             if engine is None:
                 app.state.db.dispose()
 
-    app = FastAPI(title="L'Atelier", version="0.11.0", lifespan=lifespan,
+    app = FastAPI(title="L'Atelier", version="0.12.0.dev0", lifespan=lifespan,
                   description="Restaurant operations API with read-only AI agents and human-approved planning.")
 
     app.include_router(auth_router)

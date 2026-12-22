@@ -62,6 +62,11 @@ def get_record(state, key, revision, lock=False):
         raise HTTPException(409,"Memory changed. Refresh before continuing.")
     return row
 
+@router.get("/options")
+def options():
+    """Record types and reports a memory can name, with the sentence each choice produces."""
+    return {"topics": TOPICS, "options": OPTIONS}
+
 @router.get("")
 def catalog(request: Request):
     state = request.state
