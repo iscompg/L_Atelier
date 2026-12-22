@@ -366,3 +366,11 @@ def test_dashboard_uses_the_manager_by_default_and_shows_who_worked(db_engine, m
         assert not app.exception and "Cold coffee" in " ".join(m.value for m in app.markdown)
         next(b for b in app.button if b.label == "New conversation").click().run()
         assert app.session_state["ai_conversation"] == []
+
+
+def test_several_unrecorded_topics_stay_distinct():
+    from types import SimpleNamespace
+    one = compose.unsupported(SimpleNamespace(text="Did it rain yesterday?"), None)
+    assert one == "I can't answer that, because weather is not recorded here."
+    both = compose.unsupported(SimpleNamespace(text="How many customers left a review?"), None)
+    assert both == "I can't answer that. None of these are recorded here: customer numbers or details; reviews or ratings."

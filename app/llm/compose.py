@@ -502,8 +502,10 @@ def unsupported(ask, v):
     labels = [label for label, p in UNRECORDED if p.search(ask.text)]
     if len(labels) > 1 and not re.search(r"\b(?:profit\w*|margins?)\b", ask.text, re.I):  # "payroll costs" is about pay
         labels = [x for x in labels if x != UNRECORDED[0][0]]
+    if len(labels) > 1:  # labels such as "reviews or ratings" already contain "or"; a joined list would blur them
+        return f"I can't answer that. None of these are recorded here: {'; '.join(labels)}."
     if labels:
-        return f"I can't answer that, because {join(labels, 'or')} {'is' if labels == ['weather'] else 'are'} not recorded here."
+        return f"I can't answer that, because {labels[0]} {'is' if labels == ['weather'] else 'are'} not recorded here."
     return "I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales."
 
 
