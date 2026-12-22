@@ -137,6 +137,7 @@ tbody tr:hover { background: #fbf8f3; }
 /* Kitchen tickets */
 .tickets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .ticket { background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--info); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ticket-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 1.05rem; }
 .ticket.preparing { border-top-color: #c98a00; }
 .ticket .btn { width: 100%; justify-content: center; min-height: 48px; }
 .stepper { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; gap: 8px; text-align: center; font-variant-numeric: tabular-nums; }

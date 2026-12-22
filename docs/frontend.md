@@ -44,7 +44,7 @@ How the pages keep different kinds of figures apart:
 | Overview | Overview | `/analytics/health`, `/analytics/summary` | yes | |
 | Sales | Sales | `/analytics/historical/{sales,demand,popular-dishes,sales/records}` | empty-history state | |
 | Inventory | Inventory | `/inventory`, `/analytics/operations/shortages`, `/operations/movements` GET and POST, `/operations/suppliers` | delivery and waste recorded | |
-| Kitchen | Kitchen | `/orders`, `PATCH /orders/{id}/status`, `/analytics/operations/{kitchen,bottlenecks}` | start and complete | Dish lines on tickets (`GET /orders` does not return them) |
+| Kitchen | Kitchen | `/orders`, `PATCH /orders/{id}/status`, `/analytics/operations/{kitchen,bottlenecks}` | start and complete; each ticket lists its dishes and quantities | |
 | Staff | Staff | `/staff`, `/analytics/operations/staff`, `/operations/shifts` | yes | |
 | Orders | Orders | `/orders` GET and POST, `/menu`, status with cancellation reason | owner, service staff | |
 | AI Manager | AI Manager | `/agents/assistant` (context follow-ups, memory), `/ai/health` | yes | Comparison modes `/ai/chat`, `/ai/agent`, `/ai/adaptive`, `/ai/with-memory` |
@@ -61,7 +61,9 @@ How the pages keep different kinds of figures apart:
 
 Also new: specialist and manager agents can be asked directly (`/agents/{name}`, `/agents/manager`, `/agents`), and there is a password change (`/auth/password`).
 
-Unlike Streamlit, a page's form and result are not kept after leaving the page.
+Digital twin, What-if analysis and Scheduling keep their form, their last result and the open tab after leaving the page, in memory only (`src/lib/memo.ts`, never browser storage). A kept result still shows the scenario it was computed for, even if the form has changed since. Kept state is forgotten on sign-out, when the session ends and when the restaurant changes. A full page reload also forgets it.
+
+The Orders table has a Dishes column. Answers from the AI pages show the server's `**name**` marks as bold text, never as HTML.
 
 ## Development
 
@@ -78,16 +80,18 @@ After changing the API, regenerate the types from the repository root: `python f
 
 ## Tests
 
-- **Vitest** (`src/test/`, 25 tests):
+- **Vitest** (`src/test/`, 30 tests):
   - the API client: CSRF header, same-origin cookie, ended sessions, server messages, timeouts and unreachable server;
   - formats;
   - the data table: sorting with `aria-sort`, search, pages and labels for the card layout;
   - role navigation;
   - sign-in, wrong password, session ending during use, refusal by address, and an unreachable service;
-  - a source scan for storage, console output, `Authorization` headers and other origins.
+  - a source scan for storage, console output, `Authorization` headers and other origins;
+  - dish lines on kitchen tickets, kept page state (kept across remounts, forgotten on restaurant change and sign-out) and bold names in answers.
 - **Browser** (`e2e/`):
   - `stack.py` starts a throwaway API on its own `test_arora_e2e_…` schema and port, with demo data and four users. It refuses to continue if the migrations did not land in that schema.
   - `browser.mjs` drives headless Chrome over the DevTools protocol, using Node's built-in WebSocket and no other package. It records console errors, uncaught exceptions, requests to other origins and any `Authorization` header as failures.
+  - `LATELIER_ONLY=<regex>` runs only the checks whose names match. The model check loads the Ollama model first, from Node, because the assistant waits at most 8 s for it.
   - Results for 2026-12-22 are in [phases.md](phases.md#phase-9-professional-frontend).
 
 ```powershell

@@ -5,6 +5,7 @@ import { DataTable } from "../components/table";
 import { Async, Badge, Button, Card, Empty, Field, Grid, Kind, List, Notice, Page, Tabs, type Tone } from "../components/ui";
 import { dateTime, num, words } from "../lib/format";
 import { useAction, useResource } from "../lib/hooks";
+import { useKept } from "../lib/memo";
 
 export default function Planning({ route }: { route: string }) {
   if (route === "what-if") return <WhatIf />;
@@ -162,12 +163,12 @@ function NumberField({ label, value, min, max, step, hint, onChange }: { label: 
 
 function WhatIf() {
   const snapshot = useSnapshot();
-  const [form, setForm] = useState({
+  const [form, setForm] = useKept("whatif.form", {
     message: "", preset: "current" as Preset, minutes: 120, seeds: 10, priority: "completed" as Question["priority"], current: "fifo" as Policy,
     delivery: "", station: "", cover: "", assist: false,
   });
-  const [answer, setAnswer] = useState<S["WhatIfAnswer"] | null>(null);
-  const [tab, setTab] = useState<"compare" | "detail" | "assumptions" | "submit">("compare");
+  const [answer, setAnswer] = useKept<S["WhatIfAnswer"] | null>("whatif.answer", null);
+  const [tab, setTab] = useKept<"compare" | "detail" | "assumptions" | "submit">("whatif.tab", "compare");
   const [picked, setPicked] = useState("");
   const run = useAction(async () => {
     const question = {
@@ -283,9 +284,9 @@ const mean = (w: Wait[]) => (w.length ? w.reduce((a, b) => a + b.waited, 0) / w.
 
 function Scheduling() {
   const snapshot = useSnapshot();
-  const [form, setForm] = useState({ preset: "normal" as Preset, minutes: 120, seeds: 10, current: "fifo" as Policy, priority: "waiting" as Question["priority"] });
-  const [saved, setSaved] = useState<{ analysis: Analysis; runs: S["SimulationAnswer"] } | null>(null);
-  const [tab, setTab] = useState<"compare" | "sequence" | "fairness" | "limits" | "submit">("compare");
+  const [form, setForm] = useKept("scheduling.form", { preset: "normal" as Preset, minutes: 120, seeds: 10, current: "fifo" as Policy, priority: "waiting" as Question["priority"] });
+  const [saved, setSaved] = useKept<{ analysis: Analysis; runs: S["SimulationAnswer"] } | null>("scheduling.result", null);
+  const [tab, setTab] = useKept<"compare" | "sequence" | "fairness" | "limits" | "submit">("scheduling.tab", "compare");
   const [policy, setPolicy] = useState("replanning");
   const run = useAction(async () => {
     const question = { preset: form.preset, scenario: { minutes: form.minutes }, current_policy: form.current, priority: form.priority, seeds: seeds(form.seeds) };
@@ -450,9 +451,9 @@ const TWIN_POLICIES: Policy[] = ["fifo", "feasible_first", "collaborative", "col
 
 function Twin() {
   const snapshot = useSnapshot();
-  const [form, setForm] = useState({ preset: "current" as Preset, minutes: 120, seeds: 5, rate: 0, ingredient: "", amount: 5, after: 30 });
-  const [result, setResult] = useState<S["SimulationAnswer"] | null>(null);
-  const [tab, setTab] = useState<"compare" | "run" | "assumptions">("compare");
+  const [form, setForm] = useKept("twin.form", { preset: "current" as Preset, minutes: 120, seeds: 5, rate: 0, ingredient: "", amount: 5, after: 30 });
+  const [result, setResult] = useKept<S["SimulationAnswer"] | null>("twin.result", null);
+  const [tab, setTab] = useKept<"compare" | "run" | "assumptions">("twin.tab", "compare");
   const [policy, setPolicy] = useState("");
   const run = useAction(async () => {
     const scenario: Record<string, unknown> = { minutes: form.minutes, arrivals_per_hour: form.rate };

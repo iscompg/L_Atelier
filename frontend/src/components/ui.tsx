@@ -1,4 +1,4 @@
-import { useId, useRef, type ButtonHTMLAttributes, type ReactNode, type KeyboardEvent } from "react";
+import { useId, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type KeyboardEvent } from "react";
 import type { Resource } from "../lib/hooks";
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
@@ -151,4 +151,10 @@ export function Kind({ kind }: { kind: "observed" | "forecast" | "simulated" | "
   const label = { observed: "Recorded", forecast: "Forecast", simulated: "Simulated", recommendation: "Recommendation", synthetic: "Synthetic demo data" }[kind];
   const tone: Tone = { observed: "good", forecast: "info", simulated: "warn", recommendation: "neutral", synthetic: "warn" }[kind] as Tone;
   return <Badge tone={tone}>{label}</Badge>;
+}
+
+/** An answer's text. The server marks names in bold with **…**; those become <strong>, everything else stays plain text (never HTML). */
+export function AnswerText({ text, className = "reply", style }: { text: string; className?: string; style?: CSSProperties }) {
+  const parts = text.split(/\*\*([^*\n]+)\*\*/g);
+  return <div className={className} style={style}>{parts.map((p, i) => (i % 2 ? <strong key={i}>{p}</strong> : p))}</div>;
 }

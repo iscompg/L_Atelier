@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
-import type { KitchenStation, MenuItem, Order, PlannedShift, Recipe, Records, StaffMember, StockItem, StockMovement, Summary, Supplier, TableRow } from "../api/types";
+import type { KitchenStation, MenuItem, Order, OrderLine, PlannedShift, Recipe, Records, StaffMember, StockItem, StockMovement, Summary, Supplier, TableRow } from "../api/types";
 import { DataTable } from "../components/table";
 import { Async, Badge, Button, Card, Empty, Field, Grid, Kind, Notice, Page, Stat, Tabs, type Tone } from "../components/ui";
 import { dateTime, inr, minutes, paise, pct, qty, time, words } from "../lib/format";
@@ -118,11 +118,12 @@ function Orders() {
       )}
       <Card title="Orders" actions={<div className="row"><Tabs label="Which orders" value={filter} onChange={setFilter} tabs={[{ id: "open", label: "Open" }, { id: "all", label: "All" }]} /><Button variant="ghost" onClick={orders.reload}>Refresh</Button></div>}>
         <Async res={orders} label="Loading orders">
-          {() => <DataTable rows={shown} rowKey={(o) => o.id} caption="Orders" empty={filter === "open" ? "No open orders." : "No orders yet."} search={(o) => `${o.id} ${o.status}`}
+          {() => <DataTable rows={shown} rowKey={(o) => o.id} caption="Orders" empty={filter === "open" ? "No open orders." : "No orders yet."} search={(o) => `${o.id} ${o.status} ${dishes(o)}`}
             columns={[
               { key: "id", label: "Order", render: (o) => `#${o.id}` },
               { key: "created_at", label: "Placed", render: (o) => dateTime(o.created_at) },
               { key: "status", label: "Status", render: (o) => status(o.status) },
+              { key: "items", label: "Dishes", value: (o) => dishes(o), render: (o) => dishes(o) },
               { key: "total_paise", label: "Total", align: "right", render: (o) => paise(o.total_paise) },
               { key: "actions", label: "Actions", value: () => "", render: (o) => <OrderActions order={o} changed={orders.reload} /> },
             ]} />}
@@ -182,6 +183,9 @@ function Kitchen() {
                   <article key={o.id} className={"ticket" + (o.status === "preparing" ? " preparing" : "")} aria-label={`Order ${o.id}`}>
                     <div className="row" style={{ justifyContent: "space-between" }}><strong>Order #{o.id}</strong>{status(o.status)}</div>
                     <span className="muted">Placed {time(o.created_at)}</span>
+                    <ul className="ticket-lines" aria-label={`Dishes in order ${o.id}`}>
+                      {(o.items ?? []).map((i) => <li key={i.menu_id}><strong>{i.quantity} ×</strong> {dishName(i)}</li>)}
+                    </ul>
                     {blocked.has(o.id) && <Notice tone="warn">Blocked: {words(blocked.get(o.id)!.reason)} ({blocked.get(o.id)!.resource})</Notice>}
                     <OrderActions order={o} changed={refresh} />
                   </article>
@@ -382,4 +386,11 @@ function Staff() {
       </Grid>
     </Page>
   );
+}
+
+function dishName(line: OrderLine) {
+  return line.name ?? `Dish ${line.menu_id}`;
+}
+function dishes(order: Order) {
+  return (order.items ?? []).map((i) => `${i.quantity} × ${dishName(i)}`).join(", ");
 }

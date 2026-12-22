@@ -181,7 +181,8 @@ that call the real model.
 
 Phase 9, checked on 2026-12-22, on `phase-9-professional-frontend`. Details are in [docs/phases.md](docs/phases.md#phase-9-professional-frontend).
 
-- Frontend: typecheck, lint, 25 Vitest tests and the production build pass.
+- Phase 9.1, the same day: kitchen tickets list dishes, the planning pages keep their form and result, and a model-read AI answer was checked. Frontend: typecheck, lint, 30 Vitest tests and the build pass. Browser: 46 of 46. Targeted API tests: 31 passed.
+- Phase 9F: frontend typecheck, lint, 25 Vitest tests and the production build passed.
 - Browser: 38 of 38 checks passed in headless Chrome against a throwaway API (`frontend/e2e`), covering roles, tenant isolation, session expiry, sign-out, outage, the AI pages, scheduling with review, and tablet and phone layouts. The live tables were byte-identical before and after.
 - Database roles: 29 of 29 checks passed in a throwaway database (`deploy/postgres/check_roles.py`).
 - Backend suite, once, without a model: 483 passed and 8 skipped (live Ollama). Remote CI has **not** run for Phase 9, because nothing has been pushed.
@@ -333,7 +334,7 @@ The workflow passes, but GitHub warns that `actions/checkout@v4` and `actions/se
 The sign-in limit is kept in one process, and there are no request-rate limits at the proxy.
 
 **11. Web app gaps.**
-Streamlit's AI comparison modes, manual one-row setup entry and Excel templates are not in the web app, and kitchen tickets do not list dishes (`GET /orders` has no lines). Keep Streamlit until these are covered. A page's form is not kept after leaving it.
+Streamlit's AI comparison modes, manual one-row setup entry and Excel templates are not in the web app,. Keep Streamlit until these are covered. Kept page state (planning pages) is lost on a full page reload. A cold Ollama model loads more slowly than the assistant waits, so the first unclear question after a restart is answered by rules.
 
 ## 8. What comes next
 

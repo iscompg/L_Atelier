@@ -124,8 +124,11 @@ def create_app(engine=None):
 
     @protected.get('/orders')
     def orders(request: Request):
-        return query(request, '''SELECT o.id, o.created_at, o.status, SUM(i.quantity*i.unit_price_paise) AS total_paise
-                        FROM orders o JOIN order_items i ON o.id=i.order_id GROUP BY o.id, o.created_at, o.status ORDER BY o.id DESC''')
+        # Dishes come from the restaurant's own menu view, so a line never names another restaurant's dish.
+        return query(request, '''SELECT o.id, o.created_at, o.status, SUM(i.quantity*i.unit_price_paise) AS total_paise,
+                        json_agg(json_build_object('menu_id',i.menu_id,'name',m.name,'quantity',i.quantity) ORDER BY i.menu_id) AS items
+                        FROM orders o JOIN order_items i ON o.id=i.order_id LEFT JOIN menu m ON m.id=i.menu_id
+                        GROUP BY o.id, o.created_at, o.status ORDER BY o.id DESC''')
 
     @protected.get('/analytics/summary')
     def summary(request: Request):

@@ -16,6 +16,8 @@ def test_order_lifecycle(db_engine, owner_client):
         r=client.post('/orders',json={'items':[{'menu_id':1,'quantity':2}]})
         assert r.status_code==201 and r.json()['total_paise']==48000
         oid=r.json()['order_id']
+        listed=next(o for o in client.get('/orders').json() if o['id']==oid)
+        assert listed['items']==[{'menu_id':1,'name':'Paneer Tikka','quantity':2}] and listed['total_paise']==48000
         url=f'/orders/{oid}/status'
         assert client.patch(url,json={'status':'completed'}).status_code==409
         assert client.patch(url,json={'status':'preparing'}).status_code==200

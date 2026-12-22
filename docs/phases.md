@@ -1652,10 +1652,27 @@ Branch `phase-9-professional-frontend`, from `v0.11.0` (`8571c41`), on 2026-12-2
 - **Backend suite**, once, without a model: 483 passed and 8 skipped (the live Ollama tests), in 12.3 minutes. Each test used its own throwaway schema.
 - **Live database**: a checksum of every table outside test schemas was identical before and after all browser and role checks (37 tables). The three old `test_arora_…` schemas were left alone.
 
+### 9.1: corrections, 2026-12-22
+
+The 9F results above are kept as they were. The results below are new.
+
+- **Kitchen tickets.** `GET /orders` now returns each order's `items` (`menu_id`, `name` from the restaurant's own menu view, `quantity`). Permissions, the status lifecycle and stock reservation are unchanged. Kitchen tickets list the dishes, and the Orders table has a Dishes column. The API tests assert the lines for the owner, manager, kitchen staff and service staff.
+- **Kept page state.** Digital twin, What-if analysis and Scheduling keep their form, result and tab across navigation, in memory only. A result keeps the label of the scenario it was computed for. The state is forgotten on sign-out, on an ended session and on a restaurant change.
+- **Model-read AI answer.** A question the fixed rules do not recognise ("Is the place humming along?") was read by qwen2.5:3b through Ollama. The page showed "Question understood by the local model. Model calls: 1", 3 agents, evidence and the busy state. A control question ("Which ingredients should we reorder?") was read by rules, with 0 model calls.
+  - With a cold model the same questions fell back: the model took about 22 s to load, the assistant waits at most 8 s, and the answer said "The local model was unavailable, so only clear wording could be understood." The check therefore loads the model first.
+- **Fault found and fixed.** Answers showed the server's `**name**` marks as literal asterisks. They are now bold text.
+- **Verification:**
+  - Targeted API tests (`test_api`, `test_auth`, `test_dashboard`, `test_data_quality`, `test_browser_session`): 31 passed. The full backend suite was not rerun.
+  - Frontend: typecheck, lint, 30 Vitest tests (25 before) and the build pass. The OpenAPI export and generated types are unchanged.
+  - Browser, one complete run on a fresh throwaway stack: 46 of 46 (the 38 earlier checks plus 8 new ones at 1440 and 390 px).
+  - Live database: checksum identical before and after (37 tables, `bfc00349…`).
+- **Local demonstration.** The API on 127.0.0.1:8000 was restarted on this branch, and the dev frontend runs on http://127.0.0.1:5173. The sign-in page was checked through the proxy at 1440 and 390 px. Signed-in pages were not opened against the live restaurant, because that needs a real account's password. Streamlit on 8501 was left running.
+
 ### Limits
 
 - Not deployed. Caddy, the container files and the production environment have not run anywhere.
 - The configured database still runs as the `postgres` superuser.
 - The coverage gaps against Streamlit are listed in [frontend.md](frontend.md). Streamlit stays as the fallback.
-- The AI Manager check was answered by rules in under a second. The browser checks did not exercise paths that depend on the model.
+- A cold Ollama model takes longer to load than the assistant's 8 s wait, so the first unclear question after a restart falls back to rules and says so.
+- Kept page state is lost on a full page reload.
 - Remote CI has not run for this phase.

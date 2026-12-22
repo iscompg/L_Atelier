@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, message, onUnauthorized } from "./api/client";
+import { clearMemo, setMemoScope } from "./lib/memo";
 import type { Me } from "./api/types";
 import { Button, Field, Loading, Notice } from "./components/ui";
 import { useRoute } from "./lib/hooks";
@@ -38,7 +39,7 @@ export function App() {
   const [state, setState] = useState<State>({ phase: "loading" });
   const load = useCallback(async () => setState(await whoAmI()), []);
   useEffect(() => {
-    onUnauthorized(() => setState((s) => (s.phase === "signed-in" ? { phase: "signed-out", notice: "Your session has ended. Sign in again." } : s)));
+    onUnauthorized(() => { clearMemo(); setState((s) => (s.phase === "signed-in" ? { phase: "signed-out", notice: "Your session has ended. Sign in again." } : s)); });
     let live = true;
     void whoAmI().then((next) => live && setState(next));
     return () => {
@@ -58,7 +59,7 @@ export function App() {
       </div>
     );
   if (state.phase === "signed-out") return <SignIn notice={state.notice} done={load} />;
-  return <Shell me={state.me} refresh={load} signedOut={() => setState({ phase: "signed-out", notice: "You have signed out." })} />;
+  return <Shell me={state.me} refresh={load} signedOut={() => { clearMemo(); setState({ phase: "signed-out", notice: "You have signed out." }); }} />;
 }
 
 function Brand() {
@@ -119,6 +120,8 @@ function SignIn({ notice, done }: { notice?: string; done: () => Promise<void> }
 function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void>; signedOut: () => void }) {
   const current = me.memberships.find((m) => m.id === me.restaurant_id) ?? null;
   const role = current?.role ?? null;
+  // Kept page state belongs to one restaurant; switching restaurant forgets it.
+  setMemoScope(current?.id ?? null);
   const items = useMemo(() => allowed(role), [role]);
   const [route, go] = useRoute();
   const [drawer, setDrawer] = useState(false);

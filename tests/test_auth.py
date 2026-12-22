@@ -82,6 +82,8 @@ def test_role_permissions(db_engine, owner_client, role):
         assert client.post("/auth/memberships",json={"user_id":uid,"role":"manager"}).status_code == 403
         assert client.get("/analytics/historical/sales").status_code == (200 if role=="manager" else 403)
         assert client.get("/orders").is_success
+        seeded = {o["id"]: o["items"] for o in client.get("/orders").json()}  # every role sees what each ticket holds
+        assert seeded[1] == [{"menu_id":1,"name":"Paneer Tikka","quantity":2},{"menu_id":3,"name":"Jeera Rice","quantity":2}]
         response = client.post("/orders",json={"items":[{"menu_id":1,"quantity":1}]})
         assert response.status_code == (403 if role=="kitchen_staff" else 201)
         if role != "manager":

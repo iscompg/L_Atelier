@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
 import type { Doc, MemoryOptions, MemoryRecord, SavedRun } from "../api/types";
 import { DataTable } from "../components/table";
-import { Async, Badge, Button, Card, Empty, Field, List, Notice, Page, Pairs } from "../components/ui";
+import { Async, Badge, Button, Card, Empty, Field, List, Notice, Page, Pairs, AnswerText } from "../components/ui";
 import { dateTime, words } from "../lib/format";
 import { readBase64, useAction, useResource } from "../lib/hooks";
 import { isManager, useSession } from "../session";
@@ -162,7 +162,7 @@ function Memory() {
             { key: "actions", label: "", value: () => "", render: (r) => <Button busy={recover.busy} onClick={() => void recover.go(r)}>Resume with current data</Button> },
           ]} />}</Async>
           {recover.error && <Notice tone="bad">{recover.error}</Notice>}
-          {recovered && <Notice tone="info" title="Resumed session"><p className="reply" style={{ margin: 0 }}>{recovered.answer.reply}</p>{recovered.approved_context.length > 0 && <List items={recovered.approved_context.map((m) => `Approved ${m.kind}: ${m.text}`)} />}</Notice>}
+          {recovered && <Notice tone="info" title="Resumed session"><AnswerText text={recovered.answer.reply} style={{ margin: 0 }} />{recovered.approved_context.length > 0 && <List items={recovered.approved_context.map((m) => `Approved ${m.kind}: ${m.text}`)} />}</Notice>}
         </Card>
       )}
     </Page>

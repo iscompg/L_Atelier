@@ -106,7 +106,10 @@ async function viewport(width, height, mobile = false) {
   await sleep(200);
 }
 
+// LATELIER_ONLY=<regex> runs only the checks whose names match (for re-running one part against a fresh stack).
+const only = process.env.LATELIER_ONLY ? new RegExp(process.env.LATELIER_ONLY) : null;
 async function check(name, run) {
+  if (only && !only.test(name)) return;
   const before = problems.length;
   const started = Date.now();
   try {
@@ -491,6 +494,170 @@ await check("tenant isolation: a second restaurant sees none of the first one's 
   await signOut();
   return `orders ${orders[1].length}, menu ${menu[1].length}, switching to restaurant 1 gave ${swap}`;
 });
+
+// Phase 9.1: dish lines on tickets, page state kept across navigation and forgotten on restaurant change or sign-out, a model-read question.
+const tab = (name) => js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === ${JSON.stringify(name)}).click()`);
+const fieldValue = (label) => js(`__t.field(${JSON.stringify(label)}).value`);
+const resultsFor = async () => (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1] ?? null;
+let ticketId;
+await check("9.1 kitchen tickets list each dish and quantity from the order", async () => {
+  await signIn("owner");
+  await page.go("/orders");
+  await page.waitText("New order");
+  await page.click("One more Paneer Tikka");
+  await page.click("One more Paneer Tikka");
+  await page.click("One more Jeera Rice");
+  await page.click("Place order");
+  await page.waitText("Order \\d+ placed");
+  ticketId = (await page.text()).match(/Order (\d+) placed/)[1];
+  const fromApi = await js(`fetch('/api/orders').then((r) => r.json()).then((o) => o.find((x) => x.id === ${ticketId}).items)`);
+  const row = await js(`[...document.querySelectorAll('tr')].find((r) => r.textContent.includes('#${ticketId}'))?.textContent ?? ''`);
+  if (!row.includes("2 × Paneer Tikka, 1 × Jeera Rice")) throw new Error("orders table: " + row);
+  await page.go("/kitchen");
+  await page.waitText(`Order #${ticketId}\\b`);
+  const lines = await js(`[...document.querySelectorAll('ul[aria-label="Dishes in order ${ticketId}"] li')].map((li) => li.textContent)`);
+  const want = fromApi.map((i) => `${i.quantity} × ${i.name}`);
+  if (JSON.stringify(lines) !== JSON.stringify(want) || lines.length !== 2) throw new Error(`ticket ${JSON.stringify(lines)} vs API ${JSON.stringify(want)}`);
+  await page.shot("v91-desktop-kitchen-dishes");
+  return `order ${ticketId}: ${lines.join(", ")} (same as the API's items)`;
+});
+await check("9.1 phone 390px: ticket dish lines readable, no sideways scrolling", async () => {
+  await viewport(390, 844, true);
+  await page.load("/#/kitchen");
+  await page.waitText(`Order #${ticketId}\\b`);
+  const r = await js(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, lines: [...document.querySelectorAll('ul[aria-label="Dishes in order ${ticketId}"] li')].map((li) => [li.textContent, li.getBoundingClientRect().width > 100]) })`);
+  await page.shot("v91-phone-kitchen-dishes");
+  await viewport(1440, 900);
+  if (r.overflow > 0 || r.lines.length !== 2 || r.lines.some(([, wide]) => !wide)) throw new Error(JSON.stringify(r));
+  return JSON.stringify(r);
+});
+await check("9.1 digital twin keeps its parameters and result after leaving the page", async () => {
+  await page.load("/#/twin");
+  await page.waitText("Simulate");
+  await page.fill("Minutes", "90");
+  await page.fill("Random seeds", "3");
+  await page.click("Simulate");
+  await page.waitText("Policy comparison", 180000);
+  const before = await resultsFor();
+  await tab("Inside one run");
+  await page.go("/overview");
+  await page.waitText("Pending orders");
+  await page.go("/twin");
+  await page.waitText("Seed \\d+\\.");
+  const after = { minutes: await fieldValue("Minutes"), seeds: await fieldValue("Random seeds"), scenario: await resultsFor() };
+  if (after.minutes !== "90" || after.seeds !== "3" || after.scenario !== before || !/90 minutes/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
+  return `form 90 min / 3 seeds and "${before}" (with its open tab) back after visiting Overview`;
+});
+await check("9.1 what-if keeps its question and answer after leaving the page", async () => {
+  await page.go("/what-if");
+  await page.waitText("Analyse");
+  await page.fill("Random seeds", "3");
+  await page.click("Analyse");
+  await page.waitText("Side by side", 180000);
+  const before = await resultsFor();
+  await page.go("/kitchen");
+  await page.waitText("Tickets");
+  await page.go("/what-if");
+  await page.waitText("Side by side");
+  const after = { seeds: await fieldValue("Random seeds"), scenario: await resultsFor() };
+  if (after.seeds !== "3" || after.scenario !== before) throw new Error(JSON.stringify({ before, after }));
+  return `"${before}" still shown with 3 seeds`;
+});
+await check("9.1 scheduling keeps its comparison; an edited form still does not relabel it", async () => {
+  await page.go("/scheduling");
+  await page.waitText("Compare strategies");
+  await page.fill("Random seeds", "6");
+  await page.click("Compare strategies");
+  await page.waitText("Results for:", 180000);
+  const before = await resultsFor();
+  await page.fill("Minutes", "210");
+  await page.go("/orders");
+  await page.waitText("New order");
+  await page.go("/scheduling");
+  await page.waitText("Results for:");
+  const after = { minutes: await fieldValue("Minutes"), seeds: await fieldValue("Random seeds"), scenario: await resultsFor() };
+  if (after.minutes !== "210" || after.seeds !== "6" || after.scenario !== before || !/120 minutes/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
+  return `edited form (210 min) kept; result still labelled "${before}"`;
+});
+await check("9.1 switching restaurant forgets the other restaurant's results", async () => {
+  await page.go("/new-restaurant");
+  await page.waitText("Add a restaurant");
+  await page.fill("Name", "Second Test Kitchen");
+  await page.fill("Location", "Elsewhere");
+  await page.fill("Cuisine", "Test");
+  await page.fill("Opening hours", "10:00-22:00");
+  await page.click("Create restaurant");
+  for (let i = 0; i < 100 && !(await page.text()).includes("Second Test Kitchen"); i++) await sleep(150);
+  await page.go("/twin");
+  await page.waitText("Simulate");
+  await sleep(300);
+  const there = { minutes: await fieldValue("Minutes"), result: (await page.text()).includes("Policy comparison") };
+  const first = await js(`[...document.querySelector('select[aria-label="Restaurant"]').options].find((o) => !o.textContent.includes('Second')).value`);
+  await js(`(() => { const s = document.querySelector('select[aria-label="Restaurant"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(first)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  for (let i = 0; i < 60 && (await js(`document.querySelector('select[aria-label="Restaurant"]').value`)) !== first; i++) await sleep(150);
+  await page.go("/twin");
+  await page.waitText("Simulate");
+  await sleep(300);
+  const back = { minutes: await fieldValue("Minutes"), result: (await page.text()).includes("Policy comparison") };
+  if (there.minutes !== "120" || there.result || back.minutes !== "120" || back.result) throw new Error(JSON.stringify({ there, back }));
+  return `new restaurant: defaults, no result; back in the first: defaults, no result`;
+});
+await check("9.1 sign-out forgets kept results", async () => {
+  await page.go("/twin");
+  await page.fill("Minutes", "80");
+  await page.fill("Random seeds", "2");
+  await page.click("Simulate");
+  await page.waitText("Policy comparison", 180000);
+  await signOut();
+  await js(HELPERS);
+  await page.fill("Username", info.users.owner.username);
+  await page.fill("Password", info.users.owner.password);
+  await js(`document.querySelector('form').requestSubmit()`);
+  await page.waitText("Sign out");
+  await page.go("/twin");
+  await page.waitText("Simulate");
+  await sleep(300);
+  const r = { minutes: await fieldValue("Minutes"), result: (await page.text()).includes("Policy comparison") };
+  if (r.minutes !== "120" || r.result) throw new Error(JSON.stringify(r));
+  return "same tab, signed in again: defaults, no result";
+});
+await check("9.1 AI Manager: a question the fixed rules miss is read by the local model (Ollama)", async () => {
+  // The assistant waits at most 8 s for the model; a cold Ollama load takes longer (about 22 s measured), so load it first, from Node, not the page.
+  const ollama = process.env.OLLAMA_URL ?? "http://127.0.0.1:11434";
+  const warm = await fetch(`${ollama}/api/generate`, { method: "POST", body: JSON.stringify({ model: process.env.OLLAMA_MODEL ?? "qwen2.5:3b", prompt: "ok", stream: false, options: { num_predict: 1 } }) }).then((r) => r.ok).catch(() => false);
+  if (!warm) throw new Error("Ollama is not reachable at " + ollama);
+  await js(HELPERS);
+  if (await js("!!__t.button('Sign out')")) await signOut();
+  await signIn("owner");
+  // Find wording the rules do not recognise by asking the API itself; nothing is assumed about which wording that is.
+  const tries = ["Is the place humming along?", "Anything I ought to fret about before the evening crowd shows up?", "Give me the lay of the land."];
+  let picked = null;
+  for (const q of tries) {
+    const r = await js(`fetch('/api/agents/assistant', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ message: ${JSON.stringify(q)} }) }).then((r) => r.json())`);
+    if (r.understood_by === "model" && r.model_calls > 0) { picked = q; break; }
+  }
+  if (!picked) throw new Error("every candidate was read by the rules or the model was unavailable");
+  await page.go("/assistant");
+  for (let i = 0; i < 100 && !(await js(`!!document.querySelector('#question')`)); i++) await sleep(100);
+  await js(`(() => { const el = document.querySelector('#question'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(picked)}); el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(100);
+  let sawBusy = false;
+  await js(`document.querySelector('#question').form.requestSubmit()`);
+  for (let i = 0; i < 20 && !sawBusy; i++) { sawBusy = await js(`!!document.querySelector('button[aria-busy="true"], .btn[disabled] .spinner, [aria-busy="true"]')`); await sleep(50); }
+  await page.waitText("How this was answered", 120000);
+  await js(`[...document.querySelectorAll('details')].at(-1).open = true`);
+  const t = await page.text();
+  const by = t.match(/Question understood by ([^.]+)\. Model calls: (\d+)/);
+  const agents = t.match(/How this was answered \(([^)]+)\)/)?.[1];
+  await page.shot("v91-desktop-ai-model");
+  if (!by || by[1] !== "the local model" || Number(by[2]) < 1) throw new Error("page shows " + (by?.[0] ?? "no source line"));
+  const shown = await js(`(() => { const a = [...document.querySelectorAll('.reply')].at(-1); return { stars: a.textContent.includes('**'), bold: a.querySelectorAll('strong').length,
+    evidence: /Evidence/.test(document.body.innerText), agents: [...document.querySelectorAll('details')].at(-1).innerText.match(/inventory|kitchen|staff|demand/gi)?.length ?? 0 }; })()`);
+  if (shown.stars || !shown.evidence || !shown.agents) throw new Error(JSON.stringify(shown));
+  const rules = await js(`fetch('/api/agents/assistant', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ message: 'Which ingredients should we reorder?' }) }).then((r) => r.json()).then((r) => r.understood_by + ' / model calls ' + r.model_calls)`);
+  return `"${picked}": ${by[0]}; ${agents}; evidence shown; ${shown.bold} bold names, no literal asterisks; loading state seen: ${sawBusy}; control question by rules: ${rules}`;
+});
+await signOut().catch(() => undefined);
 
 // Session expiry and outage.
 await check("an expired session returns to sign-in with an explanation", async () => {

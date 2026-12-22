@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { api, type S } from "../api/client";
 import type { AgentCard } from "../api/types";
 import { DataTable } from "../components/table";
-import { Async, Badge, Button, Card, Empty, Field, Grid, Kind, List, Notice, Page, Pairs, Tabs, type Tone } from "../components/ui";
+import { Async, Badge, Button, Card, Empty, Field, Grid, Kind, List, Notice, Page, Pairs, AnswerText, Tabs, type Tone } from "../components/ui";
 import { num, words } from "../lib/format";
 import { useAction, useResource } from "../lib/hooks";
 
@@ -85,7 +85,7 @@ function Reply({ answer }: { answer: Answer }) {
   return (
     <div className="turn assistant">
       <div className="row"><Badge tone={tone}>{label}</Badge>{[...kinds].map((k) => <Kind key={k} kind={k} />)}{answer.recommendations.length > 0 && <Kind kind="recommendation" />}</div>
-      <div className="reply">{answer.reply}</div>
+      <AnswerText text={answer.reply} />
       {answer.parts.some((p) => p.missing.length) && <Notice tone="warn" title="Not available in the records"><List items={answer.parts.flatMap((p) => p.missing)} /></Notice>}
       {answer.recommendations.length > 0 && (
         <div><strong>Recommendations for you to review</strong><List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(evidence {r.evidence_index + 1})</span></>)} /></div>
@@ -192,7 +192,7 @@ function AskAgent({ agents }: { agents: AgentCard[] }) {
       </Card>
       {result && (
         <Card title={`${words(result.who)} agent · “${result.question}”`} actions={<Badge tone={(COMPLETION[result.answer.completion] ?? ["", "neutral"])[1]}>{(COMPLETION[result.answer.completion] ?? [words(result.answer.completion)])[0]}</Badge>}>
-          <div className="reply">{result.answer.reply}</div>
+          <AnswerText text={result.answer.reply} />
           {result.answer.recommendations.length > 0 && <div><strong>Recommendations</strong> <Kind kind="recommendation" /><List items={result.answer.recommendations.map((r) => r.action)} /></div>}
           {result.answer.limitations.length > 0 && <Notice tone="info" title="Limitations"><List items={result.answer.limitations} /></Notice>}
           {"delegations" in result.answer && result.answer.delegations.length > 0 && (

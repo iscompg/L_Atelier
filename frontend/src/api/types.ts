@@ -3,7 +3,8 @@ export type Role = "owner" | "manager" | "kitchen_staff" | "service_staff";
 export interface Membership { id: number; name: string; role: Role }
 export interface Me { id: number; username: string; restaurant_id: number | null; memberships: Membership[] }
 export interface Member { user_id: number; username: string; role: Role }
-export interface Order { id: number; created_at: string; status: "pending" | "preparing" | "completed" | "cancelled"; total_paise: number | null }
+export interface OrderLine { menu_id: number; name: string | null; quantity: number }
+export interface Order { id: number; created_at: string; status: "pending" | "preparing" | "completed" | "cancelled"; total_paise: number | null; items: OrderLine[] }
 export interface MenuItem { id: number; name: string; price_paise: number; prep_minutes: number; station_id?: number | null }
 export interface StockItem { id: number; ingredient: string; unit: string; quantity: number | string; reorder_level: number | string }
 export interface StaffMember { id: number; name: string; role: string; available: number }
