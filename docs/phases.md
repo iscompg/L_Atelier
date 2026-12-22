@@ -1714,7 +1714,7 @@ On branch `phase-9-4-product-experience` from `v0.12.0`. The results above are k
   - Three earlier complete runs failed for test reasons, fixed before the passing run: a check clicked the "Ask L'Atelier" menu link instead of the Ask button; checks waited for the old "waiting for review" wording; checks read page headings before the page had loaded, and one failure then cascaded because a session stayed open (sign-in in the checks now ends any open session first).
   - After the complete run, a tab-row scrollbar (present since 9.2) was fixed in CSS. The theme, layout, all-pages and 9.4 checks were then run again on a fresh stack: all passed except one check that the filter left signed in; that check now signs out first and then passed.
   - Live database: checksum `d77de87…` identical before and after the browser runs.
-- **Demonstration instance.** `scripts/demo_setup.py`, see [demo.md](demo.md). Its guards (it refuses production and the configured database) have a unit test.
+- **Demonstration instance.** `scripts/demo_setup.py`, see [demo.md](demo.md). Its guards have a unit test and were also run against the real settings: the configured database, `APP_ENV=production` and a credentials file inside the repository were each refused. The first real run failed on restaurant B's menu (the station is stored in `menu_stations`, not a `menu` column); after the fix it created `latelier_demo` with eight accounts, and a second run reset them. Against the demonstration API, a role check of 79 expectations (sign-in, role and restaurant, allowed and refused data, A/B isolation, no restaurant creation or escalation outside the administrator, sign-out and expiry) met all 79. The live checksum stayed `d77de87…`.
 
 ### Limits
 
