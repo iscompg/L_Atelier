@@ -1,4 +1,4 @@
-import { useId, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type KeyboardEvent } from "react";
 import type { Resource } from "../lib/hooks";
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
@@ -79,11 +79,42 @@ export function Field({ label, hint, children, wide }: { label: string; hint?: R
   );
 }
 
-export function Loading({ label = "Loading" }: { label?: string }) {
+/** Placeholder lines while a request is open. It shows that something is loading, never how far along it is. */
+export function Loading({ label = "Loading", lines = 3 }: { label?: string; lines?: number }) {
   return (
     <div className="loading" role="status">
-      <span className="spinner" aria-hidden="true" /> {label}…
+      <span className="loading-label"><span className="spinner" aria-hidden="true" />{label}…</span>
+      {Array.from({ length: lines }, (_, i) => <span key={i} className="skeleton" style={{ width: `${92 - i * 17}%` }} aria-hidden="true" />)}
     </div>
+  );
+}
+
+/**
+ * A button that asks before acting, in a modal dialog with focus kept inside it. Escape or Cancel closes it without acting.
+ * Used for actions that delete or cannot be undone.
+ */
+export function ConfirmButton({ label, title, body, confirm = label, onConfirm, busy, variant = "danger" }:
+  { label: string; title: string; body: ReactNode; confirm?: string; onConfirm: () => void; busy?: boolean; variant?: Variant }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) { if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", ""); }
+    if (!open && d.open) { if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); }
+  }, [open]);
+  return (
+    <>
+      <Button variant={variant} busy={busy} onClick={() => setOpen(true)}>{label}</Button>
+      <dialog ref={ref} className="confirm" aria-labelledby={`${title}-t`} onClose={() => setOpen(false)} onCancel={() => setOpen(false)}>
+        <h2 id={`${title}-t`}>{title}</h2>
+        <div className="muted">{body}</div>
+        <div className="row">
+          <Button variant="ghost" onClick={() => setOpen(false)} autoFocus>Cancel</Button>
+          <Button variant={variant === "danger" ? "danger" : "primary"} onClick={() => { setOpen(false); onConfirm(); }}>{confirm}</Button>
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -153,8 +184,36 @@ export function Kind({ kind }: { kind: "observed" | "forecast" | "simulated" | "
   return <Badge tone={tone}>{label}</Badge>;
 }
 
-/** An answer's text. The server marks names in bold with **…**; those become <strong>, everything else stays plain text (never HTML). */
-export function AnswerText({ text, className = "reply", style }: { text: string; className?: string; style?: CSSProperties }) {
-  const parts = text.split(/\*\*([^*\n]+)\*\*/g);
-  return <div className={className} style={style}>{parts.map((p, i) => (i % 2 ? <strong key={i}>{p}</strong> : p))}</div>;
+function inline(text: string): ReactNode[] {
+  return text.split(/\*\*([^*\n]+)\*\*/g).map((p, i) => (i % 2 ? <strong key={i}>{p}</strong> : p));
+}
+/**
+ * An answer's text, with the small Markdown subset the server writes: paragraphs, "- " and "1. " lists, "#" headings and **bold**.
+ * Everything is rendered as React text nodes, never as HTML, so nothing in an answer can inject markup.
+ */
+export function AnswerText({ text, className = "reply md", style }: { text: string; className?: string; style?: CSSProperties }) {
+  const blocks: ReactNode[] = [];
+  let list: { ordered: boolean; items: string[] } | null = null;
+  let para: string[] = [];
+  const flushPara = () => { if (para.length) blocks.push(<p key={blocks.length}>{inline(para.join("\n"))}</p>); para = []; };
+  const flushList = () => {
+    if (!list) return;
+    const items = list.items.map((t, i) => <li key={i}>{inline(t)}</li>);
+    blocks.push(list.ordered ? <ol key={blocks.length}>{items}</ol> : <ul key={blocks.length}>{items}</ul>);
+    list = null;
+  };
+  for (const line of text.split("\n")) {
+    const bullet = line.match(/^\s*[-*•]\s+(.*)$/), numbered = line.match(/^\s*\d+[.)]\s+(.*)$/), heading = line.match(/^#{1,4}\s+(.*)$/);
+    if (bullet || numbered) {
+      flushPara();
+      const ordered = !!numbered && !bullet;
+      if (list && list.ordered !== ordered) flushList();
+      list ??= { ordered, items: [] };
+      list.items.push((bullet ?? numbered)![1]);
+    } else if (heading) { flushPara(); flushList(); blocks.push(<h3 key={blocks.length}>{inline(heading[1])}</h3>); }
+    else if (!line.trim()) { flushPara(); flushList(); }
+    else { flushList(); para.push(line); }
+  }
+  flushPara(); flushList();
+  return <div className={className} style={style}>{blocks}</div>;
 }

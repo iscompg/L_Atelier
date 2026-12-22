@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
 import type { Doc, MemoryOptions, MemoryRecord, SavedRun } from "../api/types";
 import { DataTable } from "../components/table";
-import { Async, Badge, Button, Card, Empty, Field, List, Notice, Page, Pairs, AnswerText } from "../components/ui";
+import { Async, ConfirmButton, Badge, Button, Card, Empty, Field, List, Notice, Page, Pairs, AnswerText } from "../components/ui";
 import { dateTime, words } from "../lib/format";
 import { readBase64, useAction, useResource } from "../lib/hooks";
 import { isManager, useSession } from "../session";
@@ -134,7 +134,7 @@ function Memory() {
                 <Button onClick={() => { setEditing(r); setNotice(null); }}>Edit</Button>
                 {lead && !r.approved_at && !r.expired && <Button busy={act.busy} onClick={() => void act.go(r, "approve")}>Approve</Button>}
                 {lead && r.kind === "goal" && r.approved_at && !r.expired && <Button busy={act.busy} onClick={() => void act.go(r, "run")}>Start session</Button>}
-                <Button variant="danger" busy={act.busy} onClick={() => window.confirm("Delete this memory?") && void act.go(r, "delete")}>Delete</Button>
+                <ConfirmButton label="Delete" title={`Delete memory ${r.id}?`} body="The memory is removed for everyone in this restaurant. This cannot be undone." confirm="Delete memory" busy={act.busy} onConfirm={() => void act.go(r, "delete")} />
               </div>
             ) },
           ]} />

@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
-import type { KitchenStation, MenuItem, Order, OrderLine, PlannedShift, Recipe, Records, StaffMember, StockItem, StockMovement, Summary, Supplier, TableRow } from "../api/types";
+import type { Monitor, KitchenStation, MenuItem, Order, OrderLine, PlannedShift, Recipe, Records, StaffMember, StockItem, StockMovement, Summary, Supplier, TableRow } from "../api/types";
+import { Lines } from "../components/charts";
+import { Icon } from "../components/icons";
 import { DataTable } from "../components/table";
 import { Async, Badge, Button, Card, Empty, Field, Grid, Kind, Notice, Page, Stat, Tabs, type Tone } from "../components/ui";
-import { dateTime, inr, minutes, paise, pct, qty, time, words } from "../lib/format";
+import { dateTime, day, inr, num, plural, minutes, paise, pct, qty, time, words } from "../lib/format";
 import { useAction, useResource } from "../lib/hooks";
 import { isManager, useSession } from "../session";
 
@@ -22,44 +24,136 @@ const status = (s: string) => <Badge tone={STATUS_TONE[s] ?? "neutral"}>{words(s
 function Overview() {
   const health = useResource("health", () => api<S["Health"]>("/analytics/health"));
   const summary = useResource("summary", () => api<Summary>("/analytics/summary"));
+  const orders = useResource("orders", () => api<Order[]>("/orders"));
+  const stations = useResource("stations", () => api<S["Station"][]>("/analytics/operations/kitchen"));
+  const shortages = useResource("shortages", () => api<S["Shortage"][]>("/analytics/operations/shortages"));
+  const shifts = useResource("shifts", () => api<S["Shift"][]>("/analytics/operations/staff"));
+  const demand = useResource("demand", () => api<S["Demand"][]>("/analytics/historical/demand", { query: { period: "week" } }));
+  const monitor = useResource("monitor", () => api<Monitor>("/monitor"));
+  const refresh = () => [health, summary, orders, stations, shortages, shifts, monitor].forEach((r) => r.reload());
   return (
-    <Page title="Overview" intro="Today's service at a glance. Live operations come from the restaurant's own records; historical sales come from the imported sales history.">
+    <Page title="Overview" intro="Today's service at a glance, from the restaurant's own records. Each panel says whether its figures are recorded, synthetic demo data or a recommendation."
+      actions={<Button onClick={refresh}>Refresh</Button>}>
       <Async res={summary} label="Loading today's orders">
         {(s) => (
-          <Card title="Service now" actions={<Button variant="ghost" onClick={summary.reload}>Refresh</Button>}>
-            <Grid min={170}>
-              <Stat label="Pending orders" value={s.pending_orders} tone={s.pending_orders ? "info" : "neutral"} />
-              <Stat label="Preparing" value={s.preparing_orders} tone={s.preparing_orders ? "warn" : "neutral"} />
-              <Stat label="Completed" value={s.completed_orders} tone="good" hint={`Revenue ${paise(s.completed_order_revenue_paise)}`} />
-              <Stat label="Cancelled" value={s.cancelled_orders} />
-              <Stat label="Staff available" value={s.available_staff} />
-              <Stat label="Ingredients below reorder level" value={s.low_stock_items} tone={s.low_stock_items ? "bad" : "good"} />
-            </Grid>
-          </Card>
+          <div className="kpis" aria-label="Service now">
+            <Stat label="Pending orders" value={s.pending_orders} tone={s.pending_orders ? "info" : "neutral"} hint="Waiting to start" />
+            <Stat label="Preparing" value={s.preparing_orders} tone={s.preparing_orders ? "warn" : "neutral"} hint="In the kitchen now" />
+            <Stat label="Completed" value={s.completed_orders} tone="good" hint={`Revenue ${paise(s.completed_order_revenue_paise)}`} />
+            <Stat label="Cancelled" value={s.cancelled_orders} />
+            <Stat label="Staff available" value={s.available_staff} tone={s.available_staff ? "good" : "warn"} />
+            <Stat label="Ingredients below reorder level" value={s.low_stock_items} tone={s.low_stock_items ? "bad" : "good"} />
+          </div>
         )}
       </Async>
-      <Async res={health} label="Loading kitchen and sales figures">
-        {(h) => (
-          <Grid min={320}>
-            <Card title="Kitchen capacity" actions={<Kind kind="synthetic" />}>
-              <Grid min={140}>
+      <nav className="quick" aria-label="Frequent tasks">
+        <a href="#/orders"><Icon name="orders" />Take an order</a>
+        <a href="#/kitchen"><Icon name="kitchen" />Kitchen tickets</a>
+        <a href="#/inventory"><Icon name="inventory" />Record a delivery</a>
+        <a href="#/assistant"><Icon name="assistant" />Ask the AI Manager</a>
+        <a href="#/scheduling"><Icon name="scheduling" />Compare schedules</a>
+      </nav>
+      <div className="split">
+        <Card title="Recorded weekly demand" actions={<Kind kind="observed" />}>
+          <Async res={demand} label="Loading the sales history">
+            {(rows) => {
+              const last = [...rows].sort((a, b) => a.period_start.localeCompare(b.period_start)).slice(-16);
+              return last.length < 2 ? <Empty>Not enough sales history for a trend. Import sales under Setup & data.</Empty> : (
+                <>
+                  <Lines label="Units sold per week in the imported sales history" yLabel="units per week" series={[{ name: "Units sold", tone: "a", points: last.map((r) => ({ x: r.period_start, y: r.units })) }]} />
+                  <p className="muted" style={{ margin: "6px 0 0", fontSize: ".84rem" }}>The last {last.length} recorded weeks, {day(last[0].period_start)} to {day(last.at(-1)!.period_start)}. Forecasts are under <a href="#/forecasting">Demand forecasting</a>.</p>
+                </>
+              );
+            }}
+          </Async>
+          <Async res={health} label="Loading sales totals">
+            {(h) => (
+              <div className="mini-stats">
+                <Stat label="Revenue, whole history" value={inr(h.historical_balaji.revenue_inr)} />
+                <Stat label="Transactions" value={num(h.historical_balaji.transactions, 0)} />
+                <Stat label="Units sold" value={num(h.historical_balaji.units, 0)} />
+              </div>
+            )}
+          </Async>
+        </Card>
+        <Card title="Kitchen now" actions={<Kind kind="synthetic" />}>
+          <Async res={health} label="Loading kitchen figures">
+            {(h) => (
+              <div className="mini-stats">
                 <Stat label="Free station slots" value={h.synthetic_operations.remaining_station_slots} />
                 <Stat label="Full stations" value={h.synthetic_operations.full_stations} tone={h.synthetic_operations.full_stations ? "warn" : "good"} />
-                <Stat label="Blocked pending orders" value={h.synthetic_operations.blocked_pending_orders} tone={h.synthetic_operations.blocked_pending_orders ? "bad" : "good"} />
-              </Grid>
-              <p className="muted">Stations, staff and stock in the demonstration restaurant are synthetic, not recorded service.</p>
-            </Card>
-            <Card title="Historical sales" actions={<Kind kind="observed" />}>
-              <Grid min={140}>
-                <Stat label="Revenue" value={inr(h.historical_balaji.revenue_inr)} />
-                <Stat label="Transactions" value={h.historical_balaji.transactions} />
-                <Stat label="Units sold" value={h.historical_balaji.units} />
-              </Grid>
-              <p className="muted">From the imported sales history, over its whole range. See Sales for filters.</p>
-            </Card>
-          </Grid>
-        )}
-      </Async>
+                <Stat label="Blocked orders" value={h.synthetic_operations.blocked_pending_orders} tone={h.synthetic_operations.blocked_pending_orders ? "bad" : "good"} />
+              </div>
+            )}
+          </Async>
+          <Async res={stations} label="Loading stations">
+            {(rows) => rows.length === 0 ? <Empty>No kitchen stations are set up.</Empty> : (
+              <div style={{ marginTop: 12 }}>
+                {rows.map((st) => {
+                  const used = Number(st.utilization_percent);
+                  return (
+                    <div className="station" key={st.id}>
+                      <span>{st.name}</span><span className="muted">{st.occupied} of {st.capacity} in use</span>
+                      <div className={`meter tone-${used >= 100 ? "bad" : used >= 70 ? "warn" : "good"}`} role="img" aria-label={`${st.name}: ${pct(used)} in use`}><span style={{ width: `${Math.min(100, used)}%` }} /></div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Async>
+          <p className="muted" style={{ fontSize: ".82rem", marginBottom: 0 }}>Stations, staff and stock in the demonstration restaurant are synthetic, not recorded service.</p>
+        </Card>
+      </div>
+      <Grid min={300}>
+        <Card title={<><Icon name="alert" />Low stock</>} actions={<a href="#/inventory">Inventory</a>}>
+          <Async res={shortages} label="Loading stock">
+            {(rows) => rows.length === 0 ? <Empty>Every ingredient is at or above its reorder level.</Empty> : (
+              <ul className="feed">
+                {rows.slice(0, 6).map((r) => (
+                  <li key={r.ingredient}><Badge tone="bad">Low</Badge><span><strong>{r.ingredient}</strong> <span className="muted">{qty(r.quantity, r.unit)} left, reorder at {qty(r.reorder_level, r.unit)}</span></span><span className="when">order {qty(r.reorder_quantity, r.unit)}</span></li>
+                ))}
+              </ul>
+            )}
+          </Async>
+        </Card>
+        <Card title={<><Icon name="staff" />Staffing</>} actions={<a href="#/staff">Staff</a>}>
+          <Async res={shifts} label="Loading shifts">
+            {(rows) => rows.length === 0 ? <Empty>No shifts are recorded.</Empty> : (
+              <ul className="feed">
+                {rows.slice(0, 6).map((r, i) => (
+                  <li key={i}><Badge tone={r.available_snapshot >= r.staff_count ? "good" : r.available_snapshot ? "warn" : "bad"}>{r.available_snapshot}/{r.staff_count}</Badge>
+                    <span><strong>{words(r.role)}</strong> <span className="muted">available of planned</span></span><span className="when">{r.starts_at ? `${time(r.starts_at)}–${time(r.ends_at)}` : "No shift time"}</span></li>
+                ))}
+              </ul>
+            )}
+          </Async>
+        </Card>
+        <Card title={<><Icon name="clock" />Recent orders</>} actions={<a href="#/orders">Orders</a>}>
+          <Async res={orders} label="Loading orders">
+            {(rows) => rows.length === 0 ? <Empty>No orders yet.</Empty> : (
+              <ul className="feed">
+                {rows.slice(0, 6).map((o) => (
+                  <li key={o.id}>{status(o.status)}<span><strong>#{o.id}</strong> <span className="muted">{dishes(o) || "No dishes"}</span></span><span className="when">{time(o.created_at)}</span></li>
+                ))}
+              </ul>
+            )}
+          </Async>
+        </Card>
+        <Card title={<><Icon name="spark" />Waiting for your review</>} actions={<Kind kind="recommendation" />}>
+          <Async res={monitor} label="Loading proposals">
+            {(m) => {
+              const open = m.proposals.filter((p) => p.effective_status === "pending");
+              const alerts = m.alerts.filter((a) => !a.resolved_at);
+              return open.length === 0 && alerts.length === 0 ? <Empty>No open alerts and no proposals waiting. Proposals come from monitoring, scheduling and the agents; none is applied without a person.</Empty> : (
+                <ul className="feed">
+                  {alerts.slice(0, 3).map((a) => <li key={"a" + a.id}><Badge tone={a.severity === "high" ? "bad" : "warn"}>Alert</Badge><span><strong>{words(a.kind)}</strong> <span className="muted">{a.resource}</span></span><span className="when">{time(a.last_seen)}</span></li>)}
+                  {open.slice(0, 3).map((p) => <li key={"p" + p.id}><Badge tone="info">Proposal</Badge><span><strong>#{p.id}</strong> <span className="muted">{words(p.action)}</span></span><span className="when"><a href="#/operations">Review</a></span></li>)}
+                </ul>
+              );
+            }}
+          </Async>
+        </Card>
+      </Grid>
     </Page>
   );
 }
@@ -181,8 +275,8 @@ function Kitchen() {
               <div className="tickets">
                 {open.map((o) => (
                   <article key={o.id} className={"ticket" + (o.status === "preparing" ? " preparing" : "")} aria-label={`Order ${o.id}`}>
-                    <div className="row" style={{ justifyContent: "space-between" }}><strong>Order #{o.id}</strong>{status(o.status)}</div>
-                    <span className="muted">Placed {time(o.created_at)}</span>
+                    <div className="ticket-head"><strong>Order #{o.id}</strong>{status(o.status)}</div>
+                    <div className="ticket-meta"><span>Placed {time(o.created_at)}</span><span>{plural((o.items ?? []).reduce((n, i) => n + i.quantity, 0), "item")}</span></div>
                     <ul className="ticket-lines" aria-label={`Dishes in order ${o.id}`}>
                       {(o.items ?? []).map((i) => <li key={i.menu_id}><strong>{i.quantity} ×</strong> {dishName(i)}</li>)}
                     </ul>

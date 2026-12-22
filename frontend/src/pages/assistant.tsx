@@ -18,7 +18,12 @@ const COMPLETION: Record<string, [string, Tone]> = {
   unauthorized: ["Not allowed for your role", "bad"], clarify: ["Needs clarifying", "info"],
 };
 const AGENT_STATE: Record<string, string> = { not_required: "Not needed", complete: "Done", partial: "Partly done", failed: "Failed", missing: "No records", unauthorized: "Not allowed", timeout: "Timed out" };
-const START = ["What needs attention right now?", "Which ingredients should we reorder?", "How busy is the kitchen?", "What will demand look like next week?"];
+const START: [string, string[]][] = [
+  ["Service now", ["What needs attention right now?", "Are any orders blocked?", "How busy is the kitchen?"]],
+  ["Stock and staff", ["Which ingredients should we reorder?", "Who is available today?"]],
+  ["Sales and demand", ["What will demand look like next week?", "What were our best-selling dishes last month?"]],
+];
+const AGENT_TONE: Record<string, Tone> = { complete: "good", executed: "good", partial: "warn", failed: "bad", missing: "warn", unauthorized: "bad", timeout: "bad" };
 
 /** Whether a fact is recorded, forecast or simulated. Anything else the assistant states is read from the records. */
 function factKind(kind: string): "forecast" | "simulated" | "observed" {
@@ -46,12 +51,26 @@ function Manager() {
       actions={turns.length > 0 && <Button variant="ghost" onClick={() => setTurns([])} disabled={ask.busy}>New conversation</Button>}>
       <AiStatus />
       <div className="chat" aria-live="polite">
-        {turns.length === 0 && <Card><p style={{ marginTop: 0 }}>Try one of these, or ask your own question.</p><div className="chips">{START.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div></Card>}
+        {turns.length === 0 && (
+          <Card className="welcome">
+            <div><span className="eyebrow">Start here</span><h2 style={{ marginTop: 4 }}>What would you like to know about service?</h2>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Try one of these, or ask your own question. Clear questions are read by fixed rules; others go to the local model.</p></div>
+            {START.map(([group, qs]) => (
+              <div key={group} className="stack" style={{ gap: 6 }}><strong style={{ fontSize: ".84rem" }}>{group}</strong>
+                <div className="chips">{qs.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div></div>
+            ))}
+          </Card>
+        )}
         {turns.map((t, i) => (
           <div key={i} className="stack">
             <div className="turn user"><span className="sr-only">You asked: </span>{t.question}</div>
-            {t.answer ? <Reply answer={t.answer} /> : t.error ? <Notice tone="bad" title="No answer">{t.error}</Notice> : (
-              <div className="turn assistant"><span className="loading"><span className="spinner" aria-hidden />Reading the records. This can take up to a minute.</span></div>
+            {t.answer ? <Reply answer={t.answer} /> : t.error ? (
+              <div className="turn assistant"><Notice tone="bad" title="No answer.">{t.error} Nothing was changed. You can ask again.</Notice></div>
+            ) : (
+              <div className="turn assistant" aria-busy="true">
+                <div className="speaker"><span className="avatar" aria-hidden="true">AI</span>AI Manager</div>
+                <div className="thinking"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Reading the records. This can take up to a minute when the local model is used.</div>
+              </div>
             )}
           </div>
         ))}
@@ -84,11 +103,21 @@ function Reply({ answer }: { answer: Answer }) {
   const ran = answer.participants.filter((p) => p.status !== "not_required");
   return (
     <div className="turn assistant">
-      <div className="row"><Badge tone={tone}>{label}</Badge>{[...kinds].map((k) => <Kind key={k} kind={k} />)}{answer.recommendations.length > 0 && <Kind kind="recommendation" />}</div>
+      <div className="turn-head">
+        <div className="speaker"><span className="avatar" aria-hidden="true">AI</span>AI Manager</div>
+        <Badge tone={tone}>{label}</Badge>{[...kinds].map((k) => <Kind key={k} kind={k} />)}{answer.recommendations.length > 0 && <Kind kind="recommendation" />}
+        <span className="muted" style={{ fontSize: ".78rem", marginLeft: "auto" }} title="Fixed rules read clear wording; the local model reads the rest.">
+          {answer.understood_by === "model" ? "Read by the local model" : answer.understood_by === "rules" ? "Read by fixed rules" : "Not understood"}</span>
+      </div>
       <AnswerText text={answer.reply} />
+      {ran.length > 0 && (
+        <div className="agents" aria-label="Agents that took part">
+          {ran.map((p) => <span key={p.agent} className={`agent-chip tone-${AGENT_TONE[p.status] ?? "neutral"}`} title={p.tasks.join("; ")}>{words(p.agent)} · {AGENT_STATE[p.status] ?? words(p.status)}</span>)}
+        </div>
+      )}
       {answer.parts.some((p) => p.missing.length) && <Notice tone="warn" title="Not available in the records"><List items={answer.parts.flatMap((p) => p.missing)} /></Notice>}
       {answer.recommendations.length > 0 && (
-        <div><strong>Recommendations for you to review</strong><List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(evidence {r.evidence_index + 1})</span></>)} /></div>
+        <div className="recs"><strong>Recommendations for you to review</strong><List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(evidence {r.evidence_index + 1})</span></>)} /></div>
       )}
       {answer.approved_context.length > 0 && <Notice tone="info" title="Approved memory used"><List items={answer.approved_context.map((m) => `${words(String(m.kind))}: ${String(m.text)}`)} /></Notice>}
       {answer.facts.length > 0 && (

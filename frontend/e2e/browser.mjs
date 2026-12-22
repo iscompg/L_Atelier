@@ -655,9 +655,138 @@ await check("9.1 AI Manager: a question the fixed rules miss is read by the loca
     evidence: /Evidence/.test(document.body.innerText), agents: [...document.querySelectorAll('details')].at(-1).innerText.match(/inventory|kitchen|staff|demand/gi)?.length ?? 0 }; })()`);
   if (shown.stars || !shown.evidence || !shown.agents) throw new Error(JSON.stringify(shown));
   const rules = await js(`fetch('/api/agents/assistant', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ message: 'Which ingredients should we reorder?' }) }).then((r) => r.json()).then((r) => r.understood_by + ' / model calls ' + r.model_calls)`);
+  await signOut();
   return `"${picked}": ${by[0]}; ${agents}; evidence shown; ${shown.bold} bold names, no literal asterisks; loading state seen: ${sawBusy}; control question by rules: ${rules}`;
 });
-await signOut().catch(() => undefined);
+
+// Phase 9.2: themes, contrast, layouts at four widths and screenshots of both themes.
+const themeOf = () => js(`({ theme: document.documentElement.dataset.theme, pref: document.documentElement.dataset.themePref, first: window.__firstTheme ?? null, keys: Object.keys(localStorage) })`);
+const pickTheme = (label) => js(`document.querySelector('input[aria-label="${label} theme"]').click()`);
+await send("Page.addScriptToEvaluateOnNewDocument", { source: `document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive' && !('__firstTheme' in window)) window.__firstTheme = document.documentElement.dataset.theme ?? null; });` });
+await check("9.2 dark theme is kept after a reload and set before the app's code runs (no flash)", async () => {
+  await signIn("owner");
+  await pickTheme("Dark");
+  await sleep(200);
+  const now = await themeOf();
+  await page.load("/#/overview");
+  await page.waitText("Pending orders");
+  const after = await themeOf();
+  if (now.theme !== "dark" || after.theme !== "dark" || after.first !== "dark" || JSON.stringify(after.keys) !== '["latelier-theme"]') throw new Error(JSON.stringify({ now, after }));
+  return `after reload: ${after.theme}; already ${after.first} when parsing finished; storage keys ${after.keys.join(",")}`;
+});
+await check("9.2 System follows the device setting live; Light is kept too", async () => {
+  await pickTheme("System");
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "dark" }] });
+  await sleep(200);
+  const dark = await themeOf();
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+  await sleep(200);
+  const light = await themeOf();
+  await pickTheme("Light");
+  await page.load("/#/overview");
+  await page.waitText("Pending orders");
+  const kept = await themeOf();
+  await send("Emulation.setEmulatedMedia", { features: [] });
+  if (dark.theme !== "dark" || light.theme !== "light" || dark.keys.length || kept.theme !== "light" || kept.pref !== "light") throw new Error(JSON.stringify({ dark, light, kept }));
+  return "system dark → dark, system light → light, nothing stored for System; Light kept after reload";
+});
+// WCAG contrast of the token pairs every page uses, measured from the computed colours.
+const CONTRAST = `(() => {
+  const rgb = (c) => { const m = c.match(/[\\d.]+/g).map(Number); return m.slice(0, 3); };
+  const lum = (c) => { const [r, g, b] = rgb(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const v = (n) => { const d = document.createElement('div'); d.style.color = 'var(' + n + ')'; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+  const pairs = [['--ink','--bg'],['--ink','--surface'],['--muted','--surface'],['--muted','--bg'],['--muted','--surface-2'],['--accent','--surface'],['--accent-ink','--accent'],
+    ['--good','--good-bg'],['--warn','--warn-bg'],['--bad','--bad-bg'],['--info','--info-bg'],['--ink-2','--neutral-bg'],['--side-ink','--side-bg'],['--side-muted','--side-bg'],['--accent','--accent-soft']];
+  return pairs.map(([f, b]) => [f + ' on ' + b, Math.round(ratio(v(f), v(b)) * 100) / 100]);
+})()`;
+for (const theme of ["Light", "Dark"]) {
+  await check(`9.2 ${theme.toLowerCase()} theme: text and state colours meet WCAG AA (4.5:1)`, async () => {
+    await pickTheme(theme);
+    await sleep(150);
+    const r = await js(CONTRAST);
+    const low = r.filter(([, x]) => x < 4.5);
+    if (low.length) throw new Error(JSON.stringify(low));
+    return "lowest " + r.sort((a, b) => a[1] - b[1]).slice(0, 3).map(([n, x]) => `${n} ${x}`).join(", ");
+  });
+}
+await check("9.2 switching theme keeps a scheduling result and form on screen", async () => {
+  await page.go("/scheduling");
+  await page.waitText("Compare strategies");
+  await page.fill("Random seeds", "5");
+  await page.click("Compare strategies");
+  await page.waitText("Results for:", 180000);
+  const before = (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1];
+  await pickTheme("Light");
+  await sleep(100);
+  await pickTheme("Dark");
+  await sleep(200);
+  const after = (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1];
+  if (!before || before !== after || (await js("__t.field('Random seeds').value")) !== "5") throw new Error(`${before} -> ${after}`);
+  return after;
+});
+const SHOTS = [["overview", "Pending orders"], ["assistant", "What would you like to know|How this was answered"], ["kitchen", "Tickets"], ["inventory", "Record a delivery"], ["scheduling", "Compare strategies"]];
+for (const [label, w, h, mobile] of [["desktop", 1440, 900, false], ["laptop", 1280, 800, false], ["tablet", 820, 1180, true], ["phone", 390, 844, true]]) {
+  await check(`9.2 ${label} ${w}px: five core pages in both themes, no sideways scrolling or clipped text`, async () => {
+    await viewport(w, h, mobile);
+    const bad = [];
+    try { for (const theme of ["Light", "Dark"]) {
+      await page.load("/#/overview");
+      await page.waitText("Sign out");
+      await pickTheme(theme);
+      for (const [route, ready] of SHOTS) {
+        await page.go("/" + route);
+        await page.waitText(ready);
+        if (route === "assistant" && !(await js("document.body.innerText.includes('How this was answered')"))) {
+          await js(`(() => { const el = document.querySelector('#question'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Which ingredients should we reorder?'); el.dispatchEvent(new Event('input', { bubbles: true })); el.form.requestSubmit(); })()`);
+          await page.waitText("How this was answered", 120000);
+        }
+        await sleep(400);
+        const r = await js(`({ overflow: document.documentElement.scrollWidth - window.innerWidth,
+          clipped: [...document.querySelectorAll('main h1, main h2, .stat-value, .btn, .nav-link, .badge')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible').map((e) => e.textContent.trim().slice(0, 30)).slice(0, 4) })`);
+        if (r.overflow > 0 || r.clipped.length) bad.push(`${theme} ${route}: ${JSON.stringify(r)}`);
+        if (label === "desktop" || label === "phone") await page.shot(`v92-${label}-${theme.toLowerCase()}-${route}`);
+      }
+    } } finally { await viewport(1440, 900); }
+    if (bad.length) throw new Error(bad.join(" | "));
+    return "10 page views, overflow 0";
+  });
+}
+await check("9.2 every page in the menu renders in both themes without sideways scrolling or errors", async () => {
+  await page.load("/#/overview");
+  await page.waitText("Sign out");
+  const pages = await js(`[...document.querySelectorAll('nav#sidebar a.nav-link')].map((a) => a.getAttribute('href').slice(2))`);
+  const bad = [];
+  for (const theme of ["Dark", "Light"]) {
+    await pickTheme(theme);
+    for (const id of pages) {
+      await page.go("/" + id);
+      for (let i = 0; i < 60 && (await js(`!!document.querySelector('.loading')`)); i++) await sleep(150);
+      await sleep(250);
+      const r = await js(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, h1: document.querySelector('h1')?.textContent, failed: [...document.querySelectorAll('.notice.tone-bad')].map((n) => n.textContent.slice(0, 60)) })`);
+      if (r.overflow > 0 || !r.h1 || r.failed.length) bad.push(`${theme} ${id}: ${JSON.stringify(r)}`);
+      if (theme === "Dark") await page.shot(`v92-all-dark-${id}`);
+    }
+  }
+  if (bad.length) throw new Error(bad.join(" | "));
+  return `${pages.length} pages × 2 themes`;
+});
+await check("9.2 sidebar collapses to icons and expands again; keyboard can reach it", async () => {
+  await page.load("/#/overview");
+  await page.waitText("Sign out");
+  await page.click("Collapse menu");
+  await sleep(300);
+  const narrow = await js(`document.getElementById('sidebar').getBoundingClientRect().width`);
+  const labels = await js("__t.links()");
+  await page.shot("v92-desktop-collapsed");
+  await js(`document.querySelector('.collapse-btn').click()`);
+  await sleep(300);
+  const wide = await js(`document.getElementById('sidebar').getBoundingClientRect().width`);
+  if (!(narrow < 100 && wide > 200 && labels.includes("Overview"))) throw new Error(JSON.stringify({ narrow, wide }));
+  await pickTheme("System");
+  await signOut();
+  return `collapsed ${Math.round(narrow)} px, expanded ${Math.round(wide)} px; link names kept for screen readers`;
+});
 
 // Session expiry and outage.
 await check("an expired session returns to sign-in with an explanation", async () => {

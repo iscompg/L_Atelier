@@ -117,7 +117,7 @@ Approval rechecks the current records, refuses stale or expired proposals, and i
 ## Technology
 
 Python 3.11, FastAPI, SQLAlchemy 2, Psycopg 3, Alembic, PostgreSQL 19 with pgvector, LangGraph, scikit-learn,
-Ollama, pytest. The web app uses React 19, TypeScript and Vite ([docs/frontend.md](docs/frontend.md)). The earlier Streamlit dashboard is kept as a fallback.
+Ollama, pytest. The web app uses React 19, TypeScript and Vite, with light, dark and system themes ([docs/frontend.md](docs/frontend.md)). The earlier Streamlit dashboard is kept as a fallback.
 
 ## Getting started
 

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
 import type { ImportResult, Member, Monitor, MonitorConfig, Proposal, SetupConfig } from "../api/types";
 import { DataTable } from "../components/table";
-import { Async, Badge, Button, Card, Field, Grid, List, Notice, Page, Pairs, Stat, Tabs, type Tone } from "../components/ui";
+import { Async, Badge, ConfirmButton, Button, Card, Field, Grid, List, Notice, Page, Pairs, Stat, Tabs, type Tone } from "../components/ui";
 import { dateTime, words } from "../lib/format";
 import { readBase64, useAction, useResource } from "../lib/hooks";
 import { isManager, useSession } from "../session";
@@ -368,7 +368,6 @@ function Account() {
 
 function Access() {
   const people = useResource("members", () => api<Member[]>("/auth/memberships"));
-  const [confirm, setConfirm] = useState<number | null>(null);
   const grant = useAction(async (form: HTMLFormElement) => {
     const f = new FormData(form);
     await api("/auth/memberships", { method: "POST", body: { user_id: Number(f.get("user")), role: f.get("role") } });
@@ -377,16 +376,15 @@ function Access() {
   });
   const revoke = useAction(async (id: number) => {
     await api(`/auth/memberships/${id}`, { method: "DELETE" });
-    setConfirm(null);
     people.reload();
   });
   return (
     <Card title="Who can use this restaurant">
       <Async res={people}>{(rows) => <DataTable rows={rows} rowKey={(p) => p.user_id} caption="People with access" columns={[
         { key: "user_id", label: "User number", align: "right" }, { key: "username", label: "Username" }, { key: "role", label: "Role", value: (p) => words(p.role) },
-        { key: "actions", label: "", value: () => "", render: (p) => p.role === "owner" ? null : confirm === p.user_id ? (
-          <div className="row"><Button variant="danger" busy={revoke.busy} onClick={() => void revoke.go(p.user_id)}>Confirm removal</Button><Button variant="ghost" onClick={() => setConfirm(null)}>Keep</Button></div>
-        ) : <Button variant="danger" onClick={() => setConfirm(p.user_id)}>Remove access…</Button> },
+        { key: "actions", label: "", value: () => "", render: (p) => p.role === "owner" ? null : (
+          <ConfirmButton label="Remove access…" title={`Remove ${p.username}'s access?`} body={`${p.username} will no longer be able to open this restaurant. You can give access again later.`} confirm="Remove access" busy={revoke.busy} onConfirm={() => void revoke.go(p.user_id)} />
+        ) },
       ]} />}</Async>
       {revoke.error && <Notice tone="bad">{revoke.error}</Notice>}
       <h3 style={{ marginTop: 16 }}>Give access</h3>

@@ -2,6 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { api, message, onUnauthorized } from "./api/client";
 import { clearMemo, setMemoScope } from "./lib/memo";
 import type { Me } from "./api/types";
+import { Icon } from "./components/icons";
+import { ThemeSwitch } from "./components/theme";
 import { Button, Field, Loading, Notice } from "./components/ui";
 import { useRoute } from "./lib/hooks";
 import { words } from "./lib/format";
@@ -63,7 +65,12 @@ export function App() {
 }
 
 function Brand() {
-  return <div className="brand">L'Atelier <small>Kitchen operations</small></div>;
+  return (
+    <div className="brand">
+      <span className="brand-mark" aria-hidden="true">L</span>
+      <span className="brand-text">L'Atelier <small>Kitchen operations</small></span>
+    </div>
+  );
 }
 
 function SignIn({ notice, done }: { notice?: string; done: () => Promise<void> }) {
@@ -95,6 +102,7 @@ function SignIn({ notice, done }: { notice?: string; done: () => Promise<void> }
   }
   return (
     <div className="auth">
+      <div className="auth-tools"><ThemeSwitch /></div>
       <form className="card" onSubmit={submit} aria-labelledby="auth-title">
         <Brand />
         <h1 id="auth-title">{mode === "in" ? "Sign in" : "Create an account"}</h1>
@@ -125,6 +133,7 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   const items = useMemo(() => allowed(role), [role]);
   const [route, go] = useRoute();
   const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
   const page = items.some((i) => i.id === route) ? route : home(role);
   const title = useRef<string>("");
@@ -156,19 +165,20 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   }
   const groups = [...new Set(items.map((i) => i.group))];
   const Module = MODULE[page];
+  const here = items.find((i) => i.id === page);
   return (
     <SessionContext.Provider value={session}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("page-title")?.focus(); }}>Skip to content</a>
       <div className="topbar">
         <Brand />
-        <Button aria-expanded={drawer} aria-controls="sidebar" onClick={() => setDrawer(!drawer)}>Menu</Button>
+        <Button aria-expanded={drawer} aria-controls="sidebar" onClick={() => setDrawer(!drawer)}><Icon name="menuIcon" />Menu</Button>
       </div>
-      <div className="shell">
+      <div className={"shell" + (collapsed ? " collapsed" : "")}>
         <nav id="sidebar" className={"sidebar" + (drawer ? " open" : "")} aria-label="Main">
           <Brand />
           {me.memberships.length > 0 && (
-            <label className="field">
-              <span className="sr-only">Restaurant</span>
+            <label className="restaurant-pick">
+              <span className="label" aria-hidden="true">Restaurant</span>
               <select value={current?.id ?? ""} onChange={(e) => void choose(Number(e.target.value))} aria-label="Restaurant">
                 {!current && <option value="">Choose a restaurant</option>}
                 {me.memberships.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -180,22 +190,37 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
             <div className="nav-group" key={group}>
               <h2>{group}</h2>
               {items.filter((i) => i.group === group).map((i) => (
-                <a key={i.id} className="nav-link" href={"#/" + i.id} aria-current={i.id === page ? "page" : undefined} onClick={() => { go(i.id); setDrawer(false); }}>{i.label}</a>
+                <a key={i.id} className="nav-link" href={"#/" + i.id} title={collapsed ? i.label : undefined} aria-current={i.id === page ? "page" : undefined}
+                  onClick={() => { go(i.id); setDrawer(false); }}><Icon name={i.id} /><span className="nav-label">{i.label}</span></a>
               ))}
             </div>
           ))}
           <div className="bottom">
-            <div className="who">{me.username}{role ? ` · ${words(role)}` : ""}</div>
-            <Button onClick={() => void logout()}>Sign out</Button>
+            <Button className="collapse-btn" aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Expand the menu" : undefined}>
+              <Icon name={collapsed ? "expand" : "collapse"} /><span className="collapse-text">Collapse menu</span>{collapsed && <span className="sr-only">Expand menu</span>}
+            </Button>
           </div>
         </nav>
         <main id="main">
-          {route && !known && route !== page && <Notice tone="warn">That page is not available for your role. Showing your start page instead.</Notice>}
-          {!current && me.memberships.length > 0 && <Notice tone="info">Choose a restaurant in the menu to see its records.</Notice>}
-          <Suspense fallback={<Loading />}>
-            {/* Remount every page when the restaurant changes, so nothing from the previous restaurant stays on screen. */}
-            <Module key={`${current?.id ?? 0}:${page}`} route={page} />
-          </Suspense>
+          <header className="appbar">
+            <div className="crumbs">{current ? <span>{current.name}</span> : null}{here && <>{here.group !== here.label && <><span aria-hidden="true">/</span><span>{here.group}</span></>}<span aria-hidden="true">/</span><strong>{here.label}</strong></>}</div>
+            <div className="appbar-tools">
+              <ThemeSwitch />
+              <div className="profile">
+                <span className="avatar" aria-hidden="true">{me.username.slice(0, 1).toUpperCase()}</span>
+                <span className="profile-text"><strong>{me.username}</strong><span>{role ? words(role) : "No restaurant"}</span></span>
+              </div>
+              <Button variant="ghost" onClick={() => void logout()} title="Sign out"><Icon name="signout" /><span>Sign out</span></Button>
+            </div>
+          </header>
+          <div className="content">
+            {route && !known && route !== page && <Notice tone="warn">That page is not available for your role. Showing your start page instead.</Notice>}
+            {!current && me.memberships.length > 0 && <Notice tone="info">Choose a restaurant in the menu to see its records.</Notice>}
+            <Suspense fallback={<Loading />}>
+              {/* Remount every page when the restaurant changes, so nothing from the previous restaurant stays on screen. */}
+              <Module key={`${current?.id ?? 0}:${page}`} route={page} />
+            </Suspense>
+          </div>
         </main>
       </div>
     </SessionContext.Provider>

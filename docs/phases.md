@@ -1668,6 +1668,31 @@ The 9F results above are kept as they were. The results below are new.
   - Live database: checksum identical before and after (37 tables, `bfc00349…`).
 - **Local demonstration.** The API on 127.0.0.1:8000 was restarted on this branch, and the dev frontend runs on http://127.0.0.1:5173. The sign-in page was checked through the proxy at 1440 and 390 px. Signed-in pages were not opened against the live restaurant, because that needs a real account's password. Streamlit on 8501 was left running.
 
+### 9.2: visual redesign and dark mode, 2026-12-22
+
+The results for 9F and 9.1 above are kept as they were. The results below are new. No API, database or AI code changed.
+
+- **Design system.** Tokens as CSS variables for light (warm ivory, charcoal) and dark (charcoal, graphite), a copper accent, and emerald, amber and red for state. Cards, tables, forms, tabs, badges, notices, charts, dialogs and loading placeholders all use them.
+- **Themes.** Light, Dark and System, in the top bar and on the sign-in screen. The theme is set before the first paint by a same-origin script. Only the preference is stored.
+- **Navigation.** Six groups (Overview; Operations; Intelligence and analytics; Knowledge and AI; Planning and simulation; Administration) with icons and an active marker. The sidebar collapses to icons. The top bar shows where you are, the theme, the user and role, and Sign out. Roles and restaurant isolation are unchanged.
+- **Overview.** KPI cards, frequent tasks, recorded weekly demand, kitchen stations, low stock, staffing, recent orders, and alerts and proposals waiting for review. All of it is API data, labelled recorded, synthetic or recommendation.
+- **AI Manager.** Grouped suggested questions (each checked to be understood by the rules), Markdown answers, agent chips, recommendations set apart, and whether rules or the model read the question.
+- **Kitchen tickets.** Status, time placed, item count and each dish with its quantity.
+- **Confirmation dialogs** for deleting a memory and removing access.
+- **Verification:**
+  - Frontend: typecheck, lint, 34 Vitest tests (30 before) and the build pass. The main bundle is 244 kB (77 kB gzip), the stylesheet 25 kB (6 kB gzip).
+  - Browser, one complete run on a fresh throwaway stack: 57 of 57, the 46 earlier checks plus 11 new ones:
+    - the dark theme kept after a reload, and already set when HTML parsing finished;
+    - System following the device's setting live, and storing nothing;
+    - 15 colour pairs at WCAG AA in each theme;
+    - a theme switch leaving a scheduling result and form in place;
+    - Overview, AI Manager, Kitchen, Inventory and Scheduling in both themes at 1440, 1280, 820 and 390 px with no sideways scrolling or clipped text;
+    - all 19 pages in both themes with no error and no sideways scrolling;
+    - the collapsible sidebar.
+  - One earlier run failed one check: the menu check looked for "Per portion", and table headers had been made uppercase. Headers keep their written case now.
+  - Screenshots of both themes at desktop and phone size were inspected, and the defects found were fixed before the final run: an orphaned KPI card, a repeated breadcrumb, cramped kitchen figures and misaligned form fields.
+  - Live database: the checksum was identical before and after the final browser run (`d77de87…`). It differs from the 9.1 value (`bfc00349…`) because of four order status changes made through the live web app at 14:13 by the restaurant's owner account: orders 3 and 4 started or completed, order 5 cancelled (out of stock). The browser checks only use the throwaway API on port 8010.
+
 ### Limits
 
 - Not deployed. Caddy, the container files and the production environment have not run anywhere.
@@ -1675,4 +1700,5 @@ The 9F results above are kept as they were. The results below are new.
 - The coverage gaps against Streamlit are listed in [frontend.md](frontend.md). Streamlit stays as the fallback.
 - A cold Ollama model takes longer to load than the assistant's 8 s wait, so the first unclear question after a restart falls back to rules and says so.
 - Kept page state is lost on a full page reload.
+- Contrast was measured for the shared colour tokens, not for every element. No screen-reader session was recorded.
 - Remote CI has not run for this phase.

@@ -14,7 +14,16 @@ const source = files(join(__dirname, "..")).map((path) => [path, readFileSync(pa
 
 describe("frontend source", () => {
   it("keeps no session or data in browser storage and writes nothing to the console", () => {
-    for (const [path, text] of source) expect(text, path).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|console\.\w/);
+    for (const [path, text] of source) {
+      // The colour theme preference is the one exception, in one file, under one key.
+      const checked = path.endsWith(join("lib", "theme.ts")) ? text.replace(/window\.localStorage\.(setItem|removeItem)\(THEME_KEY(, pref)?\)/g, "") : text;
+      expect(checked, path).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie|console\.\w/);
+    }
+  });
+  it("public/theme.js reads only the theme preference", () => {
+    const script = readFileSync(join(__dirname, "..", "..", "public", "theme.js"), "utf8");
+    expect(script.match(/localStorage\.\w+\([^)]*\)/g)).toEqual(['localStorage.getItem("latelier-theme")']);
+    expect(script).not.toMatch(/sessionStorage|cookie|fetch|XMLHttpRequest/);
   });
   it("sends no bearer token and calls only its own origin", () => {
     for (const [path, text] of source) {

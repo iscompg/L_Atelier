@@ -181,6 +181,7 @@ that call the real model.
 
 Phase 9, checked on 2026-12-22, on `phase-9-professional-frontend`. Details are in [docs/phases.md](docs/phases.md#phase-9-professional-frontend).
 
+- Phase 9.2, the same day: visual redesign with light, dark and system themes, icon navigation, a new Overview and AI Manager layout. Frontend: typecheck, lint, 34 Vitest tests and the build pass. Browser: 57 of 57, including both themes at 1440, 1280, 820 and 390 px and WCAG AA colour checks.
 - Phase 9.1, the same day: kitchen tickets list dishes, the planning pages keep their form and result, and a model-read AI answer was checked. Frontend: typecheck, lint, 30 Vitest tests and the build pass. Browser: 46 of 46. Targeted API tests: 31 passed.
 - Phase 9F: frontend typecheck, lint, 25 Vitest tests and the production build passed.
 - Browser: 38 of 38 checks passed in headless Chrome against a throwaway API (`frontend/e2e`), covering roles, tenant isolation, session expiry, sign-out, outage, the AI pages, scheduling with review, and tablet and phone layouts. The live tables were byte-identical before and after.
