@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { api, type S } from "../api/client";
 import type { AgentCard } from "../api/types";
 import { DataTable } from "../components/table";
@@ -47,7 +47,7 @@ function Manager() {
   const send = (q: string) => { const question = q.trim(); if (!question || ask.busy) return; setText(""); void ask.go(question.slice(0, 2000)); };
   const last = turns.at(-1)?.answer;
   return (
-    <Page title="AI Manager" intro="Ask about orders, stock, the kitchen, staff, sales and demand. Answers are written from the restaurant's records, with the evidence shown. The assistant does not change any record."
+    <Page title="Ask L'Atelier" intro="Ask about orders, stock, the kitchen, staff, sales and expected sales. Each answer starts with what is happening and what you could do, then the evidence. L'Atelier never changes a record or acts on its own."
       actions={turns.length > 0 && <Button variant="ghost" onClick={() => setTurns([])} disabled={ask.busy}>New conversation</Button>}>
       <AiStatus />
       <div className="chat" aria-live="polite">
@@ -68,7 +68,7 @@ function Manager() {
               <div className="turn assistant"><Notice tone="bad" title="No answer.">{t.error} Nothing was changed. You can ask again.</Notice></div>
             ) : (
               <div className="turn assistant" aria-busy="true">
-                <div className="speaker"><span className="avatar" aria-hidden="true">AI</span>AI Manager</div>
+                <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
                 <div className="thinking"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Reading the records. This can take up to a minute when the local model is used.</div>
               </div>
             )}
@@ -78,11 +78,11 @@ function Manager() {
       </div>
       <form className="composer" onSubmit={(e: FormEvent) => { e.preventDefault(); send(text); }}>
         <label className="sr-only" htmlFor="question">Question</label>
-        <textarea id="question" rows={2} maxLength={2000} value={text} placeholder="Ask the AI Manager" onChange={(e) => setText(e.target.value)}
+        <textarea id="question" rows={2} maxLength={2000} value={text} placeholder="Ask L'Atelier" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
         <div className="stack" style={{ gap: 4 }}>
           <Button variant="primary" type="submit" busy={ask.busy} disabled={!text.trim()}>Ask</Button>
-          <label className="check" style={{ fontSize: ".8rem" }}><input type="checkbox" checked={memory} onChange={(e) => setMemory(e.target.checked)} />Use approved memory</label>
+          <label className="check" style={{ fontSize: ".8rem" }}><input type="checkbox" checked={memory} onChange={(e) => setMemory(e.target.checked)} />Use saved preferences</label>
         </div>
       </form>
     </Page>
@@ -97,31 +97,47 @@ function AiStatus() {
   return null;
 }
 
+/**
+ * One answer, summary first: what is happening, what you could do, how sure it is, then the supporting evidence.
+ * Agents, tools, model details and the recorded execution steps are kept in a collapsed advanced section.
+ */
 function Reply({ answer }: { answer: Answer }) {
   const [label, tone] = COMPLETION[answer.completion] ?? [words(answer.completion), "neutral" as Tone];
   const kinds = new Set(answer.facts.map((f) => factKind(f.kind)));
   const ran = answer.participants.filter((p) => p.status !== "not_required");
+  const missing = answer.parts.flatMap((p) => p.missing);
+  const id = useId();
+  const sure = [
+    ...(answer.completion === "complete" ? [] : [`${label}.`]),
+    ...(kinds.has("forecast") ? ["Some figures are expected sales: estimates with a range, not records."] : []),
+    ...(kinds.has("simulated") ? ["Some figures come from the Restaurant Simulator, run on a copy of the records."] : []),
+    ...missing.map((m) => `Not in the records: ${m}`),
+    ...answer.limitations,
+  ];
   return (
     <div className="turn assistant">
       <div className="turn-head">
-        <div className="speaker"><span className="avatar" aria-hidden="true">AI</span>AI Manager</div>
+        <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
         <Badge tone={tone}>{label}</Badge>{[...kinds].map((k) => <Kind key={k} kind={k} />)}{answer.recommendations.length > 0 && <Kind kind="recommendation" />}
-        <span className="muted" style={{ fontSize: ".78rem", marginLeft: "auto" }} title="Fixed rules read clear wording; the local model reads the rest.">
-          {answer.understood_by === "model" ? "Read by the local model" : answer.understood_by === "rules" ? "Read by fixed rules" : "Not understood"}</span>
       </div>
       <AnswerText text={answer.reply} />
-      {ran.length > 0 && (
-        <div className="agents" aria-label="Agents that took part">
-          {ran.map((p) => <span key={p.agent} className={`agent-chip tone-${AGENT_TONE[p.status] ?? "neutral"}`} title={p.tasks.join("; ")}>{words(p.agent)} · {AGENT_STATE[p.status] ?? words(p.status)}</span>)}
-        </div>
-      )}
-      {answer.parts.some((p) => p.missing.length) && <Notice tone="warn" title="Not available in the records"><List items={answer.parts.flatMap((p) => p.missing)} /></Notice>}
       {answer.recommendations.length > 0 && (
-        <div className="recs"><strong>Recommendations for you to review</strong><List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(evidence {r.evidence_index + 1})</span></>)} /></div>
+        <section className="recs" aria-labelledby={id + "todo"}>
+          <h3 id={id + "todo"} className="answer-head">What you could do</h3>
+          <List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(evidence {r.evidence_index + 1})</span></>)} />
+          <p className="muted" style={{ margin: "6px 0 0", fontSize: ".82rem" }}>Suggestions only. Nothing is carried out unless a person decides to; decisions are recorded under Alerts & Approvals → Review and Approve.</p>
+        </section>
       )}
-      {answer.approved_context.length > 0 && <Notice tone="info" title="Approved memory used"><List items={answer.approved_context.map((m) => `${words(String(m.kind))}: ${String(m.text)}`)} /></Notice>}
+      {sure.length > 0 && (
+        <section aria-labelledby={id + "sure"}>
+          <h3 id={id + "sure"} className="answer-head">How sure this is</h3>
+          <List items={sure} />
+        </section>
+      )}
+      {answer.approved_context.length > 0 && <Notice tone="info" title="Saved preferences used"><List items={answer.approved_context.map((m) => `${words(String(m.kind))}: ${String(m.text)}`)} /></Notice>}
+      <Evidence items={answer.evidence} />
       {answer.facts.length > 0 && (
-        <details><summary>Facts behind the answer ({answer.facts.length})</summary>
+        <details><summary>Figures behind the answer ({answer.facts.length})</summary>
           <DataTable rows={answer.facts} rowKey={(_, i) => i} caption="Facts" pageSize={10} columns={[
             { key: "kind", label: "Type", render: (f) => <span className="row"><Kind kind={factKind(f.kind)} />{words(f.kind)}</span> },
             { key: "subject", label: "About" },
@@ -130,18 +146,22 @@ function Reply({ answer }: { answer: Answer }) {
           ]} />
         </details>
       )}
-      <Evidence items={answer.evidence} />
-      <details><summary>How this was answered ({ran.length} {ran.length === 1 ? "agent" : "agents"}, {num(answer.elapsed_ms / 1000, 1)} s)</summary>
+      <details className="advanced"><summary>How we found your answer (advanced: {ran.length} {ran.length === 1 ? "agent" : "agents"}, {num(answer.elapsed_ms / 1000, 1)} s)</summary>
         <div className="stack">
+          {ran.length > 0 && (
+            <div className="agents" aria-label="Agents that took part">
+              {ran.map((p) => <span key={p.agent} className={`agent-chip tone-${AGENT_TONE[p.status] ?? "neutral"}`} title={p.tasks.join("; ")}>{words(p.agent)} · {AGENT_STATE[p.status] ?? words(p.status)}</span>)}
+            </div>
+          )}
           {answer.parts.map((p, i) => <div key={i}><strong>{p.text}</strong> <span className="muted">read as {words(p.topic)}{p.when ? `, ${p.when}` : ""}: {words(p.status)}</span></div>)}
           {ran.length > 0 && <DataTable rows={ran} rowKey={(p) => p.agent} caption="Agents that took part" columns={[
             { key: "agent", label: "Agent", render: (p) => words(p.agent) }, { key: "status", label: "Status", render: (p) => AGENT_STATE[p.status] ?? words(p.status) },
             { key: "tasks", label: "Task", value: (p) => p.tasks.join("; ") }, { key: "tools", label: "Reports read", value: (p) => p.tools.join(", ") },
             { key: "evidence", label: "Evidence", align: "right", value: (p) => p.evidence.length }, { key: "elapsed_ms", label: "Time", align: "right", render: (p) => `${num(p.elapsed_ms, 0)} ms` },
           ]} />}
-          {[["Conflicts between departments", answer.conflicts], ["Corrections", answer.revisions], ["Checks", answer.checks], ["Notes", answer.limitations]].map(([title, items]) =>
+          {[["Conflicts between departments", answer.conflicts], ["Corrections", answer.revisions], ["Checks", answer.checks]].map(([title, items]) =>
             (items as string[]).length > 0 && <div key={title as string}><strong>{title as string}</strong><List items={items as string[]} /></div>)}
-          <p className="muted" style={{ margin: 0 }}>Question understood by {answer.understood_by === "model" ? "the local model" : answer.understood_by === "rules" ? "fixed rules" : "neither rules nor model"}. Model calls: {answer.model_calls}. The steps below are the recorded execution steps, not model reasoning.</p>
+          <p className="muted" style={{ margin: 0 }}>Question understood by {answer.understood_by === "model" ? "the local model" : answer.understood_by === "rules" ? "fixed rules" : "neither rules nor model"}. Model calls: {answer.model_calls}. The steps below are the recorded execution steps (agent execution trace), not model reasoning.</p>
           <Trace events={answer.agent_trace} />
         </div>
       </details>
@@ -152,7 +172,7 @@ function Reply({ answer }: { answer: Answer }) {
 function Evidence({ items }: { items: S["Evidence"][] }) {
   if (!items.length) return null;
   return (
-    <details><summary>Evidence ({items.length})</summary>
+    <details><summary>Sources and evidence ({items.length})</summary>
       <ol className="list">
         {items.map((e, i) => (
           <li key={i}><span className="muted">{e.source}</span>: {e.detail}
@@ -171,13 +191,13 @@ function Trace({ events }: { events: { node: string; outcome: string; tool: stri
   ]} />;
 }
 
-/* Agent workspace: what each agent may do, direct questions to one specialist or the manager, and collaborative planning. */
+/* Smart Planning (technical name: agent workspace, multi-agent collaboration): what each agent may do, direct questions to one specialist or the manager, and collaborative planning. */
 
 function Workspace() {
   const [tab, setTab] = useState<"agents" | "ask" | "collaborate">("agents");
   const agents = useResource("agents", () => api<AgentCard[]>("/agents"));
   return (
-    <Page title="Agent workspace" intro="The Manager, Inventory, Kitchen, Staff and Demand agents. Each reads only its own reports; none of them changes records. Plans go to a person for review.">
+    <Page title="Smart Planning" intro="Specialists for the kitchen, stock, staff and expected sales work out a plan together. Each reads only its own reports and none changes a record; every plan waits for a person under Review and Approve.">
       <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "agents", label: "Agents" }, { id: "ask", label: "Ask an agent" }, { id: "collaborate", label: "Collaborative planning" }]} />
       {tab === "agents" && <Async res={agents}>{(list) => (
         <Grid min={300}>
@@ -250,7 +270,7 @@ function Collaborate() {
   const submit = useAction(async (p: S["CandidatePlan"]) => {
     if (!result) return;
     const made = await api<{ proposal: number }>("/monitor/plans", { method: "POST", body: { work: result.work, plan: p.key, fingerprint: p.fingerprint }, timeoutMs: 45_000 });
-    setSent((s) => ({ ...s, [p.key]: `Proposal ${made.proposal} is waiting for review in Operations center.` }));
+    setSent((s) => ({ ...s, [p.key]: `Proposal ${made.proposal} is waiting under Alerts & Approvals → Review and Approve.` }));
   });
   const cite = (ids: number[]) => ids.map((i) => i + 1).join(", ") || "–";
   return (
@@ -266,7 +286,7 @@ function Collaborate() {
       {result && result.status !== "planned" && <Notice tone="info">{result.reply}</Notice>}
       {result && result.status === "planned" && (
         <Card title="Candidate plans" actions={<Kind kind="recommendation" />}>
-          <p className="muted" style={{ marginTop: 0 }}>Objective: {words(result.work.objective)} (from {result.objective_source}) · {result.rounds} revision rounds. Nothing starts until a person approves a plan in Operations center.</p>
+          <p className="muted" style={{ marginTop: 0 }}>Objective: {words(result.work.objective)} (from {result.objective_source}) · {result.rounds} revision rounds. Nothing starts until a person approves a plan under Alerts & Approvals.</p>
           {result.unknowns.length > 0 && <Notice tone="warn" title="Not recorded, so not checked"><List items={result.unknowns} /></Notice>}
           <Tabs label="Planning detail" value={tab} onChange={setTab} tabs={[
             { id: "plans", label: `Plans (${result.plans.length})` }, { id: "conflicts", label: `Conflicts (${result.conflicts.length})` }, { id: "proposals", label: "Proposals" },

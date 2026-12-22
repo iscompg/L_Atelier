@@ -50,7 +50,7 @@ function Overview() {
         <a href="#/orders"><Icon name="orders" />Take an order</a>
         <a href="#/kitchen"><Icon name="kitchen" />Kitchen tickets</a>
         <a href="#/inventory"><Icon name="inventory" />Record a delivery</a>
-        <a href="#/assistant"><Icon name="assistant" />Ask the AI Manager</a>
+        <a href="#/assistant"><Icon name="assistant" />Ask L'Atelier</a>
         <a href="#/scheduling"><Icon name="scheduling" />Compare schedules</a>
       </nav>
       <div className="split">
@@ -58,10 +58,10 @@ function Overview() {
           <Async res={demand} label="Loading the sales history">
             {(rows) => {
               const last = [...rows].sort((a, b) => a.period_start.localeCompare(b.period_start)).slice(-16);
-              return last.length < 2 ? <Empty>Not enough sales history for a trend. Import sales under Setup & data.</Empty> : (
+              return last.length < 2 ? <Empty>Not enough sales history for a trend. Import sales under Restaurant Data.</Empty> : (
                 <>
                   <Lines label="Units sold per week in the imported sales history" yLabel="units per week" series={[{ name: "Units sold", tone: "a", points: last.map((r) => ({ x: r.period_start, y: r.units })) }]} />
-                  <p className="muted" style={{ margin: "6px 0 0", fontSize: ".84rem" }}>The last {last.length} recorded weeks, {day(last[0].period_start)} to {day(last.at(-1)!.period_start)}. Forecasts are under <a href="#/forecasting">Demand forecasting</a>.</p>
+                  <p className="muted" style={{ margin: "6px 0 0", fontSize: ".84rem" }}>The last {last.length} recorded weeks, {day(last[0].period_start)} to {day(last.at(-1)!.period_start)}. Forecasts are under <a href="#/forecasting">Expected Sales</a>.</p>
                 </>
               );
             }}
@@ -183,7 +183,7 @@ function Orders() {
       {canCreate && (
         <Card title="New order">
           <Async res={menu} label="Loading the menu">
-            {(items) => items.length === 0 ? <Empty>The menu has no dishes yet. Add them under Setup & data.</Empty> : (
+            {(items) => items.length === 0 ? <Empty>The menu has no dishes yet. Add them under Restaurant Data.</Empty> : (
               <form className="stack" onSubmit={(e) => { e.preventDefault(); setDone(null); void place.go(); }}>
                 <div className="tickets">
                   {items.map((m) => (
@@ -432,7 +432,7 @@ function Menu() {
   const station = (id: number | null) => (id === null ? "–" : stations.data?.records.find((s) => s.id === id)?.name ?? `Station ${id}`);
   const source = (r?: { source: string }) => r && <Kind kind={r.source === "synthetic" ? "synthetic" : "observed"} />;
   return (
-    <Page title="Menu & recipes" intro="Dishes, what goes into them, where they are prepared and who supplies the ingredients. Change these under Setup & data by importing an updated file.">
+    <Page title="Menu" intro="Dishes, what goes into them, where they are prepared and who supplies the ingredients. Change these under Restaurant Data by importing an updated file.">
       <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "menu", label: "Menu" }, { id: "recipes", label: "Recipes" }, { id: "stations", label: "Stations" }, { id: "suppliers", label: "Suppliers" }, { id: "tables", label: "Tables" }]} />
       {tab === "menu" && <Card><Async res={menu}>{(rows) => <DataTable rows={rows} rowKey={(r) => r.id} caption="Menu" search={(r) => r.name} empty="No dishes yet." columns={[
         { key: "name", label: "Dish" }, { key: "price_paise", label: "Price", align: "right", render: (r) => paise(r.price_paise) }, { key: "prep_minutes", label: "Preparation", align: "right", render: (r) => minutes(r.prep_minutes) },
@@ -459,7 +459,7 @@ function Staff() {
   const shifts = useResource("shifts", () => api<Records<PlannedShift>>("/operations/shifts"));
   const name = (id: number) => staff.data?.find((s) => s.id === id)?.name ?? `Staff ${id}`;
   return (
-    <Page title="Staff" intro="The roster, who is available now and the planned shifts. To give someone access to this app, use Account & access.">
+    <Page title="Team" intro="The roster, who is available now and the planned shifts. To give someone access to this app, use Settings → Account & Access.">
       <Card title="Cover by role and shift" actions={<Kind kind="synthetic" />}>
         <Async res={cover}>{(rows) => <DataTable rows={rows} rowKey={(r, i) => `${r.role}-${i}`} caption="Cover by shift" empty="No shifts planned." columns={[
           { key: "role", label: "Role", render: (r) => words(r.role) }, { key: "starts_at", label: "From", render: (r) => dateTime(r.starts_at) }, { key: "ends_at", label: "To", render: (r) => dateTime(r.ends_at) },

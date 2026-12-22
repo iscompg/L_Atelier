@@ -126,7 +126,9 @@ async function check(name, run) {
 
 async function signIn(who) {
   await page.load("/");
-  await page.waitText("Sign in");
+  await page.waitText("Sign in|Sign out");
+  // A check that failed while signed in leaves its session; end it here so one failure does not fail every later check.
+  if (await js("!!__t.button('Sign out')")) await signOut();
   await js(HELPERS);
   await page.fill("Username", info.users[who].username);
   await page.fill("Password", info.users[who].password);
@@ -229,25 +231,28 @@ await check("forecasting with too little history explains what is missing", asyn
   await page.waitText("Not enough data for a forecast|No history recorded", 120000);
   await page.shot("desktop-forecasting-insufficient");
 });
-await check("AI Manager answers from the records with evidence and recorded steps", async () => {
+await check("Ask L'Atelier answers summary first, with evidence, and keeps the recorded steps in a closed advanced section", async () => {
   await page.go("/assistant");
   await page.waitText("Try one of these");
   await page.fill("Question", "Which ingredients should we reorder?");
-  await page.click("Ask");
-  await page.waitText("How this was answered", 180000);
+  await js(`document.querySelector("#question").form.requestSubmit()`); // "Ask" alone would also match the Ask L'Atelier menu link
+  await page.waitText("How we found your answer", 180000);
   const t = await page.text();
   if (!/Complete|Partly answered|Not in the records/.test(t)) throw new Error("no completion badge");
+  const closed = await js(`[...document.querySelectorAll('details.advanced')].at(-1).open === false`);
+  const first = await js(`(() => { const turn = [...document.querySelectorAll('.turn.assistant')].at(-1); return turn.querySelector('.reply') === turn.querySelector('.reply, details, section, .notice'); })()`);
+  if (!closed || !first) throw new Error(JSON.stringify({ closed, summaryFirst: first }));
   await page.shot("desktop-assistant");
-  return (t.match(/How this was answered \([^)]+\)/) ?? [""])[0] + "; evidence shown: " + /Evidence \(\d+\)/.test(t);
+  return (t.match(/How we found your answer \([^)]+\)/) ?? [""])[0] + "; evidence shown: " + /Sources and evidence \(\d+\)/.test(t) + "; summary first, advanced closed";
 });
 await check("agent workspace lists the agents from the API", async () => {
   await page.go("/agents");
   await page.waitText("Reports it reads");
   return (await js(`document.querySelectorAll('.card h2').length`)) + " agent cards";
 });
-await check("operations center: monitoring settings are saved (proposals need them)", async () => {
+await check("Alerts & Approvals: Smart Alert settings are saved (suggestions need them)", async () => {
   await page.go("/operations");
-  await page.waitText("Monitoring settings");
+  await page.waitText("Smart Alert settings");
   await page.click("Save settings");
   return await page.outcome("Settings saved");
 });
@@ -260,7 +265,7 @@ await check("collaborative planning: plans, then one sent for human review", asy
   await page.waitText("Candidate plans|no open|No open|nothing", 180000);
   if (await js(`!!__t.button('Submit for human review')`)) {
     await page.click("Submit for human review");
-    return await page.outcome("Proposal \\d+ is waiting for review");
+    return await page.outcome("Proposal \\d+ is waiting under Alerts & Approvals");
   }
   return "no feasible plan to submit: " + (await page.text()).slice(0, 120);
 });
@@ -280,7 +285,7 @@ await check("scheduling: results carry their scenario, the simulated label and a
   await sleep(200);
   if (await js(`!!__t.button('Submit for human review')`)) {
     await page.click("Submit for human review");
-    return `${scenario}; ${await page.outcome("Proposal \\d+ is waiting for review")}`;
+    return `${scenario}; ${await page.outcome("Proposal \\d+ is waiting under Alerts & Approvals")}`;
   }
   return scenario + "; every alternative breaks a recorded limit, nothing to send";
 });
@@ -291,7 +296,7 @@ await check("scheduling: changing the form does not relabel the shown result", a
   if (before !== after || !/120 minutes/.test(after ?? "")) throw new Error(`${before} -> ${after}`);
   return after;
 });
-await check("replay of a recorded day explains when timings are missing", async () => { await page.waitText("Replay a recorded day"); await page.waitText("Not enough recorded timings|timed orders"); });
+await check("replay of a recorded day explains when timings are missing", async () => { await page.waitText("Review Past Operations"); await page.waitText("Not enough recorded timings|timed orders"); });
 await check("what-if analysis compares alternatives with no change", async () => {
   await page.go("/what-if");
   await page.waitText("Analyse");
@@ -325,7 +330,7 @@ await check("operations center: approve a pending proposal; the audit log record
 });
 await check("setup: data quality report and an import validated, previewed and saved", async () => {
   await page.go("/setup");
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Data quality and readiness').click()`);
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Data quality').click()`);
   await page.waitText("What the records can support", 60000);
   await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Import data').click()`);
   await page.waitText("Import a dataset");
@@ -362,8 +367,8 @@ await check("knowledge base: upload a document, then find a passage with its cit
 });
 await check("agent memory: a draft waits for approval, then is approved", async () => {
   await page.go("/memory");
-  await page.waitText("New memory");
-  await page.click("New memory");
+  await page.waitText("New preference");
+  await page.click("New preference");
   await page.waitText("Create draft");
   await page.click("Create draft");
   await page.waitText("Draft created");
@@ -373,7 +378,7 @@ await check("agent memory: a draft waits for approval, then is approved", async 
 await check("owner sees who has access", async () => { await page.go("/account"); await page.waitText("Who can use this restaurant"); await page.waitText(info.users.kitchen.username); });
 await check("keyboard: the first Tab reaches the skip link, and tabs move with arrow keys", async () => {
   await page.load("/#/menu");
-  await page.waitText("Menu & recipes");
+  await page.waitText("Dishes, what goes into them");
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   await send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
   if ((await js("document.activeElement.className")) !== "skip") throw new Error("first focus: " + (await js("document.activeElement.outerHTML.slice(0,80)")));
@@ -417,7 +422,8 @@ await check("sign out ends the session on the server too", async () => {
 await check("kitchen staff: kitchen pages only; no order taking; pages outside the role are refused", async () => {
   await signIn("kitchen");
   const links = await js("__t.links()");
-  if (links.includes("Sales") || links.includes("Operations center") || !links.includes("Kitchen")) throw new Error(links.join(","));
+  if (links.includes("Sales") || links.includes("Alerts & Approvals") || links.includes("Platform Administration") || links.includes("Request a Restaurant") || !links.includes("Kitchen")) throw new Error(links.join(","));
+  if ((await statusOf("/platform/restaurants")) !== 403) throw new Error("kitchen reached the platform console");
   await page.go("/orders");
   await page.waitText("Orders");
   if ((await page.text()).includes("New order")) throw new Error("kitchen can take orders");
@@ -437,7 +443,8 @@ await check("kitchen staff can start an order but not cancel one", async () => {
 await check("service staff: orders only; places and cancels an order with a reason", async () => {
   await signIn("service");
   const links = await js("__t.links()");
-  if (links.includes("Kitchen") || links.includes("Inventory")) throw new Error(links.join(","));
+  if (links.includes("Kitchen") || links.includes("Inventory") || links.includes("Platform Administration") || links.includes("Request a Restaurant")) throw new Error(links.join(","));
+  if ((await statusOf("/auth/invitations")) !== 403) throw new Error("service reached invitations");
   await page.waitText("New order");
   await page.click("One more Dal Tadka");
   await page.click("Place order");
@@ -455,7 +462,7 @@ await check("service staff: orders only; places and cancels an order with a reas
 await check("manager: management pages, but access is the owner's", async () => {
   await signIn("manager");
   const links = await js("__t.links()");
-  if (!links.includes("Operations center")) throw new Error(links.join(","));
+  if (!links.includes("Alerts & Approvals") || links.includes("Platform Administration")) throw new Error(links.join(","));
   await page.go("/account");
   await page.waitText("Only the owner can give or remove access");
   const s = await statusOf("/auth/memberships", `{ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ user_id: 1, role: 'manager' }) }`);
@@ -463,36 +470,174 @@ await check("manager: management pages, but access is the owner's", async () => 
   await signOut();
 });
 
-// Registration, a second restaurant and tenant isolation.
-const outsider = { username: "e2e_outsider", password: "outsider-" + Math.random().toString(36).slice(2) + "-pass" };
-await check("a new account with no restaurant sees only account and add-restaurant", async () => {
+// Phase 9.4: controlled restaurant registration, platform administration, invitations and the role matrix.
+const post = (path, body) => statusOf(path, `{ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: ${JSON.stringify(JSON.stringify(body))} }`);
+const matrix = [];
+// The page heading once the page's code has loaded (pages are loaded on demand).
+const heading = async () => { for (let i = 0; i < 60 && !(await js("__t.h1()")); i++) await sleep(150); return js("__t.h1()"); };
+const expect = (who, what, want, got) => { matrix.push({ who, what, want, got, ok: want === got }); if (want !== got) throw new Error(`${who} ${what}: expected ${want}, got ${got}`); };
+const RESTAURANT_DATA = ["/orders", "/menu", "/inventory", "/analytics/summary"];
+let invitedLink, cookLink;
+await check("9.4 sign-in offers no self-registration and the API refuses it", async () => {
   await page.load("/");
-  await page.waitText("Create an account");
-  await page.click("New here? Create an account");
-  await page.fill("Username", outsider.username);
-  await page.fill("Password", outsider.password);
-  await page.fill("Repeat password", outsider.password);
-  await js(`document.querySelector('form').requestSubmit()`);
-  await page.waitText("You have no restaurant yet");
-  return (await js("__t.links()")).join(", ");
+  await page.waitText("Sign in|Sign out");
+  if (await js("!!__t.button('Sign out')")) await signOut();
+  await sleep(300);
+  const offered = await js("document.body.innerText.includes('Create an account')");
+  const s = await post("/auth/register", { username: "e2e_selfmade", password: "self-made-password-123" });
+  expect("anonymous", "sees Create an account", false, offered);
+  expect("anonymous", "POST /auth/register", 403, s);
+  expect("anonymous", "GET /platform/restaurants", 401, await statusOf("/platform/restaurants"));
+  return `register ${s}`;
 });
-await check("tenant isolation: a second restaurant sees none of the first one's records", async () => {
+await check("9.4 outsider (no restaurant): account and request pages only; restaurant data refused; a request waits for approval", async () => {
+  await signIn("outsider");
+  const links = await js("__t.links()");
+  expect("outsider", "navigation", "Account & Access,Request a Restaurant", links.join(","));
+  for (const p of RESTAURANT_DATA) expect("outsider", "GET " + p, 403, await statusOf(p));
+  expect("outsider", "POST /platform/restaurants", 403, await post("/platform/restaurants", { name: "X", location: "X", cuisine: "X", operating_hours: "X", owner: { username: "x" } }));
+  expect("outsider", "POST /auth/restaurant 1", 403, await post("/auth/restaurant", { restaurant_id: 1 }));
+  await page.waitText("New request");
   await page.fill("Name", "Outsider Kitchen");
   await page.fill("Location", "Elsewhere");
   await page.fill("Cuisine", "Test");
   await page.fill("Opening hours", "10:00-22:00");
-  await page.click("Create restaurant");
-  for (let i = 0; i < 100 && (await js("__t.h1()")) !== "Setup & data"; i++) await sleep(150);
-  if ((await js("__t.h1()")) !== "Setup & data") throw new Error("still on " + (await js("__t.h1()")));
+  await page.click("Send request");
+  await page.waitText("waiting for a platform administrator's approval");
+  await page.waitText("Waiting for approval");
+  const me = await js(`fetch('/api/auth/me').then((r) => r.json())`);
+  expect("outsider", "restaurants after request", 0, me.memberships.length);
+  await page.shot("v94-outsider-request");
+  await signOut();
+  return links.join(", ");
+});
+let ownerId;
+await check("9.4 platform administrator: console only, no restaurant records; approves the request, registers restaurants and invites an owner", async () => {
+  await signIn("owner");
+  ownerId = (await js(`fetch('/api/auth/me').then((r) => r.json())`)).id;
+  expect("owner", "GET /platform/restaurants", 403, await statusOf("/platform/restaurants"));
+  expect("owner", "POST /restaurants/2 owner-invitation", 403, await post(`/platform/restaurants/${info.restaurant_b}/owner-invitations`, { username: "e2e_owner" }));
+  expect("owner", "invite another owner", 422, await post("/auth/invitations", { username: "e2e_coowner", role: "owner" }));
+  const own = await js("__t.links()");
+  expect("owner", "sees Platform Administration", false, own.includes("Platform Administration"));
+  await signOut();
+  await signIn("admin");
+  const links = await js("__t.links()");
+  expect("admin", "navigation", "Account & Access,Platform Administration", links.join(","));
+  expect("admin", "landing page", "Platform Administration", await heading());
+  for (const p of RESTAURANT_DATA) expect("admin", "GET " + p, 403, await statusOf(p));
+  expect("admin", "POST /auth/restaurant 1", 403, await post("/auth/restaurant", { restaurant_id: 1 }));
+  await page.waitText("E2E Cafe B");
+  await page.shot("v94-admin-restaurants");
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent.startsWith('Requests')).click()`);
+  await page.waitText("Outsider Kitchen");
+  await page.click("Approve…");
+  await sleep(200);
+  await js(`[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Approve').click()`);
+  await page.waitText("Approved");
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Restaurants').click()`);
+  await page.waitText("Register a restaurant");
+  const register = async (name, owner, existing) => {
+    await page.fill("Name", name);
+    await page.fill("Location", "Elsewhere");
+    await page.fill("Cuisine", "Test");
+    await page.fill("Opening hours", "10:00-22:00");
+    await page.fill("Owner", existing ? "existing" : "invite");
+    await sleep(100);
+    await page.fill(existing ? "Owner's user number" : "Owner's username", owner);
+    await page.click("Register restaurant");
+  };
+  await register("Second Test Kitchen", ownerId, true);
+  await page.waitText("Second Test Kitchen");
+  await register("Invited Kitchen", "e2e_invited", false);
+  await page.waitText("Invitation for e2e_invited");
+  invitedLink = await js(`document.querySelector('input[aria-label="Activation link"]').value`);
+  await page.shot("v94-admin-invitation");
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Administration log').click()`);
+  await page.waitText("Invite owner");
+  const log = await page.text();
+  for (const a of ["Approve request", "Assign owner", "Invite owner"]) if (!log.includes(a)) throw new Error("log lacks " + a);
+  await page.shot("v94-admin-log");
+  await signOut();
+  return `approved the request; Second Test Kitchen for user ${ownerId}; invitation link ${invitedLink.replace(/token=.*/, "token=…")}`;
+});
+await check("9.4 the invited owner activates from the link, completes the details and sees what is missing", async () => {
+  const hash = invitedLink.slice(invitedLink.indexOf("#"));
+  await page.load("/" + hash);
+  await page.waitText("Activate your account");
+  await page.waitText("Invited Kitchen");
+  await page.shot("v94-activate");
+  await page.fill("Choose a password", "invited-owner-pass-123");
+  await page.fill("Repeat password", "invited-owner-pass-123");
+  await page.click("Activate and sign in");
+  await page.waitText("You now have access to Invited Kitchen as owner");
+  await page.click("Open L'Atelier");
+  await page.waitText("Sign out");
+  await page.go("/setup");
+  await page.waitText("Not ready yet");
+  await page.waitText("Still missing");
+  await page.shot("v94-owner-readiness");
+  await page.fill("Opening hours", "09:00-21:00");
+  await page.click("Save details");
+  await page.waitText("Details saved");
+  const reuse = await post("/auth/invitations/inspect", { token: new URLSearchParams(hash.split("?")[1]).get("token") });
+  expect("invited owner", "reuse the invitation link", 404, reuse);
+  await page.go("/account");
+  await page.waitText("Invite someone new");
+  await page.fill("Username for them", "e2e_invited_cook");
+  await page.fill("Role", "kitchen_staff");
+  await page.click("Create invitation");
+  await page.waitText("Invitation for e2e_invited_cook");
+  cookLink = await js(`document.querySelector('input[aria-label="Activation link"]').value`);
+  await signOut();
+  const cook = cookLink.slice(cookLink.indexOf("#"));
+  await page.load("/" + cook);
+  await page.waitText("Kitchen staff");
+  await page.fill("Choose a password", "invited-cook-pass-1234");
+  await page.fill("Repeat password", "invited-cook-pass-1234");
+  await page.click("Activate and sign in");
+  await page.waitText("You now have access to Invited Kitchen as kitchen staff");
+  await page.click("Open L'Atelier");
+  await page.waitText("Sign out");
+  const links = await js("__t.links()");
+  expect("invited cook", "landing page", "Kitchen", await heading());
+  expect("invited cook", "GET /monitor", 403, await statusOf("/monitor"));
+  await signOut();
+  return `reuse gave ${reuse}; cook sees ${links.join(", ")}`;
+});
+await check("tenant isolation: the approved restaurant sees none of the first one's records", async () => {
+  await signIn("outsider");
+  await page.waitText("Outsider Kitchen");
   const orders = await js(`fetch('/api/orders').then(async (r) => [r.status, await r.json()])`);
   const menu = await js(`fetch('/api/menu').then(async (r) => [r.status, await r.json()])`);
   if (orders[0] !== 200 || menu[0] !== 200 || !Array.isArray(orders[1]) || !Array.isArray(menu[1])) throw new Error(JSON.stringify({ orders, menu }));
-  const swap = await statusOf("/auth/restaurant", `{ method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ restaurant_id: 1 }) }`);
-  if (orders[1].length || menu[1].length || swap !== 403) throw new Error(JSON.stringify({ orders: orders[1].length, menu: menu[1].length, swap }));
+  const swap = await post("/auth/restaurant", { restaurant_id: 1 });
+  expect("approved outsider (owner)", "orders of restaurant 1", 0, orders[1].length);
+  expect("approved outsider (owner)", "POST /auth/restaurant 1", 403, swap);
   await page.go("/orders");
   await page.waitText("The menu has no dishes yet");
   await signOut();
   return `orders ${orders[1].length}, menu ${menu[1].length}, switching to restaurant 1 gave ${swap}`;
+});
+await check("9.4 restaurant B owner and manager: their own restaurant only; no administration; restaurant A refused", async () => {
+  await signIn("owner_b");
+  const ownerLinks = await js("__t.links()");
+  expect("owner_b", "landing page", "Overview", await heading());
+  expect("owner_b", "sees Platform Administration", false, ownerLinks.includes("Platform Administration"));
+  expect("owner_b", "POST /auth/restaurant 1", 403, await post("/auth/restaurant", { restaurant_id: 1 }));
+  expect("owner_b", "orders visible from A", 0, (await js(`fetch('/api/orders').then((r) => r.json())`)).length);
+  expect("owner_b", "GET /platform/requests", 403, await statusOf("/platform/requests"));
+  await page.go("/setup");
+  await page.waitText("Not ready yet");
+  await signOut();
+  await signIn("manager_b");
+  const managerLinks = await js("__t.links()");
+  expect("manager_b", "sees Request a Restaurant", false, managerLinks.includes("Request a Restaurant"));
+  expect("manager_b", "POST /auth/invitations", 403, await post("/auth/invitations", { username: "e2e_x", role: "service_staff" }));
+  expect("manager_b", "POST /auth/restaurant 1", 403, await post("/auth/restaurant", { restaurant_id: 1 }));
+  await signOut();
+  writeFileSync(join(outDir, "role-matrix.json"), JSON.stringify(matrix, null, 1));
+  return `${matrix.length} expectations recorded, ${matrix.filter((m) => m.ok).length} met`;
 });
 
 // Phase 9.1: dish lines on tickets, page state kept across navigation and forgotten on restaurant change or sign-out, a model-read question.
@@ -531,7 +676,7 @@ await check("9.1 phone 390px: ticket dish lines readable, no sideways scrolling"
   if (r.overflow > 0 || r.lines.length !== 2 || r.lines.some(([, wide]) => !wide)) throw new Error(JSON.stringify(r));
   return JSON.stringify(r);
 });
-await check("9.1 digital twin keeps its parameters and result after leaving the page", async () => {
+await check("9.1 Restaurant Simulator keeps its parameters and result after leaving the page", async () => {
   await page.load("/#/twin");
   await page.waitText("Simulate");
   await page.fill("Minutes", "90");
@@ -548,7 +693,7 @@ await check("9.1 digital twin keeps its parameters and result after leaving the 
   if (after.minutes !== "90" || after.seeds !== "3" || after.scenario !== before || !/90 minutes/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
   return `form 90 min / 3 seeds and "${before}" (with its open tab) back after visiting Overview`;
 });
-await check("9.1 what-if keeps its question and answer after leaving the page", async () => {
+await check("9.1 Try a Scenario keeps its question and answer after leaving the page", async () => {
   await page.go("/what-if");
   await page.waitText("Analyse");
   await page.fill("Random seeds", "3");
@@ -580,14 +725,10 @@ await check("9.1 scheduling keeps its comparison; an edited form still does not 
   return `edited form (210 min) kept; result still labelled "${before}"`;
 });
 await check("9.1 switching restaurant forgets the other restaurant's results", async () => {
-  await page.go("/new-restaurant");
-  await page.waitText("Add a restaurant");
-  await page.fill("Name", "Second Test Kitchen");
-  await page.fill("Location", "Elsewhere");
-  await page.fill("Cuisine", "Test");
-  await page.fill("Opening hours", "10:00-22:00");
-  await page.click("Create restaurant");
-  for (let i = 0; i < 100 && !(await page.text()).includes("Second Test Kitchen"); i++) await sleep(150);
+  // The platform administrator gave this owner a second restaurant (9.4 check above); switch to it.
+  const second = await js(`[...document.querySelector('select[aria-label="Restaurant"]').options].find((o) => o.textContent.includes('Second')).value`);
+  await js(`(() => { const s = document.querySelector('select[aria-label="Restaurant"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(second)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  for (let i = 0; i < 60 && (await js(`document.querySelector('select[aria-label="Restaurant"]').value`)) !== second; i++) await sleep(150);
   await page.go("/twin");
   await page.waitText("Simulate");
   await sleep(300);
@@ -621,7 +762,7 @@ await check("9.1 sign-out forgets kept results", async () => {
   if (r.minutes !== "120" || r.result) throw new Error(JSON.stringify(r));
   return "same tab, signed in again: defaults, no result";
 });
-await check("9.1 AI Manager: a question the fixed rules miss is read by the local model (Ollama)", async () => {
+await check("9.1 Ask L'Atelier: a question the fixed rules miss is read by the local model (Ollama)", async () => {
   // The assistant waits at most 8 s for the model; a cold Ollama load takes longer (about 22 s measured), so load it first, from Node, not the page.
   const ollama = process.env.OLLAMA_URL ?? "http://127.0.0.1:11434";
   const warm = await fetch(`${ollama}/api/generate`, { method: "POST", body: JSON.stringify({ model: process.env.OLLAMA_MODEL ?? "qwen2.5:3b", prompt: "ok", stream: false, options: { num_predict: 1 } }) }).then((r) => r.ok).catch(() => false);
@@ -644,11 +785,11 @@ await check("9.1 AI Manager: a question the fixed rules miss is read by the loca
   let sawBusy = false;
   await js(`document.querySelector('#question').form.requestSubmit()`);
   for (let i = 0; i < 20 && !sawBusy; i++) { sawBusy = await js(`!!document.querySelector('button[aria-busy="true"], .btn[disabled] .spinner, [aria-busy="true"]')`); await sleep(50); }
-  await page.waitText("How this was answered", 120000);
+  await page.waitText("How we found your answer", 120000);
   await js(`[...document.querySelectorAll('details')].at(-1).open = true`);
   const t = await page.text();
   const by = t.match(/Question understood by ([^.]+)\. Model calls: (\d+)/);
-  const agents = t.match(/How this was answered \(([^)]+)\)/)?.[1];
+  const agents = t.match(/How we found your answer \(advanced: ([^)]+)\)/)?.[1];
   await page.shot("v91-desktop-ai-model");
   if (!by || by[1] !== "the local model" || Number(by[2]) < 1) throw new Error("page shows " + (by?.[0] ?? "no source line"));
   const shown = await js(`(() => { const a = [...document.querySelectorAll('.reply')].at(-1); return { stars: a.textContent.includes('**'), bold: a.querySelectorAll('strong').length,
@@ -725,7 +866,7 @@ await check("9.2 switching theme keeps a scheduling result and form on screen", 
   if (!before || before !== after || (await js("__t.field('Random seeds').value")) !== "5") throw new Error(`${before} -> ${after}`);
   return after;
 });
-const SHOTS = [["overview", "Pending orders"], ["assistant", "What would you like to know|How this was answered"], ["kitchen", "Tickets"], ["inventory", "Record a delivery"], ["scheduling", "Compare strategies"]];
+const SHOTS = [["overview", "Pending orders"], ["assistant", "What would you like to know|How we found your answer"], ["kitchen", "Tickets"], ["inventory", "Record a delivery"], ["scheduling", "Compare strategies"]];
 for (const [label, w, h, mobile] of [["desktop", 1440, 900, false], ["laptop", 1280, 800, false], ["tablet", 820, 1180, true], ["phone", 390, 844, true]]) {
   await check(`9.2 ${label} ${w}px: five core pages in both themes, no sideways scrolling or clipped text`, async () => {
     await viewport(w, h, mobile);
@@ -737,9 +878,9 @@ for (const [label, w, h, mobile] of [["desktop", 1440, 900, false], ["laptop", 1
       for (const [route, ready] of SHOTS) {
         await page.go("/" + route);
         await page.waitText(ready);
-        if (route === "assistant" && !(await js("document.body.innerText.includes('How this was answered')"))) {
+        if (route === "assistant" && !(await js("document.body.innerText.includes('How we found your answer')"))) {
           await js(`(() => { const el = document.querySelector('#question'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, 'Which ingredients should we reorder?'); el.dispatchEvent(new Event('input', { bubbles: true })); el.form.requestSubmit(); })()`);
-          await page.waitText("How this was answered", 120000);
+          await page.waitText("How we found your answer", 120000);
         }
         await sleep(400);
         const r = await js(`({ overflow: document.documentElement.scrollWidth - window.innerWidth,

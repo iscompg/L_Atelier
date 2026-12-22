@@ -88,7 +88,7 @@ function Forecasting() {
   const forecast = useResource(`f${source}|${horizon}|${item}`, () => api<S["Forecast"]>("/forecasts/demand", { query: { source, horizon, item: item || undefined }, timeoutMs: 120_000 }));
   const items = (audit.data?.items ?? []).filter((i) => i.forecast_supported);
   return (
-    <Page title="Demand forecasting" intro="Forecasts of units sold, with ranges, from models checked against held-back history. A forecast is an estimate, not a record.">
+    <Page title="Expected Sales" intro="Expected units sold, with ranges, from models checked against held-back history. A forecast is an estimate, not a record.">
       <Card>
         <div className="form">
           <Field label="Data"><select value={source} onChange={(e) => { setSource(e.target.value as typeof source); setItem(""); }}><option value="sales_history">Imported sales history</option><option value="orders">Orders taken in this app</option></select></Field>

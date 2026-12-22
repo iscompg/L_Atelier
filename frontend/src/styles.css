@@ -69,6 +69,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
 .restaurant-pick span.label { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; color: var(--side-muted); padding-left: 4px; }
 .sidebar select { width: 100%; background: var(--side-hover); color: var(--side-ink); border: 1px solid var(--side-line); }
 .nav-group { display: flex; flex-direction: column; gap: 1px; }
+.nav-group.single + .nav-group.single { margin-top: -13px; }
 .nav-group h2 { font-family: var(--sans); font-size: .66rem; text-transform: uppercase; letter-spacing: .14em; color: var(--side-muted); padding: 10px 12px 4px; font-weight: 600; white-space: nowrap; }
 .nav-link { color: var(--side-ink); text-decoration: none; padding: 8px 12px; border-radius: 9px; font-size: .93rem; display: flex; align-items: center; gap: 12px; position: relative; white-space: nowrap; opacity: .86; }
 .nav-link:hover { background: var(--side-hover); opacity: 1; }
@@ -82,13 +83,14 @@ a { color: var(--accent); text-underline-offset: 2px; }
 .collapse-btn { justify-content: center; }
 .shell.collapsed .nav-label, .shell.collapsed .brand-text, .shell.collapsed .nav-group h2, .shell.collapsed .restaurant-pick, .shell.collapsed .collapse-text { display: none; }
 .shell.collapsed .nav-link { justify-content: center; padding: 10px; }
-.shell.collapsed .nav-group { border-top: 1px solid var(--side-line); padding-top: 6px; }
+.shell.collapsed .nav-group:not(.single) { border-top: 1px solid var(--side-line); padding-top: 6px; }
 .shell.collapsed .brand { justify-content: center; padding: 2px 0; }
 
 .topbar { display: none; }
 .appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(16px, 3vw, 40px); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); position: sticky; top: 0; z-index: 15; backdrop-filter: saturate(1.2) blur(6px); }
 .crumbs { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumbs strong { color: var(--ink); font-weight: 600; }
+.crumb-sep { margin-left: 8px; }
 .appbar-tools { display: flex; align-items: center; gap: 10px; }
 .profile { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 4px; }
 .avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font: 600 .9rem/1 var(--sans); border: 1px solid var(--accent-line); flex: none; }
@@ -180,7 +182,7 @@ input[type="file"] { padding: 6px; }
 label.check { display: flex; gap: 8px; align-items: center; }
 textarea { resize: vertical; }
 .search { max-width: 300px; margin-bottom: 10px; }
-.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
 .tab { font: inherit; font-size: .92rem; background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 14px; cursor: pointer; color: var(--muted); white-space: nowrap; margin-bottom: -1px; }
 .tab:hover { color: var(--ink); }
 .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
@@ -329,3 +331,13 @@ tbody tr:hover { background: var(--surface-2); }
   .feed li { grid-template-columns: 1fr auto; } .feed li > :first-child { display: none; }
 }
 @media print { .sidebar, .topbar, .appbar, .composer { display: none; } .shell { display: block; } body { background: #fff; color: #000; } }
+
+/* Readiness checklist */
+.checklist { list-style: none; margin: 8px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.checklist li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.checklist li .badge { flex: none; min-width: 72px; justify-content: center; }
+
+/* Answers: summary first, then supporting detail */
+.answer-part { margin: 0; }
+.answer-head { font-family: var(--sans); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 0 0 4px; font-weight: 600; }
+details.advanced > summary { color: var(--ink-2); }

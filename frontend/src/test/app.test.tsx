@@ -38,7 +38,7 @@ describe("sign-in and session", () => {
     const links = screen.getAllByRole("link").map((a) => a.textContent);
     expect(links).toContain("Orders");
     expect(links).not.toContain("Inventory");
-    expect(links).not.toContain("Operations center");
+    expect(links).not.toContain("Alerts & Approvals");
     expect(document.cookie).toBe("");
   });
 

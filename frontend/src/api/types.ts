@@ -1,7 +1,7 @@
 /** Shapes of endpoints that declare no response model, as the API returns them. */
 export type Role = "owner" | "manager" | "kitchen_staff" | "service_staff";
 export interface Membership { id: number; name: string; role: Role }
-export interface Me { id: number; username: string; restaurant_id: number | null; memberships: Membership[] }
+export interface Me { id: number; username: string; restaurant_id: number | null; memberships: Membership[]; platform_admin?: boolean }
 export interface Member { user_id: number; username: string; role: Role }
 export interface OrderLine { menu_id: number; name: string | null; quantity: number }
 export interface Order { id: number; created_at: string; status: "pending" | "preparing" | "completed" | "cancelled"; total_paise: number | null; items: OrderLine[] }
@@ -45,3 +45,5 @@ export interface SetupConfig { restaurant: { id: number; name: string; location:
 export interface ImportResult {
   status: string; errors: { row: number; error: string }[]; error_count: number; preview?: Record<string, unknown>[]; added: number; unchanged: number; warnings: string[];
 }
+export interface Readiness { ready: boolean; missing: string[]; items: { key: string; label: string; required: boolean; count: number; ready: boolean; hint: string }[] }
+export interface StaffInvitation { id: number; username: string; role: Role; created_at: string; expires_at: string; accepted_at: string | null; revoked_at: string | null }

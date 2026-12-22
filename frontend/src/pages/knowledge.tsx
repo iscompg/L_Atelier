@@ -40,7 +40,7 @@ function Documents() {
   });
   const uploadError = upload.error ?? null;
   return (
-    <Page title="Knowledge base" intro="Restaurant documents such as SOPs and handover notes. The assistant quotes passages from them with the document and section, and only shows each person the documents they may see.">
+    <Page title="Restaurant Documents" intro="SOPs, handover notes and other documents. Ask L'Atelier quotes passages from them with the document and section, and only shows each person the documents they may see.">
       <Async res={catalog}>
         {(c) => (
           <>
@@ -119,13 +119,13 @@ function Memory() {
   const recover = useAction(async (run: SavedRun) => setRecovered(await api("/ai/recover/" + run.id, { method: "POST", timeoutMs: 180_000 })));
   const goal = (id: string) => records.data?.find((r) => r.id === id)?.text ?? "Goal no longer available";
   return (
-    <Page title="Agent memory" intro="Preferences, goals, decisions and feedback the agents may take into account. Each one is a fixed sentence, expires, and is used only once a manager approves it. Editing an approved memory sends it back for approval."
-      actions={<Button variant="primary" onClick={() => { setEditing("new"); setNotice(null); }}>New memory</Button>}>
+    <Page title="Saved Preferences" intro="Preferences, goals, decisions and feedback that Ask L'Atelier and Smart Planning may take into account. Each one is a fixed sentence, expires, and is used only once a manager approves it. Editing an approved memory sends it back for approval."
+      actions={<Button variant="primary" onClick={() => { setEditing("new"); setNotice(null); }}>New preference</Button>}>
       {notice && <Notice tone="good">{notice}</Notice>}
       {editing && options.data && <MemoryForm key={editing === "new" ? "new" : editing.id} options={options.data} row={editing === "new" ? null : editing} done={(text) => { setEditing(null); setNotice(text); records.reload(); }} cancel={() => setEditing(null)} />}
       <Card title="Memories">
         <Async res={records}>{(rows) => (
-          <DataTable rows={rows} rowKey={(r) => r.id} caption="Memories" search={(r) => `${r.text} ${r.kind}`} empty="No memories recorded." columns={[
+          <DataTable rows={rows} rowKey={(r) => r.id} caption="Saved preferences" search={(r) => `${r.text} ${r.kind}`} empty="No preferences saved." columns={[
             { key: "text", label: "Memory" }, { key: "kind", label: "Type", render: (r) => words(r.kind) }, { key: "audience", label: "Visible to", render: (r) => AUDIENCE[r.audience] ?? r.audience },
             { key: "state", label: "State", value: (r) => (r.expired ? 2 : r.approved_at ? 0 : 1), render: (r) => r.expired ? <Badge tone="neutral">Expired</Badge> : r.approved_at ? <Badge tone="good">Approved</Badge> : <Badge tone="warn">Awaiting approval</Badge> },
             { key: "expires_at", label: "Expires", render: (r) => dateTime(r.expires_at) },
@@ -134,26 +134,26 @@ function Memory() {
                 <Button onClick={() => { setEditing(r); setNotice(null); }}>Edit</Button>
                 {lead && !r.approved_at && !r.expired && <Button busy={act.busy} onClick={() => void act.go(r, "approve")}>Approve</Button>}
                 {lead && r.kind === "goal" && r.approved_at && !r.expired && <Button busy={act.busy} onClick={() => void act.go(r, "run")}>Start session</Button>}
-                <ConfirmButton label="Delete" title={`Delete memory ${r.id}?`} body="The memory is removed for everyone in this restaurant. This cannot be undone." confirm="Delete memory" busy={act.busy} onConfirm={() => void act.go(r, "delete")} />
+                <ConfirmButton label="Delete" title={`Delete preference ${r.id}?`} body="The preference is removed for everyone in this restaurant. This cannot be undone." confirm="Delete preference" busy={act.busy} onConfirm={() => void act.go(r, "delete")} />
               </div>
             ) },
           ]} />
         )}</Async>
         {act.error && <Notice tone="bad">{act.error}</Notice>}
-        <details><summary>Provenance of each memory</summary>
+        <details><summary>Who added and approved each preference</summary>
           <DataTable rows={records.data ?? []} rowKey={(r) => r.id} caption="Memory provenance" pageSize={10} columns={[
             { key: "text", label: "Memory" }, { key: "author", label: "Author (user)" }, { key: "editor", label: "Last edited by" }, { key: "approved_by", label: "Approved by", render: (r) => r.approved_by ?? "–" },
             { key: "created_at", label: "Created", render: (r) => dateTime(r.created_at) }, { key: "updated_at", label: "Updated", render: (r) => dateTime(r.updated_at) }, { key: "revision", label: "Revision", align: "right" },
           ]} />
         </details>
       </Card>
-      <Card title="Find related approved memory">
+      <Card title="Find related approved preferences">
         <form className="row" onSubmit={(e) => { e.preventDefault(); const q = String(new FormData(e.currentTarget).get("q") ?? "").trim(); if (q.length >= 2) void search.go(q); }}>
-          <input name="q" aria-label="Find memory" minLength={2} maxLength={500} style={{ maxWidth: 420 }} placeholder="For example: handover" />
+          <input name="q" aria-label="Find preference" minLength={2} maxLength={500} style={{ maxWidth: 420 }} placeholder="For example: handover" />
           <Button type="submit" busy={search.busy}>Find</Button>
         </form>
         {search.error && <Notice tone="bad">{search.error}</Notice>}
-        {matches && (matches.length ? <List items={matches.map((m) => `${m.text} (${words(m.kind)})`)} /> : <Empty>No approved memory matches.</Empty>)}
+        {matches && (matches.length ? <List items={matches.map((m) => `${m.text} (${words(m.kind)})`)} /> : <Empty>No approved preference matches.</Empty>)}
       </Card>
       {lead && (
         <Card title="Saved goal sessions">
@@ -185,7 +185,7 @@ function MemoryForm({ options, row, done, cancel }: { options: MemoryOptions; ro
     done(row ? "Saved. The edit waits for approval." : "Draft created. It waits for approval.");
   });
   return (
-    <Card title={row ? "Edit memory" : "New memory"}>
+    <Card title={row ? "Edit preference" : "New preference"}>
       <form className="form" onSubmit={(e) => { e.preventDefault(); void save.go(); }}>
         <Field label="Type"><select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value, choice: "" })}>{kinds.map((k) => <option key={k} value={k}>{words(k)}</option>)}</select></Field>
         <Field label="About"><select value={draft.topic} onChange={(e) => setDraft({ ...draft, topic: e.target.value })}>{topics.map((t) => <option key={t} value={t}>{words(options.topics[t])}</option>)}</select></Field>
