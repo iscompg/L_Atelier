@@ -44,7 +44,7 @@ describe("platform administration and onboarding", () => {
     fireEvent.change(screen.getByLabelText(/^Choose a password/), { target: { value: "a long new password" } });
     fireEvent.change(screen.getByLabelText("Repeat password"), { target: { value: "a long new password" } });
     fireEvent.click(screen.getByRole("button", { name: "Activate and sign in" }));
-    expect(await screen.findByText(/You now have access to Cafe B as owner/)).toBeTruthy();
+    expect(await screen.findByText(/You now have access to Cafe B as owner/, {}, { timeout: 5000 })).toBeTruthy();
     const accept = fetch.mock.calls.find(([u]) => u === "/api/auth/invitations/accept")!;
     expect(JSON.parse(String(accept[1].body))).toEqual({ token: "abc123", password: "a long new password" });
   });

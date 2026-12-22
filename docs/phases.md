@@ -1724,4 +1724,17 @@ On branch `phase-9-4-product-experience` from `v0.12.0`. The results above are k
 - A cold Ollama model takes longer to load than the assistant's 8 s wait, so the first unclear question after a restart falls back to rules and says so.
 - Kept page state is lost on a full page reload.
 - Contrast was measured for the shared colour tokens, not for every element. No screen-reader session was recorded.
-- Remote CI has not run for 9.4.
+- Migration 0010 is not applied to the configured database, and no live platform administrator exists.
+- The demonstration database has no sales records for either restaurant, so sales questions there report that no data is recorded.
+- Kitchen and service staff cannot use the AI Manager (by design, see [permissions.md](permissions.md)).
+
+### Acceptance testing and release `v0.12.1`, 2026-12-23
+
+Run against the local demonstration instance (`latelier_demo`, API on port 8020, frontend on port 5174), through the API with the demonstration accounts:
+
+- 37 of 37 checks passed: administration pages and request decisions only for the platform administrator, a decided request cannot be decided again, staff invitations only by owners, a used invitation link is refused, role limits for managers, kitchen and service staff and an account with no restaurant, no switch to or view of the other restaurant, the two menus share no records, a CSV import preview rejects a bad row with its row number and refuses another restaurant's identifier.
+- AI Manager answers reviewed by hand: grounded stock figures for Demo Cafe B, plain explanations for weather, reviews and missing sales records, technical details only in the closed advanced section.
+- One defect fixed (`b559a06`): a question touching two unrecorded topics joined labels that already contain "or" ("customer numbers or details or reviews or ratings"); they are now listed separately. Regression test added; assistant, AI and manager suites 189 passed, 4 skipped (live Ollama). Benchmarks grade answer status, not wording, and were not rerun or changed.
+- Remote CI (frontend and deterministic) passed on `a6133e4` and on `b559a06`.
+- Not checked in a browser in this round: light and dark themes and page layout (covered by the 9.4 browser run above).
+- Released as `v0.12.1` (API and frontend version 0.12.1).

@@ -3,8 +3,8 @@
 State as of 2026-12-22. The project was called L'Atelier Arora until 2026-12-13; its name is now **L'Atelier**.
 
 - Repository: https://github.com/iscompg/L_Atelier
-- Phases 1 to 9 are complete and merged into `main`. Latest release: `v0.12.0`.
-- Phase 9.4 (product simplification and controlled restaurant onboarding) is on branch `phase-9-4-product-experience`, not pushed or merged. It needs **migration 0010**, which has not been applied to the configured database; see [docs/permissions.md](docs/permissions.md#migration). Platform administrators, invitations and restaurant requests: [docs/permissions.md](docs/permissions.md). Everyday page names: [docs/navigation.md](docs/navigation.md). Local demonstration: [docs/demo.md](docs/demo.md).
+- Phases 1 to 9.4 are complete and merged into `main`. Latest release: `v0.12.1` (2026-12-23).
+- Phase 9.4 (product simplification and controlled restaurant onboarding) was merged into `main` through pull request #5 (`6153da7`); a wording correction and the release preparation followed in a second pull request and were released as `v0.12.1`. It needs **migration 0010**, which has not been applied to the configured database; see [docs/permissions.md](docs/permissions.md#migration). Platform administrators, invitations and restaurant requests: [docs/permissions.md](docs/permissions.md). Everyday page names: [docs/navigation.md](docs/navigation.md). Local demonstration: [docs/demo.md](docs/demo.md).
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.
 - `phase-8-production-readiness` holds Phase 8 (recording, data quality, recovery, pilot documents), built on `v0.10.0`. It was merged through pull request #3 (`e1ba292`) and

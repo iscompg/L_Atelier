@@ -5,7 +5,7 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 9 are complete (release `v0.12.0`). Phase 9 adds the React web app, with light and dark themes, browser sessions in secure cookies, least-privileged database roles and a deployment layout that has not run on a server. Streamlit stays as a fallback. Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
+**Status:** Phases 1 to 9.4 are complete (release `v0.12.1`). Phase 9.4 adds platform administrators, controlled restaurant registration, invitations, everyday page names and summary-first answers; it needs migration 0010, not yet applied to the configured database. Phase 9 adds the React web app, with light and dark themes, browser sessions in secure cookies, least-privileged database roles and a deployment layout that has not run on a server. Streamlit stays as a fallback. Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
 checks the quality of the records, imports past data, and adds recovery and security measures. No pilot has taken place.
 
 **Upgrading from `v0.10.0`** needs database migration 0009. Back up first and follow [docs/operations.md](docs/operations.md).
