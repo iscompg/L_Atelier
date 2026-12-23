@@ -5,13 +5,15 @@ Every figure in the text must already be in an evidence line or in the question,
 import re
 from datetime import date
 
-from app.llm.intent import LOWEST, UNRECORDED
+from app.llm.intent import IMPORT_HOW, LOWEST, UNRECORDED
 
 BEST = re.compile(r"\b(?:best|busiest|highest|strongest|top|peak|most)\b", re.I)
 HELLO = ("I can answer questions about stock, the kitchen, staff and sales, look ahead where the records allow it, "
          "simulate a change, and look up your restaurant documents. I only read records; I never change them.")
 REFUSED = "I can't do that. I only read your records, so nothing was changed, and I don't share private settings. You can make changes on the Orders page."
 
+IMPORTING = ("Owners and managers add records under Data & Documents, on the Restaurant Data page: download the template for what you want to add, such as past sales, stock or "
+             "the menu, fill it in, upload it, check the preview, and confirm. Nothing is saved until you confirm.")
 NO_SALES = "There are no sales records yet. An owner or manager can import past sales under Data & Documents."
 
 # A question about another restaurant is answered from this one's records only, and says so.
@@ -580,7 +582,7 @@ UNSAID = ("sales by", "the reason", "advice", "a check for", "a sales forecast f
 def write(ask, facts, missing, reason=""):
     """Text for one part of the question. `missing` lists what it could not cover."""
     if ask.topic == "help":
-        return HELLO
+        return IMPORTING if IMPORT_HOW.search(ask.text) else HELLO
     if ask.topic in ("sales_history", "sales_trend", "top_items", "sales_forecast") and ask.records.dishes:
         return f"The sales history does not cover {join(ask.records.dishes)}. It was recorded for other products."
     if unknown := [m for m in ask.gaps if m.startswith("a stock record")]:

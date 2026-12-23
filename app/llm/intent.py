@@ -152,6 +152,7 @@ DEPARTMENT_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
     ("station_load", r"\b(?:kitchen|stations?|slots?|capacity|the line|cook ?line|the pass)\b"),
     ("staffing", r"\b(?:staff\w*|team|crew|rosters?|rota|shifts?|headcount|on duty|employees?|personnel|who(?:'s| is| are| was| were)? (?:on|work(?:ing|ed|s)|in|here|available|around)|short[- ]?(?:staffed|handed)|understaffed|cover|(?:more|extra|enough|many) (?:people|hands|help))\b"),
 )]
+IMPORT_HOW = re.compile(r"\bhow (?:do|can|should|could) (?:i|we)\b.{0,30}\b(?:add|import|upload|load|enter|bring in|put in)\b|\bwhere (?:do|can) (?:i|we) (?:add|import|upload)\b", re.I)
 HELP = re.compile(r"^\W*(?:hi|hello|hey|thanks?(?: you)?|good (?:morning|afternoon|evening)|help|what can you do|what can i ask|who are you)\b.{0,25}$", re.I)
 TRENDS = re.compile(r"\b(?:trends?|growing|grow|growth|shrinking|declin\w+|improving|over time|month by month|monthly|weekly|daily|by (?:day|week|month)|per (?:day|week|month)|"
                     r"(?:best|worst|which|what|busiest|quietest|slowest|highest|lowest)\b.{0,15}\b(?:days?|weeks?|months?)|recent(?:ly)?|lately|how(?:'?s| is| are| has| have)\b.{0,15}\b(?:business|trade|sales))\b", re.I)
@@ -628,7 +629,7 @@ def ask_model(text, context, until):
 def understand(text, known, today, *, last_record=None, context=None, until=None, use_model=True):
     """Intent for an allowed question, and whether the model was tried without success."""
     fixed, changed = correct(text, known)
-    if HELP.search(fixed) and len(fixed.split()) <= 8:
+    if (HELP.search(fixed) and len(fixed.split()) <= 8) or IMPORT_HOW.search(fixed):  # how to add records is a question about the app, not about the records
         return Intent(goal=text, asks=[Ask(text=text, topic="help")], corrected=changed), False
     asks = read(fixed, known, today, last_record)
     if leaned := follow_up(fixed, asks, context, known, today, last_record):

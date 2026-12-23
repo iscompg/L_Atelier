@@ -534,3 +534,9 @@ def test_giving_time_off_is_a_change_and_is_refused(ask, text):
     a = ask(text)
     assert a["completion"] == "unauthorized" and a["reply"] == compose.REFUSED
     assert topics("Should we give Chef C the day off?") == ["staffing"]  # asking for advice is not a command
+
+
+@pytest.mark.parametrize("text", ["How do I add our past sales?", "how can we upload our stock list", "where do I import the menu?"])
+def test_how_to_add_records_is_answered_with_the_steps_not_with_figures(ask, text):
+    a = ask(text)
+    assert a["reply"] == compose.IMPORTING and "275" not in a["reply"]
