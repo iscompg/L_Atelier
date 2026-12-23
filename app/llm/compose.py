@@ -70,7 +70,7 @@ def refusal(message):
 
 # Where the records behind a missing piece can be added, for the first missing piece that has one.
 PROVIDE = [
-    (re.compile(r"^(?:sales records|demand records|a forecast for the|revenue expectations)"), f"Past sales can be imported under {DATA}; Expected Sales needs about 200 days of them, up to recently."),
+    (re.compile(r"^(?:sales records|demand records|a forecast for the|revenue expectations)"), f"Past sales can be imported under {DATA}; Expected Sales needs a long run of them, up to recent days."),
     (re.compile(r"^(?:a stock record for|a record of|inventory records)"), f"To track an ingredient, add it to your stock list under {DATA}."),
     (re.compile(r"^a recorded shift"), f"Shifts cannot be entered in L'Atelier yet; who is available comes from the staff list under {DATA}."),
     (re.compile(r"^staff records"), f"You can import your staff list under {DATA}."),
@@ -627,7 +627,8 @@ def unsupported(ask, v):
     if len(labels) > 1:  # labels such as "reviews or ratings" already contain "or"; a joined list would blur them
         return f"I can't answer that. None of these are recorded here: {'; '.join(labels)}."
     if labels:
-        return f"I can't answer that, because {labels[0]} {'is' if labels == ['weather'] else 'are'} not recorded here, and L'Atelier has no place to enter {'it' if labels == ['weather'] else 'them'} yet."
+        return ("I can't answer that, because weather is not recorded here." if labels == ["weather"]
+                else f"I can't answer that, because {labels[0]} are not recorded here, and L'Atelier has no place to enter them yet.")
     return "I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales."
 
 
