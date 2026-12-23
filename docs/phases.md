@@ -2236,5 +2236,5 @@ Or restore `latelier_arora_20261223_102332.dump` into a new database and check i
 - The demonstration instance is unchanged.
 
 **Browser checks:**
-- Administrator: results not yet reported by the owner of the machine, so not recorded.
+- Administrator, after the upgrade, as reported by the owner of the machine: passed. All three restaurants are visible, the administration log works, and the restaurants' operational pages stay hidden.
 - Existing owners: pending.
