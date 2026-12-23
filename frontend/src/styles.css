@@ -252,10 +252,10 @@ tbody tr:hover { background: var(--surface-2); }
 .auth-tools { position: fixed; top: 14px; right: 14px; }
 
 /* Conversation */
-.chat { display: flex; flex-direction: column; gap: 18px; }
+.chat { display: flex; flex-direction: column; gap: 22px; }
 .turn { display: flex; flex-direction: column; gap: 10px; max-width: 920px; min-width: 0; }
 .turn.user { align-self: flex-end; background: var(--accent-soft); color: var(--ink); border: 1px solid var(--accent-line); border-radius: 16px 16px 4px 16px; padding: 10px 16px; max-width: min(680px, 92%); }
-.turn.assistant { background: var(--surface); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 16px 18px; box-shadow: var(--shadow-1); }
+.turn.assistant { line-height: 1.55; background: var(--surface); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 16px 18px; box-shadow: var(--shadow-1); }
 .turn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .speaker { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .86rem; }
 .speaker .avatar { width: 26px; height: 26px; font-size: .74rem; }

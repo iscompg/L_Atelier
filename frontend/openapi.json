@@ -5691,6 +5691,22 @@
     "title": "StockUse",
     "type": "object"
    },
+   "Suggestions": {
+    "properties": {
+     "questions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Questions",
+      "type": "array"
+     }
+    },
+    "required": [
+     "questions"
+    ],
+    "title": "Suggestions",
+    "type": "object"
+   },
    "TimedEvent": {
     "description": "Specialist-only trace event; elapsed_ms is additive and absent from other agent modes.",
     "properties": {
@@ -7119,6 +7135,25 @@
      }
     },
     "summary": "Ask"
+   }
+  },
+  "/agents/assistant/suggestions": {
+   "get": {
+    "description": "Questions worth asking now, for owners and managers of the selected restaurant.",
+    "operationId": "suggest_agents_assistant_suggestions_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Suggestions"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Suggest"
    }
   },
   "/agents/collaborate": {
