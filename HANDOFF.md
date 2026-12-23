@@ -5,6 +5,7 @@ State as of 2026-12-22. The project was called L'Atelier Arora until 2026-12-13;
 - Repository: https://github.com/iscompg/L_Atelier
 - Phases 1 to 9.4 are complete and merged into `main`. Latest release: `v0.12.1` (2026-12-23).
 - Phase 9.4 (product simplification and controlled restaurant onboarding) was merged into `main` through pull request #5 (`6153da7`); a wording correction and the release preparation followed in a second pull request and were released as `v0.12.1`. It needs **migration 0010**, which has not been applied to the configured database; see [docs/permissions.md](docs/permissions.md#migration). Platform administrators, invitations and restaurant requests: [docs/permissions.md](docs/permissions.md). Everyday page names: [docs/navigation.md](docs/navigation.md). Local demonstration: [docs/demo.md](docs/demo.md).
+- Phase 9.5.1 (follow-ups such as "tell me more" and "is that enough?", priorities, suggested questions per restaurant, Stop and Try again, workflow tests) is on branch `phase-9-5-1-reliability`, built on 9.5; neither is merged or tagged. Results: [docs/phases.md](docs/phases.md).
 - Phase 9.5 (shorter, plainer Ask L'Atelier answers with a Brief / Standard / Detailed choice and View details) is on branch `phase-9-5-conversational-experience`, not merged or tagged. Results: [docs/phases.md](docs/phases.md).
 - Phase 6.1 (conversational AI Manager) reached `main` in two steps: pull request #1 on 2026-12-14 (`f3f06e2`), before its final verification,
   and the verified remainder on 2026-12-15.

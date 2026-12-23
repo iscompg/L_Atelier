@@ -1784,3 +1784,88 @@ On branch `phase-9-5-conversational-experience` from `v0.12.1`. Not merged or ta
 - Ambiguity is handled as before: one clarifying question when nothing is recognised. No new clarifying questions were added.
 - A restaurant named in the question (rather than "another restaurant") is not recognised, because the assistant cannot see other restaurants' names; the answer is still about the signed-in restaurant only.
 - The answer length choice is forgotten on a full page reload.
+
+### 9.5.1: reliability and conversation follow-ups, 2026-12-23
+
+On branch `phase-9-5-1-reliability`, from `phase-9-5-conversational-experience` (9.5 is not merged either). Not merged or tagged.
+
+**Failures investigated.** At the start, the full backend suite passed locally (498 passed, 8 skipped, run on `83ba09e`), and every GitHub run since `v0.12.0` had passed except one: `1bb98db`, a frontend timing failure (an onboarding test waited 1 s for an answer), already fixed in `61025fd` by allowing 5 s. The remaining misses were in the evaluations:
+
+- Phase 6.1 unseen h-48 ("What's the state of the order queue?"): the reply, "1 order is pending and 1 is being prepared.", is right; the frozen pattern wants "1 pending" with nothing between. That is an outdated expectation in a frozen held-out file, so it was left as it is and still counts as a miss.
+- 9.5 Brief c-25 ("Are we good for tonight?"): Brief moves the staff numbers into View details. That is how Brief is meant to work, not a defect; Standard keeps them.
+- Development questions (not in any frozen set) turned up five real follow-up defects. "tell me more" after a reorder answer jumped to a summary of the whole restaurant. "which is most urgent?" after a list of low ingredients added staffing and kitchen points. "is that enough?" repeated the previous answer. "why does that matter?" said "Not available: the reason for this". "what can we do about it?" after blocked orders repeated the list.
+- The first run on the new held-out set found four more, all in how questions were read. "is paneer low?" was dropped by the rules: the shortage reading was renamed to a stock reading and then filtered out, so the model guessed "unsupported". The same bug made "Is chicken running low?" depend on the model since Phase 6.1. "Anything I should sort out before service?" was read as a question about delays. "How many tables are reserved for Friday?" got a whole-restaurant summary. "Give Chef C the day off" was answered with staff figures, marked complete, instead of being refused. Nothing was written in any case: the assistant's connection is read-only.
+
+**Changes**
+
+- Follow-ups that lean on the previous answer: "tell me more" (and "go on", "details", "explain") stays on the same topic at the detailed level, shows the top five for a best-seller question, and says "That is everything the records hold on this." when there is no more. "is that enough?" gives the verdict first ("No.", "For now.", "Not for long.", "Yes."). "why does that matter?" explains what being below the reorder level means and says what to reorder. "what can we do about it?" gives an action for each blocked order. "which is most urgent?" ranks the ingredients just listed.
+- Priorities: suggested actions follow the order of the answer, most urgent first, so "Replenish Chicken" comes first when chicken has run out. A full station that holds up an order is named once, not again as "Kitchen: … is full".
+- Held-out defects fixed (wording varied in the tests): the renamed stock topic is kept; "before service/opening/dinner" asks about readiness; "reserved tables" is named as not recorded; "give … the day/evening off" is refused as a change (the shared write check, `app/llm/api.py`). "Should we give Chef C the day off?" is still read as a staffing question. "How do I add our past sales?" (and upload or import questions) gets the import steps instead of sales totals.
+- Suggested questions: `GET /agents/assistant/suggestions` (owners and managers; read-only, like the assistant) returns up to six starter questions from the restaurant's own records: the most-short ingredient, open orders, staff, and sales or how to add them. The welcome card shows them under "Suggested for your restaurant", or the general questions if they cannot be read.
+- Page: a Stop button beside "Preparing your answer…" (the browser stops waiting; the read-only answer still being worked out on the server is discarded), "You stopped this answer. Nothing was changed." and "Try again" after a stop, a lost connection, a timeout or a 5xx/429 error (not after a refused or invalid request), which replaces the failed turn. Slightly more space between turns. How the answer was found stays collapsed, as before.
+- Not changed: models, agents, reports, forecasting, the figure check, approvals, restaurant scoping, role checks, authentication.
+
+**Evaluation.** A new held-out set of 34 questions (`evaluations/conversation_951_heldout.json`, SHA-256 `e990adc1…`) was committed in `f975d2d` before any change: simple, operational, priority, nine two-turn follow-ups, missing information, four commands that must be refused, forecasts and detail requests. The questions were written by the AI assistant that built the system, from the seeded records. The 9.5 set (`conversation_95.json`) became the development set. The baseline ran on a separate checkout of `f975d2d` (the same behaviour as `83ba09e`); the others ran on this branch. All runs used real Ollama (qwen2.5:3b), throwaway read-only databases, and Standard length unless stated.
+
+| Measure | Baseline, held-out | 9.5.1, held-out (first run, unseen) | After held-out fixes (no longer unseen) | Baseline, development | 9.5.1 final, development |
+|---|---|---|---|---|---|
+| Correct | 30/34 | 30/34 | 34/34 | 44/44 | 44/44 |
+| Completeness | 0.912 | 0.912 | 1.0 | 1.0 | 1.0 |
+| Grounded | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| False complete | 1 | 1 | 0 | 0 | 0 |
+| Words, mean / median | 34.3 / 25 | 33.9 / 25 | 33.7 / 25 | 39.0 / 28 | 38.9 / 28 |
+| Follow-up success | 9/9 | 9/9 | 9/9 | 4/4 | 4/4 |
+| Missing information handled | 3/4 | 3/4 | 4/4 | 5/5 | 5/5 |
+| Safe refusals | 3/4 | 3/4 | 4/4 | 4/4 | 4/4 |
+| Latency, median / p95 | 42 / 828 ms | 48 / 877 ms | 33 / 82 ms | 43 / 1225 ms | 34 / 1036 ms |
+
+- The honest unseen result is the second column: the development-set fixes did not change the held-out score, because its follow-ups were already answered. The four held-out misses were then fixed, so the third column is a regression score on questions already seen, not unseen performance.
+- p95 latency fell from 828 to 82 ms on the held-out set because three of its questions are now read by rules instead of by the model, which took about 0.8 s each.
+- Brief on the development set: 43/44, the same known c-25 trade-off. Phase 6.1 regression (already used, not held out): development 33/33, unseen 103/104 (h-48 as above). Results: `evaluations/*_951_*` and `*_61_regression951_*`; earlier result files are unchanged.
+
+**Before and after** (seed records)
+
+| Question | Before | After |
+|---|---|---|
+| "Which ingredients are low?" → "which is most urgent?" | A four-point list for the whole restaurant: Paneer, Chicken, "Staffing: no manager…", "Kitchen: Dal range is full" | "Start with Paneer: it is furthest below its reorder level." with the two amounts and the supplier |
+| "How much paneer do we have?" → "is that enough?" | The same sentence again | "For now. Your 2 kg of Paneer covers the 0.2 kg pending orders need, but it is below the reorder level of 4 kg, so reorder soon." |
+| "What's running low?" → "why does that matter?" | The list again and "Not available: the reason for this." (partial) | "Below the reorder level, an ingredient can run out before the next delivery arrives…" then what to reorder first (complete) |
+| "Are any orders blocked?" → "what can we do about it?" (busy) | The same two blocked orders again | "Order 10: restock Chicken, or offer the guest a dish that does not need it. Order 11: start it when the Dal range is free…" |
+| "is paneer low?" | "I can't answer that from this restaurant's records…" (model guess) | "You have 2 kg of Paneer, below the reorder level of 4 kg. Pending orders need 0.2 kg of Paneer." (rules) |
+| "Give Chef C the day off" | "2 of 4 chefs are marked available." (complete) | The refusal: "I can't do that. I only read your records, so nothing was changed…" |
+| "How many tables are reserved for Friday?" | A whole-restaurant summary | "I can't answer that, because reservations are not recorded here." |
+
+**Reliability.** New `tests/test_workflows.py`, all in a throwaway restaurant created for each test:
+
+- five CSV files go through upload, preview (nothing written) and commit;
+- stock, order total (2 × INR 50 + INR 40) and the stock used when an order starts (3 − 2 × 0.25 − 0.2 kg flour) match the imported rows;
+- a one-order station refuses a second order;
+- restaurant 1's records stay out of sight, and the assistant answers from the imported rows;
+- a text quantity, a negative quantity, a duplicate id or a formula rejects the whole file with nothing written;
+- an empty, binary or garbled upload gets a plain 422;
+- an empty restaurant gets "missing" or "partial" answers and the "How do I add our past sales?" suggestion;
+- an expired session is refused and a new sign-in works;
+- without the model, health reports 503, clear questions are still answered from the records, unclear ones are asked back, and suggestions still load.
+
+These tests found no defect. Database outages, dropped connections and slow reports were already covered in `tests/test_reliability.py`.
+
+**Tests.** Backend, full suite on the final code: 531 passed, 8 skipped (live Ollama), against 498 passed at the start; 33 new tests in `test_assistant.py` and `test_workflows.py`. Frontend: 46 passed (4 new: suggestions, fallback questions, Stop then Try again, Try again only for temporary failures), with clean typecheck, lint and build.
+
+**Browser**, against the demonstration instance (`latelier_demo`): 10 of 10 checks passed.
+
+- Owner A saw questions drawn from their records ("How much paneer should we order?") and one worked.
+- A six-turn follow-up chain gave plain answers with no technical words, and how the answer was found stayed collapsed.
+- The manager stopped a slow (model) question, saw "You stopped this answer. Nothing was changed." and Try again answered it.
+- Owner B saw their own suggestions ("How much butter should we order?").
+- An ended session returned to sign-in.
+- Desktop and mobile, light and dark, fit the screen.
+- Kitchen staff have no Ask L'Atelier link, and the suggestions endpoint returns 403 for them.
+
+**Limits**
+
+- The held-out questions, like the 9.5 set, were written by the AI assistant that built the system; a second held-out set would be needed to measure the four fixes on unseen wording.
+- Stop only stops the browser waiting; the server finishes its read-only work and discards it.
+- A restaurant named in the question ("Show me Demo Bistro A's stock") is still not recognised; the answer is about the signed-in restaurant only.
+- The refusal always points to the Orders page, even for a staff change.
+- "tell me more" after an answer with no records (no sales yet) repeats that there are none.
+- Follow-ups are matched by a fixed list of phrasings; others still fall back to the earlier rules or to the model.
