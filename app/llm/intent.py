@@ -136,7 +136,7 @@ TOPIC_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
               r"(?:why|what).{0,40}\b(?:slow|late|waiting|behind))\b"),
     ("blocked_orders", r"\b(?:blocked|stuck|held up|can(?:no|')?t (?:be )?start(?:ed)?|bottlenecks?)\b"),
     ("station_load", r"\b(?:more|extra|another|additional|bigger) (?:orders?|tickets?|work)\b|\b(?:take|handle|manage|fit|room for|capacity for|space for)\b.{0,20}\borders?\b"),
-    ("readiness", r"\b(?:ready|readiness|prepared|good to go|all set|(?:set|placed) for|in (?:good|any) shape|cope|get through)\b|\b(?:handle|manage|survive)\b.{0,30}\b(?:tonight|today|service|rush|lunch|dinner|evening)\b|\b(?:serve|seat|host|feed)\b.{0,20}\b(?:part(?:y|ies)|groups?|people|guests)\b"),
+    ("readiness", r"\b(?:ready|readiness|prepared|good to go|all set|(?:set|placed) for|in (?:good|any) shape|cope|get through)\b|\b(?:sort(?:ed)? out|check|deal with|fix|do|know)\b.{0,30}\bbefore (?:service|we open|opening|tonight|dinner|lunch|the rush)\b|\b(?:handle|manage|survive)\b.{0,30}\b(?:tonight|today|service|rush|lunch|dinner|evening)\b|\b(?:serve|seat|host|feed)\b.{0,20}\b(?:part(?:y|ies)|groups?|people|guests)\b"),
     ("improve", r"\b(?:improve\w*|optimi[sz]e|do better|better at|more efficient|efficiency|advice|advise|worr(?:y|ied|ying)|concern\w*|going wrong|wrong|problems?|issues?|"
                 r"needs? (?:my |our )?attention|fix|focus on|priorit\w+|urgent|what should (?:i|we) do|tackle|risks?)\b"),
 )]
@@ -164,7 +164,7 @@ UNRECORDED = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("pay and payroll", r"\b(?:pay(?:roll|check|ing)?(?= |$)|paid|wages?|salar(?:y|ies)|overtime|bonus(?:es)?)\b(?! for)"),
     ("customer numbers or details", r"\b(?:how many|number of|which|who).{0,20}\b(?:customers?|guests?|diners?|covers|people (?:came|visit\w*))\b|\bcustomer (?:names?|emails?|phone|details?)\b|\bfootfall\b"),
     ("reviews or ratings", r"\b(?:reviews?|ratings?|complaints?|feedback)\b"), ("weather", r"\b(?:weather|rain\w*|temperature|sunny|snow)\b"),
-    ("reservations", r"\b(?:reservations?|bookings?|booked)\b"), ("allergens or nutrition", r"\b(?:allergens?|allerg\w+|calories|nutrition\w*|gluten|vegan)\b"),
+    ("reservations", r"\b(?:reservations?|bookings?|booked|reserved (?:for|tables?)|tables? (?:are |is )?reserved)\b"), ("allergens or nutrition", r"\b(?:allergens?|allerg\w+|calories|nutrition\w*|gluten|vegan)\b"),
     ("waste and expiry dates", r"\b(?:wast(?:e|age)|go(?:ing|es|ne)? (?:bad|off)|spoil\w*|expir\w*|use.by|best before)\b"), ("prices", r"\b(?:pric(?:e|es|ing)|cheap\w*|expensive)\b"),
     ("opening hours", r"\b(?:opening (?:hours|times?)|(?:what time|when) (?:do|does|are|is|will) (?:we|the \w+|it) (?:open|clos)\w*)\b"),
     ("utilities, rent or insurance", r"\b(?:electricity|utilit\w+|rent|insurance|premiums?|tax(?:es)?|invoices?)\b"), ("competitors", r"\b(?:competitors?|other restaurants?|rivals?)\b"))]
@@ -426,7 +426,7 @@ def topics_of(text, when, records):
     chosen = next((t for t in ("suppliers", "recipes", "reorder", "shortages", "stock_level") if t in stock), None)
     if chosen == "shortages" and records.ingredients:
         chosen = "stock_level"
-    stock = [t for t in stock if t not in STOCK_TOPICS or t == chosen]
+    stock = list(dict.fromkeys(chosen if t in STOCK_TOPICS else t for t in stock))  # the chosen topic keeps the first stock place, even when it was renamed
     if "order_queue" in stock and "station_load" in stock and not records.stations and not re.search(r"\b(?:stations?|slots?|capacity|full|load)\b", text, re.I):
         stock.remove("station_load")
     found += [t for t in stock if t not in found]

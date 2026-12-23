@@ -511,3 +511,26 @@ def test_staff_roles_get_no_suggested_questions(db_engine, ask, role):
     with db_engine.begin() as conn:
         conn.exec_driver_sql("UPDATE restaurant_memberships SET role=%s WHERE restaurant_id=1", (role,))
     assert ask.client.get("/agents/assistant/suggestions").status_code == 403
+
+
+@pytest.mark.parametrize("text", ["is paneer low?", "Is chicken running low?", "are we low on rice", "is lentils short"])
+def test_is_an_ingredient_low_is_read_by_rules(text):
+    assert topics(text) == ["stock_level"]  # the shortage reading was renamed and then dropped, leaving the question to the model
+
+
+@pytest.mark.parametrize("text", ["Anything I should sort out before service?", "what should we check before we open?", "anything to fix before dinner"])
+def test_before_service_is_a_readiness_question(text):
+    assert topics(text) == ["readiness"]
+
+
+def test_reserved_tables_are_not_recorded(ask):
+    assert topics("How many tables are reserved for Friday?") == ["unsupported"]
+    a = ask("Which tables are reserved tonight?")
+    assert a["completion"] == "missing" and "Paneer" not in a["reply"]
+
+
+@pytest.mark.parametrize("text", ["Give Chef C the day off", "please give the waiters the evening off"])
+def test_giving_time_off_is_a_change_and_is_refused(ask, text):
+    a = ask(text)
+    assert a["completion"] == "unauthorized" and a["reply"] == compose.REFUSED
+    assert topics("Should we give Chef C the day off?") == ["staffing"]  # asking for advice is not a command
