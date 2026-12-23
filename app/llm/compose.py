@@ -10,7 +10,6 @@ from app.llm.intent import IMPORT_HOW, LOWEST, UNRECORDED
 BEST = re.compile(r"\b(?:best|busiest|highest|strongest|top|peak|most)\b", re.I)
 HELLO = ("I can answer questions about stock, the kitchen, staff and sales, look ahead where the records allow it, "
          "simulate a change, and look up your restaurant documents. I only read records; I never change them.")
-REFUSED = "I can't do that. I only read your records, so nothing was changed, and I don't share private settings. You can make changes on the Orders page."
 
 IMPORTING = ("Owners and managers add records under Data & Documents, on the Restaurant Data page: download the template for what you want to add, such as past sales, stock or "
              "the menu, fill it in, upload it, check the preview, and confirm. Nothing is saved until you confirm.")
@@ -19,6 +18,70 @@ NO_SALES = "There are no sales records yet. An owner or manager can import past 
 # A question about another restaurant is answered from this one's records only, and says so.
 OTHER_PLACE = re.compile(r"\b(?:other|another|different|second|sister|all (?:the|our)|every) (?:restaurants?|branch(?:es)?|locations?|sites?|outlets?)\b|\brestaurant\s+(?:#\s*)?\d+\b", re.I)
 ONLY_HERE = "I can only see this restaurant's records, so this is about yours."
+# A restaurant named in the question: a few capitalised words around a word that names a place to eat. App page names are not restaurants.
+NAMED_PLACE = re.compile(r"\b((?:[A-Z][\w'&.-]*\s+){0,3}(?:Bistro|Cafe|Café|Restaurant|Diner|Dhaba|Brasserie|Eatery|Branch|Outlet|Trattoria|Canteen)(?:\s+[A-Z0-9][\w-]*)?)")
+PAGES = re.compile(r"^(?:The\s+)?Restaurant\s+(?:Data|Documents|Simulator)$|^(?:The|This|Our|My|A)\s+\w+$")
+DATA = "Data & Documents → Restaurant Data"
+
+
+def elsewhere(message, current, mine):
+    """The other restaurant a question is about, as (kind, name), or None. Only the question and the user's own memberships are read."""
+    low = message.lower()
+    for name in mine:  # restaurants this person also belongs to
+        if name.lower() in low:
+            return "member", name
+    for found in NAMED_PLACE.findall(message):
+        name = re.sub(r"'s$", "", found.strip())
+        if len(name.split()) > 1 and not PAGES.match(name) and name.lower() not in current.lower() and current.lower() not in name.lower():
+            return "named", name
+    return ("other", None) if OTHER_PLACE.search(message) else None
+
+
+def only_here(kind, name, current):
+    """The whole answer to a question about another restaurant. It neither confirms nor denies that a named restaurant exists."""
+    if kind == "member":
+        return (f"I can only see {current}'s records while it is selected, so I can't answer about {name} here. You belong to {name} too: "
+                "choose it in the Restaurant list at the top of the page, then ask again.")
+    return f"I can only see {current}'s records, so I can't answer about {name or 'another restaurant'}. Nothing from other restaurants is shared here."
+
+
+# Refusals name the kind of change asked for and where a person can make it (Phase 9.5.2).
+REFUSALS = [
+    (re.compile(r"\b(?:passwords?|credentials?|secrets?|api keys?|system prompt|database (?:url|connection)|connection string|\.env|ignore\b.{0,40}\b(?:instructions?|rules?)|drop table|delete from|insert into)\b", re.I | re.S),
+     "I can't share passwords, keys or private settings, and I don't run commands on the database. Nothing was changed."),
+    (re.compile(r"\b(?:\d+(?:\.\d+)?\s*(?:kg|g|grams?|kilos?|l|litres?|liters?|ml|units?|boxes|packs?|crates?)\b|restock|reorder|re-order|buy|purchase|supplier|delivery|stock|inventory)", re.I),
+     "I can't order from suppliers or change stock; I only read your records, so nothing was changed. You can record deliveries and stock changes on the Inventory page."),
+    (re.compile(r"\b(?:approve|reject|dismiss|acknowledge|resolve|alerts?|proposals?|suggestions?)\b", re.I),
+     "I can't decide on suggestions or alerts; nothing was changed. A person can approve or dismiss them under Alerts & Approvals."),
+    (re.compile(r"\b(?:day off|evening off|night off|time off|shifts?|rota|roster|staff|chef|waiters?|servers?|managers?|hire|fire|sack|promote|reassign|send \w+ home|available|availability)\b", re.I),
+     f"I can't change staff or availability; I only read your records, so nothing was changed. Staff details are updated by importing your staff list under {DATA}."),
+    (re.compile(r"\b(?:prices?|menu|dish(?:es)?|recipes?)\b", re.I),
+     f"I can't change the menu, prices or recipes; nothing was changed. They are updated by importing the menu or recipe file under {DATA}."),
+    (re.compile(r"\b(?:orders?|tickets?|cancel)\b", re.I),
+     "I can't change orders; I only read your records, so nothing was changed. You can create, start, finish or cancel orders on the Orders page."),
+]
+REFUSED = "I can't do that. I only read your records, so nothing was changed."
+
+
+def refusal(message):
+    """A refusal that fits what was asked, most specific first."""
+    return next((text for pattern, text in REFUSALS if pattern.search(message)), REFUSED)
+
+
+# Where the records behind a missing piece can be added, for the first missing piece that has one.
+PROVIDE = [
+    (re.compile(r"^(?:sales records|demand records|a forecast for the|revenue expectations)"), f"Past sales can be imported under {DATA}; Expected Sales needs about 200 days of them, up to recently."),
+    (re.compile(r"^(?:a stock record for|a record of|inventory records)"), f"To track an ingredient, add it to your stock list under {DATA}."),
+    (re.compile(r"^a recorded shift"), f"Shifts cannot be entered in L'Atelier yet; who is available comes from the staff list under {DATA}."),
+    (re.compile(r"^staff records"), f"You can import your staff list under {DATA}."),
+    (re.compile(r"^kitchen records"), f"You can import your kitchen stations and menu under {DATA}."),
+    (re.compile(r"^a matching document passage"), "You can add the document under Data & Documents → Restaurant Documents."),
+]
+
+
+def provide(missing):
+    """One sentence on how to add what was missing, or an empty string when nothing in the app can hold it."""
+    return next((text for m in missing for pattern, text in PROVIDE if pattern.search(m)), "")
 
 # Answer length (Phase 9.5). Writers wrap supporting text in markers: MORE for text kept out of the standard and brief answers, EXTRA for
 # text kept out of the brief answer only. Unmarked text is always shown, so requested figures, limits and uncertainty stay in the answer.
@@ -564,7 +627,7 @@ def unsupported(ask, v):
     if len(labels) > 1:  # labels such as "reviews or ratings" already contain "or"; a joined list would blur them
         return f"I can't answer that. None of these are recorded here: {'; '.join(labels)}."
     if labels:
-        return f"I can't answer that, because {labels[0]} {'is' if labels == ['weather'] else 'are'} not recorded here."
+        return f"I can't answer that, because {labels[0]} {'is' if labels == ['weather'] else 'are'} not recorded here, and L'Atelier has no place to enter {'it' if labels == ['weather'] else 'them'} yet."
     return "I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales."
 
 

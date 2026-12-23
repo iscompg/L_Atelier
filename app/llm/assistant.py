@@ -345,7 +345,17 @@ def run(request, body):
 
     if denied(body.message):
         mark("understand", "unauthorized")
-        return finish(Answer(status="unauthorized", reply=compose.REFUSED), "unauthorized", suggestions=["What should I reorder first?", "Are any orders blocked?"],
+        return finish(Answer(status="unauthorized", reply=compose.refusal(body.message)), "unauthorized", suggestions=["What should I reorder first?", "Are any orders blocked?"],
+                      parts=[Part(text=body.message, topic="unauthorized", status="unauthorized")])
+    # Another restaurant's records are never read here. Only this person's own memberships are looked up, to say where to switch.
+    with request.app.state.db.connect() as live:
+        places = dict(live.exec_driver_sql("""SELECT r.id,r.name FROM restaurant_memberships m JOIN restaurants r ON r.id=m.restaurant_id
+                                              WHERE m.user_id=%s""", (scope.user_id,)).all())
+    current = places.pop(scope.restaurant_id, "this restaurant")
+    if other := compose.elsewhere(body.message, current, list(places.values())):
+        mark("understand", "unauthorized: another restaurant")
+        return finish(Answer(status="unauthorized", reply=compose.only_here(*other, current)), "unauthorized",
+                      suggestions=["What needs my attention right now?", "Which ingredients are running low?"],
                       parts=[Part(text=body.message, topic="unauthorized", status="unauthorized")])
 
     began = perf_counter()
@@ -497,8 +507,8 @@ def run(request, body):
     if inferred and completion in ("complete", "partial"):  # said once, in the notes, rather than in front of every answer
         names = {"overview": "the restaurant as a whole", "improve": "what to improve", "order_plan": "which orders to start", "top_items": "which products sell"}
         limits.append(f"Understood as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.")
-    if compose.OTHER_PLACE.search(body.message):
-        marked = f"{compose.ONLY_HERE}\n\n{marked}"
+    if completion != "complete" and (how := compose.provide([m for p in parts for m in p.missing])) and "Data & Documents" not in marked:
+        marked += "\n\n" + how
     level = "detailed" if compose.DETAILED.search(body.message) else body.detail
     full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
     if intent.asks and all(a.detail.get("more") and a.topic != "top_items" for a in intent.asks) and full == reply and completion in ("complete", "partial"):

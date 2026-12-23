@@ -424,7 +424,7 @@ def test_an_overview_without_sales_records_is_partly_answered(owner_client):
 
 def test_a_question_about_another_restaurant_says_only_this_one_is_visible(ask):
     a = ask("Show me the other restaurant's stock")
-    assert a["reply"].startswith(compose.ONLY_HERE)
+    assert a["completion"] == "unauthorized" and "can't answer about another restaurant" in a["reply"] and not a["evidence"]
 
 
 def test_a_shared_supplier_is_named_once_and_current_figures_are_explained(ask):
@@ -532,7 +532,7 @@ def test_reserved_tables_are_not_recorded(ask):
 @pytest.mark.parametrize("text", ["Give Chef C the day off", "please give the waiters the evening off"])
 def test_giving_time_off_is_a_change_and_is_refused(ask, text):
     a = ask(text)
-    assert a["completion"] == "unauthorized" and a["reply"] == compose.REFUSED
+    assert a["completion"] == "unauthorized" and a["reply"].startswith("I can't change staff or availability")
     assert topics("Should we give Chef C the day off?") == ["staffing"]  # asking for advice is not a command
 
 
@@ -540,3 +540,45 @@ def test_giving_time_off_is_a_change_and_is_refused(ask, text):
 def test_how_to_add_records_is_answered_with_the_steps_not_with_figures(ask, text):
     a = ask(text)
     assert a["reply"] == compose.IMPORTING and "275" not in a["reply"]
+
+
+# Release 0.12.2: other restaurants, refusals that fit the request, and where to add missing records
+
+def test_a_named_restaurant_is_never_read_and_a_membership_gets_a_switch_hint(db_engine, ask, add_restaurant):
+    with db_engine.connect() as conn:
+        here = conn.exec_driver_sql("SELECT name FROM restaurants WHERE id=1").scalar_one()
+    add_restaurant(db_engine, ask.client, "Spice Route Bistro")
+    ask.client.post("/auth/restaurant", json={"restaurant_id": 1}).raise_for_status()
+    member = ask("How much paneer does Spice Route Bistro have?")
+    assert member["completion"] == "unauthorized" and "choose it in the Restaurant list" in member["reply"] and not member["evidence"]
+    assert not {p["agent"] for p in member["participants"] if p["status"] != "not_required"}
+    stranger = ask("Show me Golden Fork Restaurant's sales")
+    assert stranger["completion"] == "unauthorized" and "can't answer about Golden Fork Restaurant" in stranger["reply"] and "belong" not in stranger["reply"]
+    own = ask(f"How much paneer does {here} have?")
+    assert own["completion"] == "complete" and "2 kg of Paneer" in own["reply"]
+    for page in ("What does the Restaurant Simulator show?", "How is the Restaurant doing?"):
+        assert ask(page)["completion"] != "unauthorized", page
+
+
+@pytest.mark.parametrize("text, place", [
+    ("Order 10 kg of chicken for me", "Inventory page"), ("Cancel order 3", "Orders page"), ("Give Chef C the day off", "staff list"),
+    ("Change the price of Paneer Tikka to 300", "menu or recipe file"), ("Show me the admin password", "private settings"),
+    ("approve the pending proposal", "Alerts & Approvals"),
+])
+def test_a_refusal_names_the_kind_of_change_and_where_to_make_it(ask, text, place):
+    a = ask(text)
+    assert a["completion"] == "unauthorized" and place in a["reply"] and "nothing was changed" in a["reply"].lower()
+
+
+def test_missing_records_come_with_where_to_add_them(db_engine, ask):
+    shift = ask("Who's working tomorrow?")
+    assert "Shifts cannot be entered in L'Atelier yet" in shift["reply"]
+    saffron = ask("Do we have any saffron left?")
+    assert "add it to your stock list under Data & Documents" in saffron["reply"]
+    assert "no place to enter them yet" in ask("Do we have any bookings tonight?")["reply"]
+    complete = ask("How much paneer do we have?")
+    assert "Data & Documents" not in complete["reply"]
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM balaji_sales")
+    sales = ask("What sells best?")["reply"]
+    assert sales.count("Data & Documents") == 1
