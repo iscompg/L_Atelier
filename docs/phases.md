@@ -2196,3 +2196,45 @@ Approved separately and carried out with [upgrade-0011.md](upgrade-0011.md), ste
 4. Start the `c096f24` code.
 
 Or restore `latelier_arora_20261223_102332.dump` into a new database and check it against `before_0011_20261223_102332.json`. Never run the `c096f24` code against 0011.
+
+### 10A.5.1: settings loaded before the app is built, 2026-12-23
+
+**Root cause:**
+- `app/main.py` builds the app when it is imported (`app = create_app()`). That reads `APP_ENV`, to decide whether to publish `/docs`, `/redoc` and `/openapi.json`, and `ALLOWED_HOSTS`, to add the host check.
+- `.env` was read only inside `database_engine()`, which runs in the startup hook, later. So with those settings only in `.env`, the documentation was published and any Host header accepted.
+- `RATE_LIMITS` was read at the same point but its defaults applied anyway, and the production start check, `/health` and the database settings were read later.
+- The 10A.4 rehearsal set the settings in the process, which hid the defect.
+
+**Fix (`ae76aac`):**
+- `app/settings.py` reads the settings file when first imported, before `app/main.py` builds the app. The same function serves the database connection and the Ollama client.
+- Variables already set in the process still win (`override=False`).
+- `LATELIER_ENV_FILE` can name another file; the default is `.env` in the repository root.
+
+**Regression tests** (`tests/test_configuration_loading.py`): each starts a fresh process with every security variable removed and only a test settings file.
+- From the file alone: production, registration closed, documentation 404, a foreign host 400, and the sign-in limit answering 429 on the third attempt.
+- Process variables override the file.
+- Without a file the defaults apply.
+- Against the code before the fix, 2 of the 3 tests fail.
+
+**Verified:**
+- Targeted suites 87 passed, 4 skipped; `check_roles.py` 42 of 42; CI run 51314002499 passed.
+- A fresh uvicorn configured only by a settings file, against the disposable `latelier_rehearsal_10a5` as its application role in production:
+  - ready;
+  - documentation 404 and a foreign host 400;
+  - registration 403 and signed-out requests 401;
+  - the sign-in limit answering 429 after 20 attempts.
+
+**Live:**
+- The API was restarted from `D:\Projects\L_Atelier` (detached at `ae76aac`) with the plain command and no settings in its process.
+- Results:
+  - `/health` reports `live`/`production`, and ready passes;
+  - documentation 404 and a foreign host 400;
+  - registration 403 and signed-out requests 401;
+  - 21 sign-in requests with empty bodies, rejected before any database access, ended in 429.
+- The frontend on 4173 was unchanged and kept working.
+- The database is still at 0011 with 1 administrator, 3 users, 3 restaurants and 3 memberships. Its only application connection is as `latelier_app`, and all 36 non-destructive role checks still pass.
+- The demonstration instance is unchanged.
+
+**Browser checks:**
+- Administrator: results not yet reported by the owner of the machine, so not recorded.
+- Existing owners: pending.
