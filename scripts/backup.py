@@ -28,6 +28,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -171,8 +172,23 @@ def restore_test(args, archive, expected, common, env, stamp):
         return {"database": target, "tables_identical": len(expected["tables"]), "kept": args.keep_restore}
     finally:
         if not args.keep_restore:
+            drop_database(target)
+
+
+def drop_database(target, attempts=6, wait=5):
+    """Without FORCE: the server stops an autovacuum worker on the new copy by itself, while FORCE would need the right to signal
+    it (pg_signal_autovacuum_worker), which the backup role does not have. Retried while another session is still leaving."""
+    import psycopg
+    from psycopg import sql
+    for attempt in range(attempts):
+        try:
             with connect("postgres", autocommit=True) as admin:
-                admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(target)))
+                admin.execute(sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(target)))
+            return
+        except psycopg.errors.ObjectInUse:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(wait)
 
 
 def main(argv=None):
