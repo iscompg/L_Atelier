@@ -75,7 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\Projects\L_Atelier\deploy
 
 ## Services on Windows (Phase 10A.6)
 
-`deploy/windows/services.ps1` registers scheduled tasks for the signed-in account `HP`. They start at sign-in, and again every 5 minutes, and run without any editor or terminal. A task that is already running ignores the repeat; Task Scheduler then records last result `0x800710E0`, which is expected. Each task runs `deploy/windows/run-service.ps1` through `conhost.exe --headless`, so it has no window that could be closed. The supervisor:
+`deploy/windows/services.ps1` registers scheduled tasks for the signed-in account `HP`. They start at sign-in, and again every 5 minutes, and run without any editor or terminal. A task that is already running ignores the repeat; Task Scheduler then records last result `0x800710E0`, which is expected. Each task runs `deploy/windows/run-service.ps1` through `conhost.exe --headless`, so it has no window that could be closed. The backup tasks run through `pythonw.exe` and `deploy/windows/run-hidden.pyw`, which also show no window and pass the exit code on. The supervisor:
 - starts the server, and starts it again 10 seconds after it stops;
 - never starts it twice: a named mutex refuses a second supervisor;
 - adopts and watches a server of its own kind that is already on its port, for example one left running by a supervisor that stopped;
@@ -204,7 +204,7 @@ Do not start the `v0.11.0` API or worker before step 5: starting an order, deliv
 | Password guessing | After 10 failures in 5 minutes a username is paused. **New** |
 | Passwords | Users can change their own, which ends their other sessions. **New** |
 | Roles | Checked on the server for every request; agents check again while they run. Unchanged |
-| Separation of restaurants | The restaurant comes from the session, never from the request. Views in the database filter each read and write. New tables follow the same pattern and are tested. Since Phase 10A.4 (migration 0011, not yet live), row-level security also filters every restaurant table, and the application role cannot reach the base tables ([security.md](security.md)) |
+| Separation of restaurants | The restaurant comes from the session, never from the request. Views in the database filter each read and write. New tables follow the same pattern and are tested. Since Phase 10A.4 (migration 0011, live since 2026-12-23), row-level security also filters every restaurant table, and the application role cannot reach the base tables ([security.md](security.md)) |
 | Removing people | Owners can remove a member, and the session stops working at once. **New** |
 | Uploads | Size, rows, columns, cell length and unpacked size are limited; XML entities and formulas are refused; text is stored, never run. New imports use the same checks |
 | Requests | Bodies above 4 MB or without a length are refused. SQL uses parameters; column names never come from a file. **New limit** |

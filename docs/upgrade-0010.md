@@ -1,5 +1,7 @@
 # Upgrading the live database to migration 0010 (v0.12.2)
 
+**Status: done.** Live is now at 0011 ([upgrade-0011.md](upgrade-0011.md)). The text below is the runbook as written before the upgrade.
+
 **Status, 2026-12-23: steps 1 to 3 were carried out on `latelier_arora`, which is now at 0010 with every earlier row unchanged (Phase 10A.1 in [phases.md](phases.md)). Step 4 (roles) was carried out the same day (Phase 10A.2). Steps 5 and 6 (first administrator, local start) were carried out the same day (Phase 10A.3); the existing owners' browser checks in step 6 are pending.**
 
 Before the upgrade, the configured database `latelier_arora` was at migration **0009** and ran as the `postgres` superuser. `v0.12.1` and later need **0010**,

@@ -26,7 +26,7 @@ Being a platform administrator is a separate fact (`platform_admins` table), not
 
 ### Tenant isolation
 
-Restaurant tables sit behind views filtered by the session's selected restaurant, and a session can select only a restaurant the account is a member of. Phase 10A.4 (migration 0011, rehearsed, not yet live) adds row-level security on all 29 restaurant tables. With no restaurant selected nothing is visible, and the application role can no longer read the base tables. It does not protect against someone holding the application role's password; see [security.md](security.md). The new tables (`platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`) are platform-level and read only by the platform endpoints.
+Restaurant tables sit behind views filtered by the session's selected restaurant, and a session can select only a restaurant the account is a member of. Migration 0011 (Phase 10A.4, live since 2026-12-23) adds row-level security on all 29 restaurant tables. With no restaurant selected nothing is visible, and the application role can no longer read the base tables. It does not protect against someone holding the application role's password; see [security.md](security.md). The new tables (`platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`) are platform-level and read only by the platform endpoints.
 
 ## Role matrix
 
@@ -59,6 +59,6 @@ The Streamlit dashboard follows the same rules: *Request a Restaurant* sends a r
 
 ## Migration
 
-`migrations/versions/0010_platform.py` adds the four tables. It is required for this phase, forward only, and was applied only to throwaway test schemas and the separate demonstration database. **It has not been applied to the live database.** Apply it with the migration role (`alembic upgrade head`) after approval, then re-apply `deploy/postgres/roles.sql` so the application role loses write access to `platform_admins` and the log.
+`migrations/versions/0010_platform.py` adds the four tables. It is forward only, and has been applied to the live and demonstration databases. On another database, apply it with the migration role (`alembic upgrade head`) after approval, then re-apply `deploy/postgres/roles.sql` so the application role loses write access to `platform_admins` and the log.
 
 Upgrading changes behaviour for existing accounts: nobody becomes an administrator; existing owners and memberships are kept; registration is closed unless `ALLOW_REGISTRATION=true` is set.
