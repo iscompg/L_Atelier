@@ -2241,7 +2241,7 @@ Or restore `latelier_arora_20261223_102332.dump` into a new database and check i
 
 ### 10A.6: final infrastructure configuration, 2026-12-23
 
-Approved local changes only: no public deployment, no firewall change, no new migration on live, no deletion. Commits `4091fd2`, `480b0c3` and `59958d2` (scripts and deployment files only: `app/`, `migrations/` and `frontend/` are identical to `ae76aac`), then this record. Procedures: [operations.md](operations.md), sections "Scheduled backups", "Services on Windows", "Database connection rules" and "Recovery".
+Approved local changes only: no public deployment, no firewall change, no new migration on live, no deletion. Commits `4091fd2`, `480b0c3`, `59958d2` and `f4b9a00` (scripts and deployment files only: `app/`, `migrations/` and `frontend/` are identical to `ae76aac`), then this record. Procedures: [operations.md](operations.md), sections "Scheduled backups", "Services on Windows", "Database connection rules" and "Recovery".
 
 **Before any change**
 - **Git and CI:** all three checkouts were clean, and the branch was in sync with `origin`. CI on `c8d9f76` had passed (run 51317609227).
@@ -2292,6 +2292,17 @@ Approved local changes only: no public deployment, no firewall change, no new mi
   - starting a running task again added no second listener;
   - restarting the demo frontend alone left the live API's process unchanged.
 - **Defect found and fixed:** the demonstration API task first failed because `D:\Projects\L_Atelier_94` has no `.venv`, and the account's own Python lacks the packages. `480b0c3` added `-Python`, and the demo uses the live folder's environment. A missing environment is now logged and not retried.
+- **Defect found and fixed:** the final status check showed all four supervisors gone, with last result `0xC000013A` (console closed), while their servers kept running. On this Windows 11 build, Windows Terminal hosts console programs, and `-WindowStyle Hidden` does not hide them, so each supervisor had a visible window that was then closed. `f4b9a00` made three changes:
+  - the supervisors start through `conhost.exe --headless`, with no window;
+  - a supervisor adopts and watches a server of its own kind already on its port;
+  - every service task has a 5-minute repeat trigger as well as the sign-in trigger.
+
+  The backup tasks keep `powershell.exe`, because `conhost` returns 0 whatever its child returns, which was tested.
+- **After the fix:**
+  - the new supervisors adopted the four running servers without restarting them, with no visible window;
+  - a killed adopted live API was healthy again after 36 seconds;
+  - a killed supervisor came back through its task and adopted its server;
+  - the demo backup task still reported 0.
 - **Worker:** prepared, not enabled on live. It was tested only on the disposable `latelier_rehearsal_10a5`, as its restricted role. After a due `monitor_config` row was added there, the supervised worker ran 1 scan, opened 2 alerts and 2 proposals, and moved `next_run` forward. A second supervisor for it exited at once. Enabling it on `latelier_arora` needs approval.
 
 **Security verification**

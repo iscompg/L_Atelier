@@ -75,7 +75,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\Projects\L_Atelier\deploy
 
 ## Services on Windows (Phase 10A.6)
 
-`deploy/windows/services.ps1` registers scheduled tasks for the signed-in account `HP`. They start at sign-in and run without any editor or terminal. Each task runs `deploy/windows/run-service.ps1`, which starts the server, starts it again 10 seconds after it stops, and never starts it twice: a named mutex refuses a second supervisor, and a port that is already in use is waited on, not shared. Every server listens on 127.0.0.1 only; no firewall rule was added.
+`deploy/windows/services.ps1` registers scheduled tasks for the signed-in account `HP`. They start at sign-in, and again every 5 minutes, and run without any editor or terminal. A task that is already running ignores the repeat; Task Scheduler then records last result `0x800710E0`, which is expected. Each task runs `deploy/windows/run-service.ps1` through `conhost.exe --headless`, so it has no window that could be closed. The supervisor:
+- starts the server, and starts it again 10 seconds after it stops;
+- never starts it twice: a named mutex refuses a second supervisor;
+- adopts and watches a server of its own kind that is already on its port, for example one left running by a supervisor that stopped;
+- waits when another program holds the port. Every server listens on 127.0.0.1 only; no firewall rule was added.
 
 | Task | Folder and code | Address | Settings |
 |---|---|---|---|
@@ -98,6 +102,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action uninstall        
 
 - **Start order after a reboot:** PostgreSQL (a Windows service, automatic), then Ollama, then sign in as `HP`: the four tasks start. Check with `-Action status`.
 - **Updating the code:** `-Action stop`, then `git -C D:\Projects\L_Atelier checkout --detach COMMIT` (and the same for `D:\Projects\L_Atelier_94`), then `npm run build` in a frontend whose code changed, then `-Action start`. If a migration is part of the update, follow its upgrade document first: never start old code against a newer schema.
+- **The `LAtelier API` row in Task Manager is `conhost.exe`, then `powershell.exe`**, then the server's own processes. A virtual-environment `python.exe` is a small launcher that starts the real interpreter, so each API shows two `python.exe`.
 - **Do not start a second server by hand** on 8000, 4173, 8020 or 5174 while the tasks run. The supervisor would wait, but the hand-started copy would run outside it.
 - **Monitoring worker:** prepared, not enabled. `services.ps1 -WorkerEnvFile FILE -Action install` adds `LAtelier Monitor Worker` (`python -m app.monitor_worker --poll-seconds 5` from `D:\Projects\L_Atelier`). It was tested on the disposable database `latelier_rehearsal_10a5` only (Phase 10A.6 in [phases.md](phases.md)). Enabling it on the live database needs a separate approval: it would then scan every restaurant whose owner turned monitoring on.
 
@@ -117,7 +122,7 @@ Every other connection by these roles is rejected. `postgres` and other roles ar
 
 ## Recovery
 
-- **A server stopped or hangs:** its supervisor starts it again after 10 seconds (tested: about 20 seconds from a killed API to a healthy one). If it keeps failing, read the newest `.err.log`, fix the cause, and run `-Action restart -Only "TASK"`.
+- **A server stopped or hangs:** its supervisor starts it again after 10 seconds (tested: 20 to 36 seconds from a killed API to a healthy one). If the supervisor itself stopped, the 5-minute trigger starts a new one, which adopts the running server. If it keeps failing, read the newest `.err.log`, fix the cause, and run `-Action restart -Only "TASK"`.
 - **The database is damaged or a change went wrong:** stop the services (`-Action stop`), restore the newest good archive as in "Restore" below, check it with `scripts/upgrade_check.py compare`, then start the services.
 - **A credential is exposed:** change it as in "Database role passwords" below, update the file that holds it (`.env`, `demo.env`, `backup.env` or the vault), then restart the service that uses it.
 
