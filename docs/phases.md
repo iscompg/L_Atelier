@@ -1981,3 +1981,50 @@ Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md), ste
 - The demonstration instance was unaffected: `latelier_demo` is still at 0010, and its API and web app answered.
 
 **Recovery, if needed:** restore `latelier_arora_20261223_1323.dump` into a new database and run `v0.12.0` (runbook section 7). The fingerprint `before_20261223_1323.json` lets the restored copy be checked.
+
+### 10A.2: restricted database roles on the live database, 2026-12-23
+
+Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md) step 4, from `D:\Projects\L_Atelier` on `435ced3` (CI passed).
+
+**Before.**
+- `latelier_arora` was at 0010 with no other connection, and the live application and workers were stopped.
+- The fresh fingerprint matched the post-upgrade one from 10A.1 (40 tables).
+- The role names `latelier_migrator` and `latelier_app` were free.
+
+**Backup.**
+- `D:\Backups\latelier-live\latelier_arora_20261223_1423.dump` at 0010, with a SHA-256 file and `globals_20261223_1423.sql` (roles, no passwords).
+- It was restored into `latelier_rehearsal_10a2`, and the restored copy matched the live database exactly.
+
+**Roles.**
+- `latelier_migrator` and `latelier_app` were created with random 43-character passwords, sent as SCRAM-SHA-256 verifiers so the plain password never reached the server.
+- `roles.sql` was run. Then, as the migration role, `alembic current` showed 0010 (head) and `app.knowledge_index` ran. `roles.sql` was then run again, and all three steps exited without error.
+- The passwords were replaced once the same day, after they appeared in a working session's command output; only the replacements are in use.
+- The passwords are in `C:\Users\HP\latelier-live\database_roles.txt`, with a copy of the previous superuser `.env` beside it for administrative work and recovery. The folder is readable by the Windows account only and is outside Git.
+- `.env` now sets `DB_USER=latelier_app`, `APP_ENV=production` and `ALLOW_REGISTRATION=false`.
+- The `postgres` account, the other databases and the demonstration accounts are unchanged.
+
+**Security, on the live database** (privilege functions and refused attempts, each rolled back; no destructive statement):
+- The application role owns none of the 41 tables; all are owned by `latelier_migrator`, which also owns schema `public`. The application role has no TRUNCATE, REFERENCES or TRIGGER privilege on any table, and no CREATE on the schema or the database.
+- `alembic_version` is read-only to it, and it cannot insert into or update `platform_admins`.
+- It is not a member of `latelier_migrator` or `postgres`, and every role flag (superuser, create role, create database, bypass row security, replication) is false for both new roles.
+- Refused with InsufficientPrivilege: CREATE TABLE, SET ROLE to the migration role or to `postgres`, CREATE ROLE, reading `pg_authid`, making itself an administrator, and changing `alembic_version`.
+- PUBLIC can no longer connect to `latelier_arora`.
+- Authorized work succeeds: through the `orders` view, restaurant 1 sees its 7 orders, restaurants 2 and 3 see none, and a connection with no restaurant set sees none. An update to one of restaurant 1's orders succeeded and was rolled back; moving an order to another restaurant was refused.
+- `settings.problems()` on the application's own connection found nothing, and the production start check passed. The application was not started.
+
+**Security, on isolated databases.**
+- The full rehearsal probes on `latelier_rehearsal_10a` refused create, alter, drop and truncate of tables, the change to migration history, making itself an administrator, CREATE ROLE, SET ROLE to the migrator, and reading `pg_authid`.
+- `deploy/postgres/check_roles.py` passed 33 of 33 checks.
+
+**Integrity.**
+- Comparing the fingerprints before and after the role change (`before_roles_20261223_1423.json` and `after_roles_20261223_1423.json`): 40 tables unchanged, none new.
+- 3 restaurants, 2 users, 3 memberships and all 2,966 rows are preserved, the revision is still 0010, and no platform administrator exists.
+- The demonstration instance was unaffected: `latelier_demo` is still at 0010, and its API (8020) and web app (5174) answered. Nothing listens on 8000 or 8501.
+
+**Notes.**
+- PostgreSQL's default PUBLIC CONNECT on the other databases (`postgres`, `latelier_demo` and the rehearsal databases) lets `latelier_app` connect to them, but it can read no table and create nothing in any of them. They were left unchanged, as instructed; revoke that grant when they are tidied.
+- Tests and evaluations create throwaway schemas, so from now on they need `DB_NAME` set to a rehearsal database and a superuser login in the environment.
+
+**Recovery, if needed:**
+- To go back to the superuser login, restore the saved `.env` copy.
+- To go back to before the change, restore `latelier_arora_20261223_1423.dump` into a new database (runbook section 7) and check it against `before_roles_20261223_1423.json`.

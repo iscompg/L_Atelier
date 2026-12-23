@@ -56,7 +56,8 @@ python -m alembic upgrade head; python -m app.knowledge_index
 **Upgrading an existing database**, such as the configured `latelier_arora`, which today runs as the `postgres` superuser:
 - Back it up and restore-test it first ([operations.md](operations.md)).
 - Create the two roles, run `roles.sql` (it transfers ownership of existing objects, skipping extension members), and switch the API's `.env` to the application role.
-- This has **not** been done to `latelier_arora`: its configuration was left unchanged, as instructed. The full sequence, rehearsed on a restored copy in Phase 10A, is in [upgrade-0010.md](upgrade-0010.md).
+- This was done to `latelier_arora` on 2026-12-23 (Phase 10A.2 in [phases.md](phases.md)), following [upgrade-0010.md](upgrade-0010.md) step 4, which was rehearsed on a restored copy in Phase 10A.
+- Afterwards `.env` holds the application role, so administrative commands (`alembic upgrade`, `check_roles.py`, fingerprints) need the migration role or a superuser passed as `DB_USER` and `DB_PASSWORD` in the environment, which take precedence over `.env`.
 
 ## Steps for a single server without containers
 
