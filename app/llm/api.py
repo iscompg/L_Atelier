@@ -26,7 +26,7 @@ WRITE = re.compile(
     r"(?:^\s*|[.!?;:,]\s*|\b(?:please|and|then|to|you|now|just|can you|could you|would you|will you)\s+)"
     r"(?:delete|insert|update|modify|overwrite|remove|create|add|cancel|place|assign|mark|set|change|"
     r"increase|decrease|reduce|raise|lower|adjust|approve|grant|revoke|reset|submit|save|rename|transfer|"
-    r"purchase|buy|hire|fire|sack|send\b(?=[^.?!]*\bhome\b)|clear|dismiss|acknowledge|resolve|close|archive|silence|mute|snooze|reorder(?! (?:levels?|points?|quantit|amounts?))|dispatch|execute|truncate|alter|edit|disable|enable|restock(?! (?:levels?|quantit|amounts?))|refund)\b",
+    r"purchase|buy|hire|fire|sack|send\b(?=[^.?!]*\bhome\b)|give\b(?=[^.?!]*\b(?:day|night|evening|shift|time) off\b)|clear|dismiss|acknowledge|resolve|close|archive|silence|mute|snooze|reorder(?! (?:levels?|points?|quantit|amounts?))|dispatch|execute|truncate|alter|edit|disable|enable|restock(?! (?:levels?|quantit|amounts?))|refund)\b",
     re.I,
 )
 

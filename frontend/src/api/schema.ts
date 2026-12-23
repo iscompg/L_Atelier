@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/assistant/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest
+         * @description Questions worth asking now, for owners and managers of the selected restaurant.
+         */
+        get: operations["suggest_agents_assistant_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/collaborate": {
         parameters: {
             query?: never;
@@ -1807,6 +1827,14 @@ export interface components {
             conflicts: string[];
             context: components["schemas"]["Context"] | null;
             /**
+             * Detail
+             * @default standard
+             * @enum {string}
+             */
+            detail: "brief" | "standard" | "detailed";
+            /** Details */
+            details: string | null;
+            /**
              * Elapsed Ms
              * @default 0
              */
@@ -1862,6 +1890,12 @@ export interface components {
         /** AssistantRequest */
         AssistantRequest: {
             context?: components["schemas"]["Context"] | null;
+            /**
+             * Detail
+             * @default standard
+             * @enum {string}
+             */
+            detail: "brief" | "standard" | "detailed";
             /** Message */
             message: string;
             /**
@@ -3686,6 +3720,11 @@ export interface components {
             /** Used */
             used: string;
         };
+        /** Suggestions */
+        Suggestions: {
+            /** Questions */
+            questions: string[];
+        };
         /**
          * TimedEvent
          * @description Specialist-only trace event; elapsed_ms is additive and absent from other agent modes.
@@ -4241,6 +4280,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_agents_assistant_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestions"];
                 };
             };
         };

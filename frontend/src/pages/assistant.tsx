@@ -1,5 +1,5 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { api, type S } from "../api/client";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { api, ApiError, type S } from "../api/client";
 import type { AgentCard } from "../api/types";
 import { DataTable } from "../components/table";
 import { Async, Badge, Button, Card, Empty, Field, Grid, Kind, List, Notice, Page, Pairs, AnswerText, Tabs, type Tone } from "../components/ui";
@@ -11,7 +11,11 @@ export default function Assistant({ route }: { route: string }) {
 }
 
 type Answer = S["AssistantAnswer"];
-interface Turn { question: string; answer?: Answer; error?: string }
+type Length = Answer["detail"];
+const LENGTHS: [Length, string][] = [["brief", "Brief"], ["standard", "Standard"], ["detailed", "Detailed"]];
+// Kept in memory while the app is open, like the theme: the frontend stores nothing in the browser.
+let chosenLength: Length = "standard";
+interface Turn { question: string; answer?: Answer; error?: string; retry?: boolean }
 
 const COMPLETION: Record<string, [string, Tone]> = {
   complete: ["Complete", "good"], partial: ["Partly answered", "warn"], missing: ["Not in the records", "warn"], failed: ["Could not be answered", "bad"],
@@ -34,28 +38,41 @@ function Manager() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [memory, setMemory] = useState(false);
+  const [length, setLength] = useState<Length>(chosenLength);
+  const chooseLength = (v: Length) => { chosenLength = v; setLength(v); };
+  const stopper = useRef<AbortController | null>(null);
+  const suggested = useResource("assistant-suggestions", () => api<S["Suggestions"]>("/agents/assistant/suggestions", { timeoutMs: 10_000 }));
+  const start: [string, string[]][] = suggested.data?.questions.length ? [["Suggested for your restaurant", suggested.data.questions]] : START;
   const ask = useAction(async (question: string) => {
     const context = [...turns].reverse().find((t) => t.answer)?.answer?.context ?? null;
     setTurns((all) => [...all, { question }]);
+    const control = new AbortController();
+    stopper.current = control;
     try {
-      const answer = await api<Answer>("/agents/assistant", { method: "POST", body: { message: question, context, use_memory: memory }, timeoutMs: 90_000 });
+      const answer = await api<Answer>("/agents/assistant", { method: "POST", body: { message: question, context, use_memory: memory, detail: length }, timeoutMs: 90_000, signal: control.signal });
       setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, answer } : t)));
     } catch (e) {
-      setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, error: (e as Error).message } : t)));
+      // Stopped, unreachable, timed out or a temporary server failure can be tried again; a refused or invalid request cannot.
+      const status = e instanceof ApiError ? e.status : 0;
+      const error = status === -1 ? "You stopped this answer." : (e as Error).message;
+      setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, error, retry: status <= 0 || status === 429 || status >= 500 } : t)));
+    } finally {
+      stopper.current = null;
     }
   });
   const send = (q: string) => { const question = q.trim(); if (!question || ask.busy) return; setText(""); void ask.go(question.slice(0, 2000)); };
+  const retry = (i: number) => { if (ask.busy) return; const { question } = turns[i]; setTurns((all) => all.filter((_, j) => j !== i)); void ask.go(question); };
   const last = turns.at(-1)?.answer;
   return (
-    <Page title="Ask L'Atelier" intro="Ask about orders, stock, the kitchen, staff, sales and expected sales. Each answer starts with what is happening and what you could do, then the evidence. L'Atelier never changes a record or acts on its own."
+    <Page title="Ask L'Atelier" intro="Ask about orders, stock, the kitchen, staff and sales, in your own words. L'Atelier only reads your records and never changes anything."
       actions={turns.length > 0 && <Button variant="ghost" onClick={() => setTurns([])} disabled={ask.busy}>New conversation</Button>}>
       <AiStatus />
       <div className="chat" aria-live="polite">
         {turns.length === 0 && (
           <Card className="welcome">
             <div><span className="eyebrow">Start here</span><h2 style={{ marginTop: 4 }}>What would you like to know about service?</h2>
-              <p className="muted" style={{ margin: "4px 0 0" }}>Try one of these, or ask your own question. Clear questions are read by fixed rules; others go to the local model.</p></div>
-            {START.map(([group, qs]) => (
+              <p className="muted" style={{ margin: "4px 0 0" }}>Try one of these, or ask your own question. Follow-ups such as "what about tomorrow?" or "why?" work too.</p></div>
+            {start.map(([group, qs]) => (
               <div key={group} className="stack" style={{ gap: 6 }}><strong style={{ fontSize: ".84rem" }}>{group}</strong>
                 <div className="chips">{qs.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div></div>
             ))}
@@ -65,11 +82,13 @@ function Manager() {
           <div key={i} className="stack">
             <div className="turn user"><span className="sr-only">You asked: </span>{t.question}</div>
             {t.answer ? <Reply answer={t.answer} /> : t.error ? (
-              <div className="turn assistant"><Notice tone="bad" title="No answer.">{t.error} Nothing was changed. You can ask again.</Notice></div>
+              <div className="turn assistant"><Notice tone={t.error === "You stopped this answer." ? "info" : "bad"} title="No answer.">{t.error} Nothing was changed.</Notice>
+                {t.retry && i === turns.length - 1 && <div><Button onClick={() => retry(i)} disabled={ask.busy}>Try again</Button></div>}</div>
             ) : (
               <div className="turn assistant" aria-busy="true">
                 <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
-                <div className="thinking"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Reading the records. This can take up to a minute when the local model is used.</div>
+                <div className="thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Preparing your answer. This can take up to a minute when the local model is used.</div>
+                <div><Button variant="ghost" onClick={() => stopper.current?.abort()}>Stop</Button></div>
               </div>
             )}
           </div>
@@ -83,6 +102,11 @@ function Manager() {
         <div className="stack" style={{ gap: 4 }}>
           <Button variant="primary" type="submit" busy={ask.busy} disabled={!text.trim()}>Ask</Button>
           <label className="check" style={{ fontSize: ".8rem" }}><input type="checkbox" checked={memory} onChange={(e) => setMemory(e.target.checked)} />Use saved preferences</label>
+          <label style={{ fontSize: ".8rem" }}>Answer length{" "}
+            <select value={length} onChange={(e) => chooseLength(e.target.value as Length)} aria-label="Answer length">
+              {LENGTHS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+            </select>
+          </label>
         </div>
       </form>
     </Page>
@@ -107,6 +131,7 @@ function Reply({ answer }: { answer: Answer }) {
   const ran = answer.participants.filter((p) => p.status !== "not_required");
   const missing = answer.parts.flatMap((p) => p.missing);
   const id = useId();
+  const [more, setMore] = useState(false);
   const sure = [
     ...(answer.completion === "complete" ? [] : [`${label}.`]),
     ...(kinds.has("forecast") ? ["Some figures are expected sales: estimates with a range, not records."] : []),
@@ -118,19 +143,19 @@ function Reply({ answer }: { answer: Answer }) {
     <div className="turn assistant">
       <div className="turn-head">
         <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
-        <Badge tone={tone}>{label}</Badge>{[...kinds].map((k) => <Kind key={k} kind={k} />)}{answer.recommendations.length > 0 && <Kind kind="recommendation" />}
+        {answer.completion !== "complete" && <Badge tone={tone}>{label}</Badge>}{[...kinds].filter((k) => k !== "observed").map((k) => <Kind key={k} kind={k} />)}
       </div>
-      <AnswerText text={answer.reply} />
+      <AnswerText text={more && answer.details ? answer.details : answer.reply} />
+      {answer.details && <div><Button variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? "Show less" : "View details"}</Button></div>}
       {answer.recommendations.length > 0 && (
         <section className="recs" aria-labelledby={id + "todo"}>
           <h3 id={id + "todo"} className="answer-head">What you could do</h3>
-          <List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(evidence {r.evidence_index + 1})</span></>)} />
+          <List items={answer.recommendations.map((r) => <>{r.action} <span className="muted">(source {r.evidence_index + 1})</span></>)} />
           <p className="muted" style={{ margin: "6px 0 0", fontSize: ".82rem" }}>Suggestions only. Nothing is carried out unless a person decides to; decisions are recorded under Alerts & Approvals → Review and Approve.</p>
         </section>
       )}
       {sure.length > 0 && (
-        <section aria-labelledby={id + "sure"}>
-          <h3 id={id + "sure"} className="answer-head">How sure this is</h3>
+        <section aria-label="How sure this is" className="muted" style={{ fontSize: ".86rem" }}>
           <List items={sure} />
         </section>
       )}

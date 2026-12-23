@@ -136,7 +136,7 @@ TOPIC_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
               r"(?:why|what).{0,40}\b(?:slow|late|waiting|behind))\b"),
     ("blocked_orders", r"\b(?:blocked|stuck|held up|can(?:no|')?t (?:be )?start(?:ed)?|bottlenecks?)\b"),
     ("station_load", r"\b(?:more|extra|another|additional|bigger) (?:orders?|tickets?|work)\b|\b(?:take|handle|manage|fit|room for|capacity for|space for)\b.{0,20}\borders?\b"),
-    ("readiness", r"\b(?:ready|readiness|prepared|good to go|all set|(?:set|placed) for|in (?:good|any) shape|cope|get through)\b|\b(?:handle|manage|survive)\b.{0,30}\b(?:tonight|today|service|rush|lunch|dinner|evening)\b|\b(?:serve|seat|host|feed)\b.{0,20}\b(?:part(?:y|ies)|groups?|people|guests)\b"),
+    ("readiness", r"\b(?:ready|readiness|prepared|good to go|all set|(?:set|placed) for|in (?:good|any) shape|cope|get through)\b|\b(?:sort(?:ed)? out|check|deal with|fix|do|know)\b.{0,30}\bbefore (?:service|we open|opening|tonight|dinner|lunch|the rush)\b|\b(?:handle|manage|survive)\b.{0,30}\b(?:tonight|today|service|rush|lunch|dinner|evening)\b|\b(?:serve|seat|host|feed)\b.{0,20}\b(?:part(?:y|ies)|groups?|people|guests)\b"),
     ("improve", r"\b(?:improve\w*|optimi[sz]e|do better|better at|more efficient|efficiency|advice|advise|worr(?:y|ied|ying)|concern\w*|going wrong|wrong|problems?|issues?|"
                 r"needs? (?:my |our )?attention|fix|focus on|priorit\w+|urgent|what should (?:i|we) do|tackle|risks?)\b"),
 )]
@@ -152,6 +152,7 @@ DEPARTMENT_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
     ("station_load", r"\b(?:kitchen|stations?|slots?|capacity|the line|cook ?line|the pass)\b"),
     ("staffing", r"\b(?:staff\w*|team|crew|rosters?|rota|shifts?|headcount|on duty|employees?|personnel|who(?:'s| is| are| was| were)? (?:on|work(?:ing|ed|s)|in|here|available|around)|short[- ]?(?:staffed|handed)|understaffed|cover|(?:more|extra|enough|many) (?:people|hands|help))\b"),
 )]
+IMPORT_HOW = re.compile(r"\bhow (?:do|can|should|could) (?:i|we)\b.{0,30}\b(?:add|import|upload|load|enter|bring in|put in)\b|\bwhere (?:do|can) (?:i|we) (?:add|import|upload)\b", re.I)
 HELP = re.compile(r"^\W*(?:hi|hello|hey|thanks?(?: you)?|good (?:morning|afternoon|evening)|help|what can you do|what can i ask|who are you)\b.{0,25}$", re.I)
 TRENDS = re.compile(r"\b(?:trends?|growing|grow|growth|shrinking|declin\w+|improving|over time|month by month|monthly|weekly|daily|by (?:day|week|month)|per (?:day|week|month)|"
                     r"(?:best|worst|which|what|busiest|quietest|slowest|highest|lowest)\b.{0,15}\b(?:days?|weeks?|months?)|recent(?:ly)?|lately|how(?:'?s| is| are| has| have)\b.{0,15}\b(?:business|trade|sales))\b", re.I)
@@ -164,12 +165,22 @@ UNRECORDED = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("pay and payroll", r"\b(?:pay(?:roll|check|ing)?(?= |$)|paid|wages?|salar(?:y|ies)|overtime|bonus(?:es)?)\b(?! for)"),
     ("customer numbers or details", r"\b(?:how many|number of|which|who).{0,20}\b(?:customers?|guests?|diners?|covers|people (?:came|visit\w*))\b|\bcustomer (?:names?|emails?|phone|details?)\b|\bfootfall\b"),
     ("reviews or ratings", r"\b(?:reviews?|ratings?|complaints?|feedback)\b"), ("weather", r"\b(?:weather|rain\w*|temperature|sunny|snow)\b"),
-    ("reservations", r"\b(?:reservations?|bookings?|booked)\b"), ("allergens or nutrition", r"\b(?:allergens?|allerg\w+|calories|nutrition\w*|gluten|vegan)\b"),
+    ("reservations", r"\b(?:reservations?|bookings?|booked|reserved (?:for|tables?)|tables? (?:are |is )?reserved)\b"), ("allergens or nutrition", r"\b(?:allergens?|allerg\w+|calories|nutrition\w*|gluten|vegan)\b"),
     ("waste and expiry dates", r"\b(?:wast(?:e|age)|go(?:ing|es|ne)? (?:bad|off)|spoil\w*|expir\w*|use.by|best before)\b"), ("prices", r"\b(?:pric(?:e|es|ing)|cheap\w*|expensive)\b"),
     ("opening hours", r"\b(?:opening (?:hours|times?)|(?:what time|when) (?:do|does|are|is|will) (?:we|the \w+|it) (?:open|clos)\w*)\b"),
     ("utilities, rent or insurance", r"\b(?:electricity|utilit\w+|rent|insurance|premiums?|tax(?:es)?|invoices?)\b"), ("competitors", r"\b(?:competitors?|other restaurants?|rivals?)\b"))]
 ROLE_WORDS = {"chef": ("cook", "cooks", "chefs"), "waiter": ("server", "servers", "waitress", "waitresses", "waitstaff")}
 POINTER = re.compile(r"\b(?:them|those|these|it|its|they|that one|that|the same|the first|the rest|which ones?|ones)\b", re.I)
+# Follow-ups that lean on the previous answer (Phase 9.5.1).
+MORE = re.compile(r"\W*(?:(?:and |ok(?:ay)?,? |please )?(?:tell|show|give) me more(?: about (?:it|that|this|them))?|more (?:details?|info\w*|please)|go on|"
+                  r"explain(?: (?:that|this|it|them|more|further))?|elaborate|(?:in )?more detail|keep going|details?(?: please)?)\W*", re.I)
+ENOUGH = re.compile(r"\b(?:is (?:that|it|this) enough|(?:is|are) (?:that|it|this|those|these|they) (?:ok(?:ay)?|fine|sufficient)|will (?:that|it|they) (?:last|do|be enough)|"
+                    r"enough for (?:tonight|today|service)|should (?:we|i) (?:be )?worr\w*)\b", re.I)
+MATTER = re.compile(r"\bwhy (?:does|do|would|should) (?:that|it|this|those|these|they) matter\b|\bwhy (?:is|are) (?:that|it|this|those|these|they) (?:important|a problem|bad)\b|"
+                    r"\bso what\b|\bwhat happens if (?:we|i) don'?t\b", re.I)
+ACTION = re.compile(r"\bwhat (?:can|should|could|do) (?:we|i) do\b|\bhow (?:do|can|could|should) (?:we|i) (?:fix|solve|sort|clear|deal with|handle|unblock)\b|"
+                    r"\b(?:fix|solve|unblock|sort out) (?:it|that|this|them|those)\b|\bany (?:ideas|suggestions)\b", re.I)
+URGENT = re.compile(r"\b(?:most (?:urgent|important|pressing)|first|priorit\w+|worst one|biggest (?:problem|worry))\b", re.I)
 OPENER = re.compile(r"^\W*(?:and|what about|how about|also|then|so)\b", re.I)
 
 VOCABULARY = set("""forecast demand sales revenue inventory ingredient ingredients station stations kitchen orders pending waiting blocked supplier suppliers delivery
@@ -416,7 +427,7 @@ def topics_of(text, when, records):
     chosen = next((t for t in ("suppliers", "recipes", "reorder", "shortages", "stock_level") if t in stock), None)
     if chosen == "shortages" and records.ingredients:
         chosen = "stock_level"
-    stock = [t for t in stock if t not in STOCK_TOPICS or t == chosen]
+    stock = list(dict.fromkeys(chosen if t in STOCK_TOPICS else t for t in stock))  # the chosen topic keeps the first stock place, even when it was renamed
     if "order_queue" in stock and "station_load" in stock and not records.stations and not re.search(r"\b(?:stations?|slots?|capacity|full|load)\b", text, re.I):
         stock.remove("station_load")
     found += [t for t in stock if t not in found]
@@ -528,6 +539,19 @@ def follow_up(text, asks, context, known, today, last_record):
         return [_build(text, topic, when, kept, known).model_copy(update={"metrics": metrics(text) or context.metrics, **changes})]
     if re.fullmatch(r"\W*(?:but )?(?:why|how come|what(?:'s| is) the (?:reason|cause))(?: is that| so)?\W*", text, re.I):
         return inherit("delay" if AGENTS.get(before, [""])[0] in ("kitchen", "staff") else before, gaps=["the reason sales changed"] if sales_before else [])
+    short = len(text.split()) <= 8
+    # "Tell me more" goes deeper into the previous answer instead of starting a new topic.
+    if short and not own and not when and MORE.fullmatch(text):
+        return [_build(text, t, [], Records() if t == "top_items" else context.records, known).model_copy(update={"metrics": context.metrics, "when": context.when, "detail": {
+                **context.detail, "more": 1, **({"size": max(5, int(context.detail.get("size", 1)))} if t == "top_items" else {})}}) for t in context.topics][:MAX_ASKS]
+    if short and before in STOCK_TOPICS and not when and ENOUGH.search(text):
+        return inherit("stock_level", detail={"enough": 1})
+    if short and before in STOCK_TOPICS and not when and MATTER.search(text):
+        return inherit("reorder", detail={"why": 1}, gaps=[])
+    if short and before in (*STOCK_TOPICS, "order_queue", "blocked_orders", "delay", "order_plan") and not when and ACTION.search(text):
+        return inherit("reorder", gaps=[]) if before in STOCK_TOPICS else inherit("blocked_orders", keep=Records(), detail={"advice": 1}, gaps=[])
+    if short and before in (*STOCK_TOPICS, "order_queue", "blocked_orders") and not when and not own and URGENT.search(text):
+        return inherit("reorder" if before in STOCK_TOPICS else "order_plan", detail={"rank": 1}, gaps=[])
     if before == "what_if" and len(text.split()) <= 10 and not WHAT_IF.search(text) and re.search(
             r"\b(?:orders? (?:an|per|each|every) hour|rush|shortage|slots?|breaks?|broken|runs? out|minutes?)\b", text, re.I):
         return [Ask(text="What if: " + text, topic="what_if")]  # answers the question the simulation asked back
@@ -605,7 +629,7 @@ def ask_model(text, context, until):
 def understand(text, known, today, *, last_record=None, context=None, until=None, use_model=True):
     """Intent for an allowed question, and whether the model was tried without success."""
     fixed, changed = correct(text, known)
-    if HELP.search(fixed) and len(fixed.split()) <= 8:
+    if (HELP.search(fixed) and len(fixed.split()) <= 8) or IMPORT_HOW.search(fixed):  # how to add records is a question about the app, not about the records
         return Intent(goal=text, asks=[Ask(text=text, topic="help")], corrected=changed), False
     asks = read(fixed, known, today, last_record)
     if leaned := follow_up(fixed, asks, context, known, today, last_record):

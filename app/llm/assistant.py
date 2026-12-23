@@ -89,6 +89,8 @@ class AssistantAnswer(Answer):
     suggestions: list[str] = Field(default_factory=list)
     approved_context: list[dict] = Field(default_factory=list)
     context: Context | None = None
+    detail: Literal["brief", "standard", "detailed"] = "standard"  # the length this answer was written at
+    details: str | None = None  # the fuller answer, when it says more than the reply
     model_calls: int = 0
     elapsed_ms: float = 0
     agent_trace: list[TimedEvent] = Field(default_factory=list)
@@ -100,6 +102,7 @@ class AssistantRequest(BaseModel):
     context: Context | None = None  # returned by the previous answer; ignored for another user or restaurant
     use_model: bool = True
     use_memory: bool = False
+    detail: Literal["brief", "standard", "detailed"] = "standard"  # answer length; a question that asks for detail gets it anyway
 
 
 # Choosing reports
@@ -177,7 +180,11 @@ def judge(ask, facts, failed, inferred):
     if "no_period" in kinds and history:
         missing.append("sales records for " + ", ".join(f.subject for f in facts if f.kind == "no_period"))
     if "no_sales" in kinds:
-        nothing = True
+        # A cross-department answer still stands on its other records; only sales are missing from it.
+        if ask.topic in ("readiness", "improve", "delay", "overview") and any(d != "demand" for d in found):
+            missing.append("sales records")
+        else:
+            nothing = True
     if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and history and ask.topic in SALES_TOPICS:
         missing.append("sales records for the whole period")
     if ask.topic == "sales_forecast":
@@ -338,7 +345,17 @@ def run(request, body):
 
     if denied(body.message):
         mark("understand", "unauthorized")
-        return finish(Answer(status="unauthorized", reply=compose.REFUSED), "unauthorized", suggestions=["What should I reorder first?", "Are any orders blocked?"],
+        return finish(Answer(status="unauthorized", reply=compose.refusal(body.message)), "unauthorized", suggestions=["What should I reorder first?", "Are any orders blocked?"],
+                      parts=[Part(text=body.message, topic="unauthorized", status="unauthorized")])
+    # Another restaurant's records are never read here. Only this person's own memberships are looked up, to say where to switch.
+    with request.app.state.db.connect() as live:
+        places = dict(live.exec_driver_sql("""SELECT r.id,r.name FROM restaurant_memberships m JOIN restaurants r ON r.id=m.restaurant_id
+                                              WHERE m.user_id=%s""", (scope.user_id,)).all())
+    current = places.pop(scope.restaurant_id, "this restaurant")
+    if other := compose.elsewhere(body.message, current, list(places.values())):
+        mark("understand", "unauthorized: another restaurant")
+        return finish(Answer(status="unauthorized", reply=compose.only_here(*other, current)), "unauthorized",
+                      suggestions=["What needs my attention right now?", "Which ingredients are running low?"],
                       parts=[Part(text=body.message, topic="unauthorized", status="unauthorized")])
 
     began = perf_counter()
@@ -485,16 +502,26 @@ def run(request, body):
     states = {p.status for p in parts}
     completion = ("clarify" if states == {"clarify"} else next(iter(states)) if len(states) == 1 else "partial" if states & {"complete", "partial"} else
                   "failed" if "failed" in states else "missing")
-    reply = sections[0][1] if len(sections) == 1 else "\n\n".join(f"**{title}**\n\n{text}" for title, text in sections)
-    if inferred and completion in ("complete", "partial"):
+    # One short label per part instead of a heading block, so a two-part answer still reads as one reply.
+    marked = sections[0][1] if len(sections) == 1 else "\n\n".join(f"**{title}:**{chr(10) if text.lstrip(compose.MORE + compose.EXTRA).startswith('- ') else ' '}{text}" for title, text in sections)
+    if inferred and completion in ("complete", "partial"):  # said once, in the notes, rather than in front of every answer
         names = {"overview": "the restaurant as a whole", "improve": "what to improve", "order_plan": "which orders to start", "top_items": "which products sell"}
-        reply = f"I read this as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.\n\n{reply}"
+        limits.append(f"Understood as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.")
+    if completion != "complete" and (how := compose.provide([m for p in parts for m in p.missing])) and "Data & Documents" not in marked:
+        marked += "\n\n" + how
+    level = "detailed" if compose.DETAILED.search(body.message) else body.detail
+    full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
+    if intent.asks and all(a.detail.get("more") and a.topic != "top_items" for a in intent.asks) and full == reply and completion in ("complete", "partial"):
+        full = reply = reply + "\n\nThat is everything the records hold on this."
     disagreements = conflicts(facts)
-    if compose.grounded(reply, evidence, body.message + " ".join(reasons.values())):
+    # Suggested actions are worked out from the same records (for example reorder level minus stock), so their figures count as known.
+    if compose.grounded(full, evidence, body.message + " ".join(reasons.values()) + " " + " ".join(r.action for r in recommendations)):
         checks.append("Every figure in the answer is in the evidence.")
     else:  # Never shown to the user unless wording and evidence disagree; the plain evidence is always safe.
         checks.append("The worded answer contained a figure without evidence, so the evidence is listed instead.")
-        reply = synthesize(evidence, recommendations)
+        reply = full = synthesize(evidence, recommendations)
+    # Suggested actions follow the answer's own order, which puts the most urgent first.
+    recommendations.sort(key=lambda r: min((full.find(f.subject) for f in facts if f.subject and f.subject in r.action and f.subject in full), default=len(full)))
     checks += [f"{compose.TITLES[p.topic]}: {p.status}" + (f" (missing: {', '.join(p.missing)})" if p.missing else "") for p in parts]
     approved = []
     if body.use_memory:
@@ -507,7 +534,7 @@ def run(request, body):
                   recommendations=recommendations, traces=traces)
     return finish(base, completion, intent=intent, understood_by="model" if inferred else "rules", parts=parts, participants=list(people.values()), facts=facts,
                   conflicts=disagreements, suggestions=compose.suggestions(intent.asks, facts), approved_context=approved,
-                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls)
+                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls, detail=level, details=full if full != reply else None)
 
 
 def relevant(ask: Ask, fact: Fact):
@@ -528,6 +555,46 @@ def shares_words(question, facts):
 
 
 router = APIRouter(prefix="/agents")  # Registered before the specialists, whose /{name} route would shadow it.
+
+
+class Suggestions(BaseModel):
+    questions: list[str]
+
+
+def suggestions(conn):
+    """Starter questions drawn from this restaurant's own records: the lowest stock, open orders, staff and sales. Read-only."""
+    q = conn.exec_driver_sql
+    low = q("SELECT ingredient FROM inventory WHERE quantity <= reorder_level ORDER BY quantity / NULLIF(reorder_level, 0) NULLS LAST, ingredient LIMIT 2").scalars().all()
+    stock = q("SELECT ingredient FROM inventory ORDER BY ingredient LIMIT 1").scalar()
+    open_orders = q("SELECT count(*) FROM orders WHERE status IN ('pending','preparing')").scalar()
+    staff = q("SELECT count(*) FROM staff").scalar()
+    sales = q("SELECT max(sale_date) FROM balaji_sales").scalar()
+    out = ["What needs my attention right now?"]
+    if low:
+        out += [f"How much {low[0].lower()} should we order?", "Which ingredients are running low?"]
+    elif stock:
+        out.append(f"How much {stock.lower()} do we have?")
+    if open_orders:
+        out += ["Are any orders stuck?", "Which order should the kitchen start next?"]
+    if staff:
+        out.append("Who is available today?")
+    if sales:
+        out += ["How busy will tomorrow be?", "What sells best?"]
+    else:
+        out.append("How do I add our past sales?")
+    return list(dict.fromkeys(out))[:6]
+
+
+@router.get("/assistant/suggestions", response_model=Suggestions)
+def suggest(request: Request):
+    """Questions worth asking now, for owners and managers of the selected restaurant."""
+    scope = request.state
+    authority(request, ROLES)()
+    try:
+        with bound_queries(scope.conn, monotonic() + 5):
+            return Suggestions(questions=suggestions(scope.conn))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Restaurant analytics unavailable.") from None
 
 
 @router.post("/assistant", response_model=AssistantAnswer)

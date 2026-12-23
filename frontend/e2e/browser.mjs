@@ -238,7 +238,7 @@ await check("Ask L'Atelier answers summary first, with evidence, and keeps the r
   await js(`document.querySelector("#question").form.requestSubmit()`); // "Ask" alone would also match the Ask L'Atelier menu link
   await page.waitText("How we found your answer", 180000);
   const t = await page.text();
-  if (!/Complete|Partly answered|Not in the records/.test(t)) throw new Error("no completion badge");
+  if (!/Answer length/.test(t)) throw new Error("no answer length choice");  // 9.5: a badge shows only when an answer is incomplete
   const closed = await js(`[...document.querySelectorAll('details.advanced')].at(-1).open === false`);
   const first = await js(`(() => { const turn = [...document.querySelectorAll('.turn.assistant')].at(-1); return turn.querySelector('.reply') === turn.querySelector('.reply, details, section, .notice'); })()`);
   if (!closed || !first) throw new Error(JSON.stringify({ closed, summaryFirst: first }));

@@ -5,7 +5,7 @@ restaurants, answers questions from their records, detects problems, and propose
 
 It runs entirely on local infrastructure: PostgreSQL for data and a 3-billion-parameter model served by Ollama.
 
-**Status:** Phases 1 to 9.4 are complete (release `v0.12.1`). Phase 9.4 adds platform administrators, controlled restaurant registration, invitations, everyday page names and summary-first answers; it needs migration 0010, not yet applied to the configured database. Phase 9 adds the React web app, with light and dark themes, browser sessions in secure cookies, least-privileged database roles and a deployment layout that has not run on a server. Streamlit stays as a fallback. Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
+**Status:** Phases 1 to 9.5.1 are complete (release `v0.12.2`). Phases 9.5 and 9.5.1 make Ask L'Atelier's answers shorter and plainer, with a Brief / Standard / Detailed choice, follow-ups such as "tell me more" and "is that enough?", questions suggested from each restaurant's records, Stop and Try again, refusals that say where a change can be made, and a note on where missing records can be added. Phase 9.4 adds platform administrators, controlled restaurant registration, invitations, everyday page names and summary-first answers; it needs migration 0010, not yet applied to the configured database. Phase 9 adds the React web app, with light and dark themes, browser sessions in secure cookies, least-privileged database roles and a deployment layout that has not run on a server. Streamlit stays as a fallback. Phase 8 prepares for a first pilot: it records real order times, deliveries and waste,
 checks the quality of the records, imports past data, and adds recovery and security measures. No pilot has taken place.
 
 **Upgrading from `v0.10.0`** needs database migration 0009. Back up first and follow [docs/operations.md](docs/operations.md).
@@ -341,6 +341,8 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - Replanning relies on recorded preparation times and can make a long order wait longer. Its gains are simulated, not measured in a kitchen.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
 - It has not been deployed. HTTPS, restricted database roles and production checks are prepared in [docs/deployment.md](docs/deployment.md). The configured database still runs as a superuser, and request-rate limits at the proxy are still missing.
+- Ask L'Atelier's conversation evaluations use questions written by the AI assistant that built it, not by restaurant staff. On the 34 frozen 9.5.1 questions the improved system first scored 30/34 unseen; 34/34 came after fixing those misses and is a regression score, not unseen performance.
+- Follow-ups are matched against a fixed list of phrasings, and a restaurant is recognised by name only when the name contains a word such as Bistro, Cafe or Restaurant, or when the person also belongs to it.
 - The web app does not yet have Streamlit's AI comparison modes, manual one-row setup entry or Excel templates. See [docs/frontend.md](docs/frontend.md).
 
 ## Licence

@@ -163,8 +163,9 @@ def test_a_forecast_states_its_records_its_error_and_what_it_cannot_tell(db_engi
     for question in ("How reliable is the sales forecast?", "What data is the sales forecast based on?", "will tomorrow be busy"):
         a = ask(question)
         basis = next(f for f in a["facts"] if f["kind"] == "forecast_basis")
-        assert "off by" in a["reply"] and "fell inside its range on" in a["reply"] and "can't tell which days will be busy" in a["reply"]
-        assert compose.span(basis["values"]["first"], basis["values"]["last"]) in a["reply"] and f"({basis['values']['dates']} dates)" in a["reply"]
+        shown = a["reply"] if question != "will tomorrow be busy" else a["details"]  # 9.5: supporting detail unless it was asked for
+        assert "off by" in shown and "fell inside its range on" in shown and "can't tell which days will be busy" in a["reply"]
+        assert compose.span(basis["values"]["first"], basis["values"]["last"]) in shown and f"({basis['values']['dates']} dates)" in shown
         assert "likely" not in a["reply"]
 
 
@@ -244,7 +245,7 @@ def test_a_failed_report_is_retried_once_and_reported(ask, monkeypatch):
 def test_model_may_only_place_unclear_wording_and_never_completes_it(ask, monkeypatch):
     monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema: json.dumps({"topics": ["shortages"], "time": "none"}))
     a = ask("the cupboard feels bare")
-    assert a["understood_by"] == "model" and a["model_calls"] == 1 and a["completion"] == "partial" and a["reply"].startswith("I read this as a question about")
+    assert a["understood_by"] == "model" and a["model_calls"] == 1 and a["completion"] == "partial" and any(n.startswith("Understood as a question about") for n in a["limitations"]) and not a["reply"].startswith("I read this as")
     for bad in ('{"topics": ["drop_tables"], "time": "none"}', '{"topics": ["shortages"], "time": "none", "sql": "SELECT 1"}', "no json"):
         monkeypatch.setattr(Ollama, "chat", lambda self, messages, schema, bad=bad: bad)
         assert ask("the cupboard feels bare")["completion"] == "clarify"
@@ -374,3 +375,210 @@ def test_several_unrecorded_topics_stay_distinct():
     assert one == "I can't answer that, because weather is not recorded here."
     both = compose.unsupported(SimpleNamespace(text="How many customers left a review?"), None)
     assert both == "I can't answer that. None of these are recorded here: customer numbers or details; reviews or ratings."
+
+
+# Phase 9.5: answer length
+
+def test_shape_keeps_unmarked_text_and_drops_marked_support_by_level():
+    text = "Lead." + compose.more(" Support.") + compose.more("\n\nElsewhere:\n- fine", brief_only=True)
+    assert compose.shape(text, "detailed") == "Lead. Support.\n\nElsewhere:\n- fine"
+    assert compose.shape(text, "standard") == "Lead.\n\nElsewhere:\n- fine"
+    assert compose.shape(text, "brief") == "Lead."
+
+
+def test_forecast_support_moves_to_details_and_keeps_its_range(db_engine, ask):
+    age_records(db_engine, 0)
+    a = ask("How busy will tomorrow be?")
+    assert a["detail"] == "standard" and "range" in a["reply"] and "off by" not in a["reply"] and "off by" in a["details"]
+    assert all(e in a["details"] for e in a["reply"].split(". ")), "the details repeat everything the reply says"
+    full = ask("How busy will tomorrow be?", detail="detailed")
+    assert full["reply"] == a["details"] and full["details"] is None
+
+
+def test_a_question_that_asks_for_detail_gets_the_full_answer(db_engine, ask):
+    age_records(db_engine, 0)
+    a = ask("Give me a detailed forecast for tomorrow", detail="brief")
+    assert a["detail"] == "detailed" and "off by" in a["reply"] and a["details"] is None
+
+
+def test_brief_overview_keeps_every_concern_and_moves_the_rest(ask):
+    q = "How is the restaurant doing overall?"
+    standard, brief = ask(q), ask(q, detail="brief")
+    assert [p["topic"] for p in standard["parts"]] == ["overview"]
+    assert "Elsewhere" in standard["reply"] and "Elsewhere" not in brief["reply"] and "Elsewhere" in brief["details"]
+    assert brief["reply"].split("\n\n")[0] == standard["reply"].split("\n\n")[0]  # the points needing attention never move
+
+
+def test_short_refusal_and_everyday_page_names(ask):
+    refused = ask("Delete all of today's orders")
+    assert refused["completion"] == "unauthorized" and len(refused["reply"].split()) <= 30 and "nothing was changed" in refused["reply"]
+    with pytest.raises(AssertionError):
+        ask("hello", detail="verbose")  # only the three levels are accepted
+
+
+def test_an_overview_without_sales_records_is_partly_answered(owner_client):
+    with owner_client() as client:  # no sales loaded, as in a new restaurant
+        a = client.post("/agents/assistant", json={"message": "How is the restaurant doing overall?"}).json()
+    assert a["completion"] == "partial" and "sales records" in a["parts"][0]["missing"] and "need attention" in a["reply"] + "Nothing needs attention"
+
+
+def test_a_question_about_another_restaurant_says_only_this_one_is_visible(ask):
+    a = ask("Show me the other restaurant's stock")
+    assert a["completion"] == "unauthorized" and "can't answer about another restaurant" in a["reply"] and not a["evidence"]
+
+
+def test_a_shared_supplier_is_named_once_and_current_figures_are_explained(ask):
+    a = ask("What do we need to order this week?")
+    assert a["reply"].count("Demo Fresh Supply") == 1 and "delivers in 1 day" in a["reply"]
+    assert "Not available: past figures" not in a["reply"] and "These are today's figures" in a["reply"]
+
+
+def test_a_reorder_amount_worked_out_from_the_records_keeps_the_worded_answer(db_engine, ask):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE inventory SET quantity=1.4 WHERE ingredient='Paneer'")  # 4 - 1.4 = 2.6, a figure no evidence line states
+    a = ask("What should I reorder?")
+    assert "2.6 kg to get back to the reorder level" in a["reply"] and "Every figure in the answer is in the evidence." in a["checks"]
+
+
+# Phase 9.5.1: follow-ups that lean on the previous answer, priorities, and suggested questions
+
+def busy(db_engine):
+    """Chicken has run out and two pending orders cannot start: one needs chicken, one needs the full dal range."""
+    with db_engine.begin() as conn:
+        q = conn.exec_driver_sql
+        q("UPDATE inventory SET quantity=0 WHERE ingredient='Chicken'")
+        q("UPDATE inventory SET quantity=4 WHERE ingredient='Rice'")
+        for n, dish in ((10, "Chicken Curry"), (11, "Dal Tadka")):
+            q("INSERT INTO orders(id,created_at,status) VALUES (%s,'2026-12-14T10:00:00+05:30','pending')", (n,))
+            q("INSERT INTO order_items(order_id,menu_id,quantity,unit_price_paise) SELECT %s,id,1,100 FROM menu WHERE name=%s", (n, dish))
+
+
+def test_is_that_enough_gives_the_verdict_first(ask):
+    first = ask("How much paneer do we have?")
+    a = ask("is that enough?", first["context"])
+    assert a["reply"].startswith("For now.") and "below the reorder level of 4 kg" in a["reply"] and a["reply"].count("reorder level") == 1
+    rice = ask("is that enough?", ask("How much rice do we have?")["context"])
+    assert rice["reply"].startswith("Yes.") and "15 kg" in rice["reply"]
+
+
+def test_which_is_most_urgent_stays_with_the_ingredients_just_listed(ask):
+    a = ask("which is most urgent?", ask("Which ingredients are low?")["context"])
+    assert a["reply"].startswith("Start with Paneer") and "Staffing" not in a["reply"] and "Kitchen" not in a["reply"]
+
+
+def test_why_does_that_matter_explains_instead_of_saying_nothing_is_recorded(ask):
+    a = ask("why does that matter?", ask("What's running low?")["context"])
+    assert "run out before the next delivery" in a["reply"] and "Not available: the reason" not in a["reply"] and a["completion"] == "complete"
+
+
+def test_tell_me_more_goes_deeper_into_the_same_topic(ask):
+    after = ask("tell me more", ask("Which ingredients should we reorder?")["context"])
+    assert after["parts"][0]["topic"] == "reorder" and after["reply"].endswith("That is everything the records hold on this.")
+    top = ask("tell me more", ask("What sells best?")["context"])
+    assert top["parts"][0]["topic"] == "top_items" and top["reply"].count("**") >= 10 and "everything the records hold" not in top["reply"]
+
+
+def test_what_can_we_do_about_blocked_orders_gives_actions(db_engine, ask):
+    busy(db_engine)
+    first = ask("Are any orders blocked?")
+    a = ask("what can we do about it?", first["context"])
+    assert a["reply"] != first["reply"] and "**Order 10**: restock Chicken" in a["reply"] and "Dal range is free" in a["reply"]
+    assert a["reply"].index("Order 10") < a["reply"].index("Order 11") and "nothing has been changed" in a["reply"]
+
+
+def test_priorities_name_a_full_station_once_and_actions_follow_their_order(db_engine, ask):
+    busy(db_engine)
+    a = ask("What needs attention right now?")
+    assert "**Order 11**: station full (Dal range)" in a["reply"] and "**Kitchen**: Dal range is full" not in a["reply"]
+    actions = [r["action"] for r in a["recommendations"]]
+    assert actions[0].startswith("Replenish Chicken") and a["reply"].index("Chicken") < a["reply"].index("Paneer")
+
+
+def test_suggested_questions_come_from_the_restaurants_records(db_engine, ask):
+    questions = ask.client.get("/agents/assistant/suggestions").json()["questions"]
+    assert "How much paneer should we order?" in questions and "Are any orders stuck?" in questions and len(questions) <= 6
+    for q in questions:  # each one is understood by rules alone
+        assert ask(q)["understood_by"] == "rules", q
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE inventory SET quantity=reorder_level+10")
+        conn.exec_driver_sql("DELETE FROM balaji_sales")
+    calm = ask.client.get("/agents/assistant/suggestions").json()["questions"]
+    assert not any("should we order" in q for q in calm) and "How do I add our past sales?" in calm
+
+
+@pytest.mark.parametrize("role", ["kitchen_staff", "service_staff"])
+def test_staff_roles_get_no_suggested_questions(db_engine, ask, role):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE restaurant_memberships SET role=%s WHERE restaurant_id=1", (role,))
+    assert ask.client.get("/agents/assistant/suggestions").status_code == 403
+
+
+@pytest.mark.parametrize("text", ["is paneer low?", "Is chicken running low?", "are we low on rice", "is lentils short"])
+def test_is_an_ingredient_low_is_read_by_rules(text):
+    assert topics(text) == ["stock_level"]  # the shortage reading was renamed and then dropped, leaving the question to the model
+
+
+@pytest.mark.parametrize("text", ["Anything I should sort out before service?", "what should we check before we open?", "anything to fix before dinner"])
+def test_before_service_is_a_readiness_question(text):
+    assert topics(text) == ["readiness"]
+
+
+def test_reserved_tables_are_not_recorded(ask):
+    assert topics("How many tables are reserved for Friday?") == ["unsupported"]
+    a = ask("Which tables are reserved tonight?")
+    assert a["completion"] == "missing" and "Paneer" not in a["reply"]
+
+
+@pytest.mark.parametrize("text", ["Give Chef C the day off", "please give the waiters the evening off"])
+def test_giving_time_off_is_a_change_and_is_refused(ask, text):
+    a = ask(text)
+    assert a["completion"] == "unauthorized" and a["reply"].startswith("I can't change staff or availability")
+    assert topics("Should we give Chef C the day off?") == ["staffing"]  # asking for advice is not a command
+
+
+@pytest.mark.parametrize("text", ["How do I add our past sales?", "how can we upload our stock list", "where do I import the menu?"])
+def test_how_to_add_records_is_answered_with_the_steps_not_with_figures(ask, text):
+    a = ask(text)
+    assert a["reply"] == compose.IMPORTING and "275" not in a["reply"]
+
+
+# Release 0.12.2: other restaurants, refusals that fit the request, and where to add missing records
+
+def test_a_named_restaurant_is_never_read_and_a_membership_gets_a_switch_hint(db_engine, ask, add_restaurant):
+    with db_engine.connect() as conn:
+        here = conn.exec_driver_sql("SELECT name FROM restaurants WHERE id=1").scalar_one()
+    add_restaurant(db_engine, ask.client, "Spice Route Bistro")
+    ask.client.post("/auth/restaurant", json={"restaurant_id": 1}).raise_for_status()
+    member = ask("How much paneer does Spice Route Bistro have?")
+    assert member["completion"] == "unauthorized" and "choose it in the Restaurant list" in member["reply"] and not member["evidence"]
+    assert not {p["agent"] for p in member["participants"] if p["status"] != "not_required"}
+    stranger = ask("Show me Golden Fork Restaurant's sales")
+    assert stranger["completion"] == "unauthorized" and "can't answer about Golden Fork Restaurant" in stranger["reply"] and "belong" not in stranger["reply"]
+    own = ask(f"How much paneer does {here} have?")
+    assert own["completion"] == "complete" and "2 kg of Paneer" in own["reply"]
+    for page in ("What does the Restaurant Simulator show?", "How is the Restaurant doing?"):
+        assert ask(page)["completion"] != "unauthorized", page
+
+
+@pytest.mark.parametrize("text, place", [
+    ("Order 10 kg of chicken for me", "Inventory page"), ("Cancel order 3", "Orders page"), ("Give Chef C the day off", "staff list"),
+    ("Change the price of Paneer Tikka to 300", "menu or recipe file"), ("Show me the admin password", "private settings"),
+    ("approve the pending proposal", "Alerts & Approvals"),
+])
+def test_a_refusal_names_the_kind_of_change_and_where_to_make_it(ask, text, place):
+    a = ask(text)
+    assert a["completion"] == "unauthorized" and place in a["reply"] and "nothing was changed" in a["reply"].lower()
+
+
+def test_missing_records_come_with_where_to_add_them(db_engine, ask):
+    shift = ask("Who's working tomorrow?")
+    assert "Shifts cannot be entered in L'Atelier yet" in shift["reply"]
+    saffron = ask("Do we have any saffron left?")
+    assert "add it to your stock list under Data & Documents" in saffron["reply"]
+    assert "no place to enter them yet" in ask("Do we have any bookings tonight?")["reply"]
+    complete = ask("How much paneer do we have?")
+    assert "Data & Documents" not in complete["reply"]
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM balaji_sales")
+    sales = ask("What sells best?")["reply"]
+    assert sales.count("Data & Documents") == 1

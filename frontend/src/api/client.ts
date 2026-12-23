@@ -15,6 +15,8 @@ interface Options {
   body?: unknown;
   query?: Query;
   timeoutMs?: number;
+  /** Lets the caller stop waiting, as the Stop button does. */
+  signal?: AbortSignal;
 }
 
 const GENERIC: Record<number, string> = {
@@ -41,7 +43,7 @@ export function onUnauthorized(handler: () => void) {
  * The only way the frontend reaches the backend. Same origin only: the session lives in an HttpOnly cookie that scripts cannot read,
  * and every request that changes something carries the CSRF header the API requires. Nothing is logged to the console.
  */
-export async function api<T>(path: string, { method = "GET", body, query, timeoutMs = 30_000 }: Options = {}): Promise<T> {
+export async function api<T>(path: string, { method = "GET", body, query, timeoutMs = 30_000, signal }: Options = {}): Promise<T> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query ?? {})) if (value !== undefined && value !== null && value !== "") params.set(key, String(value));
   const url = "/api" + path + (params.size ? "?" + params : "");
@@ -50,13 +52,17 @@ export async function api<T>(path: string, { method = "GET", body, query, timeou
   if (method !== "GET") headers["X-Latelier-CSRF"] = "1";
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
+  const stop = () => abort.abort();
+  signal?.addEventListener("abort", stop);
   let response: Response;
   try {
     response = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), credentials: "same-origin", signal: abort.signal });
   } catch {
+    if (signal?.aborted) throw new ApiError(-1, "Stopped.");
     throw new ApiError(0, abort.signal.aborted ? "The request took too long. Try again." : "Cannot reach the server. Check your connection.");
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
   }
   if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T;
   let detail: unknown;
