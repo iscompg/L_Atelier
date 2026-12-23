@@ -1869,3 +1869,14 @@ These tests found no defect. Database outages, dropped connections and slow repo
 - The refusal always points to the Orders page, even for a staff change.
 - "tell me more" after an answer with no records (no sales yet) repeats that there are none.
 - Follow-ups are matched by a fixed list of phrasings; others still fall back to the earlier rules or to the model.
+
+### Release `v0.12.2`, 2026-12-23
+
+Phases 9.5 and 9.5.1, with three corrections made for the release on `phase-9-5-1-reliability`:
+
+- **Other restaurants.** A question about another restaurant is answered before any record is read, and only with which restaurant is selected. Three cases are recognised. A restaurant the person also belongs to (from their own memberships) gets a hint to choose it in the Restaurant list. A name containing a word such as Bistro, Cafe or Restaurant that is not the selected one gets "I can't answer about …", which does not confirm that the name exists. "Another restaurant" and similar wording is handled the same way. Earlier, "Show me Demo Bistro A's stock" asked by Cafe B's owner returned Cafe B's own stock with no note. App page names ("Restaurant Simulator") and the selected restaurant's own name are not treated as other restaurants.
+- **Refusals that fit the request.** Supplier orders and stock point to the Inventory page; orders to the Orders page; staff and availability, and the menu, prices and recipes, to importing the files under Data & Documents → Restaurant Data; decisions to Alerts & Approvals; passwords, keys and database commands get no pointer. Each says that nothing was changed. Previously every refusal pointed to the Orders page.
+- **Where to add missing records.** A partly answered or unanswered reply adds one sentence on where its missing records can be added: past sales or a stock list under Restaurant Data, documents under Restaurant Documents. For shifts, it says plainly that they cannot be entered in L'Atelier yet. Things L'Atelier does not record, such as bookings, now say there is no place to enter them yet. Complete answers get no such sentence.
+- Tests: 9 new in `tests/test_assistant.py`; two earlier tests were updated for the new refusal and other-restaurant wording.
+
+**Recorded results kept apart.** On the frozen 9.5.1 held-out set (34 questions), the baseline and the improved system both scored 30/34 on their first run: that is the unseen result. 34/34 came after fixing those four misses, so it is a regression score on questions already seen. The release corrections were not tuned on either set.
