@@ -75,7 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\Projects\L_Atelier\deploy
 
 ## Services on Windows (Phase 10A.6)
 
-`deploy/windows/services.ps1` registers scheduled tasks for the signed-in account `HP`. They start at sign-in, and again every 5 minutes, and run without any editor or terminal. A task that is already running ignores the repeat; Task Scheduler then records last result `0x800710E0`, which is expected. Each task runs `deploy/windows/run-service.ps1` through `conhost.exe --headless`, so it has no window that could be closed. The supervisor:
+`deploy/windows/services.ps1` registers scheduled tasks for the signed-in account `HP`. They start at sign-in, and again every 5 minutes, and run without any editor or terminal. A task that is already running ignores the repeat; Task Scheduler then records last result `0x800710E0`, which is expected. Each task runs `deploy/windows/run-service.ps1` through `conhost.exe --headless`, so it has no window that could be closed. The backup tasks run through `pythonw.exe` and `deploy/windows/run-hidden.pyw`, which also show no window and pass the exit code on. The supervisor:
 - starts the server, and starts it again 10 seconds after it stops;
 - never starts it twice: a named mutex refuses a second supervisor;
 - adopts and watches a server of its own kind that is already on its port, for example one left running by a supervisor that stopped;

@@ -75,14 +75,15 @@ switch ($Action) {
             "registered $($s.Task)"
         }
         foreach ($b in $backups) {
-            # powershell.exe directly, not through conhost: conhost does not pass the exit code on, and a failed backup must show as 1.
-            $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$LiveRoot\deploy\backup-task.ps1`" -EnvFile `"$SecretDir\backup.env`" " +
+            # Through run-hidden.pyw: no window (Windows Terminal ignores -WindowStyle Hidden), and unlike conhost --headless it passes
+            # the exit code on, so a failed backup still shows as 1.
+            $arguments = "`"$LiveRoot\deploy\windows\run-hidden.pyw`" powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$LiveRoot\deploy\backup-task.ps1`" -EnvFile `"$SecretDir\backup.env`" " +
                          "-Database $($b.Database) -Dir `"$BackupDir`" -Schema public -RestoreTest -Template latelier_restore_template -KeepDays 30 -KeepMin 7"
             $at = ([datetime]::ParseExact($BackupTime, "HH:mm", $null)).AddMinutes($b.Delay)
             $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
                 -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
             Register-ScheduledTask -TaskPath $folder -TaskName $b.Task -Force -Settings $settings `
-                -Action (New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments -WorkingDirectory $LiveRoot) `
+                -Action (New-ScheduledTaskAction -Execute "$LiveRoot\.venv\Scripts\pythonw.exe" -Argument $arguments -WorkingDirectory $LiveRoot) `
                 -Trigger (New-ScheduledTaskTrigger -Daily -At $at) `
                 -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
                 -Description "Daily backup of $($b.Database) with a restore test (scripts/backup.py); exit 1 is recorded as the last result" | Out-Null
