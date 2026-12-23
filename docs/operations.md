@@ -120,7 +120,7 @@ Every other connection by these roles is rejected. `postgres` and other roles ar
 
 - **Changing it:** edit the file (the account `HP` may write it), then, as a superuser, run `SELECT * FROM pg_hba_file_rules WHERE error IS NOT NULL;`. It must return no row; only then run `SELECT pg_reload_conf();`. A reload does not drop existing connections.
 - **Rollback:** `Copy-Item D:\Backups\latelier-infra\pg_hba.conf.before_10a6_20261223_165636 'C:\Program Files\PostgreSQL\19\data\pg_hba.conf'`. Then check `pg_hba_file_rules` and reload as above. The backup's SHA-256 is `5A99C488…1E97`.
-- **Listening addresses (prepared in Phase 10A.7, not applied):** PostgreSQL still listens on all addresses (`listen_addresses = '*'`, `postgresql.conf` line 62). Only loopback rules exist, so `pg_hba.conf` refuses other machines, and none of the 460 inbound firewall rules covers PostgreSQL or port 5432. Every connection comes from this machine (`::1`). To listen on the loopback only, from an **elevated** PowerShell and with approval:
+- **Listening addresses (applied 2026-12-23):** PostgreSQL listens on 127.0.0.1 and ::1 only. `listen_addresses = 'localhost'` is in `postgresql.auto.conf` and overrides the `'*'` in `postgresql.conf` line 62. `pg_hba.conf` also accepts loopback only. Clients on other machines cannot connect. To apply it again, from an **elevated** PowerShell and with approval:
 
   ```powershell
   powershell -NoProfile -ExecutionPolicy Bypass -File D:\Projects\L_Atelier\deploy\windows\postgres-localhost.ps1 -Action apply
@@ -133,7 +133,7 @@ Every other connection by these roles is rejected. `postgres` and other roles ar
   4. Checks that it listens only on 127.0.0.1 and ::1. If not, it resets the setting and restarts again.
   5. Resumes the tasks and shows their status.
 
-  Expect the API and frontends to be unavailable for about a minute. **Rollback:** the same command with `-Action rollback`, which runs `ALTER SYSTEM RESET listen_addresses`. If the service does not start at all, copy `postgresql.auto.conf.before_apply_STAMP` from `D:\Backups\latelier-infra` back into the data folder and run `Start-Service postgresql-x64-19` from an elevated PowerShell. A rehearsal on the temporary cluster listened only on 127.0.0.1 and ::1 and accepted connections on both.
+  Expect the API and frontends to be unavailable for about a minute. **Rollback:** the same command with `-Action rollback`, which runs `ALTER SYSTEM RESET listen_addresses`. If the service does not start at all, copy `postgresql.auto.conf.before_apply_20261223_225755` from `D:\Backups\latelier-infra` back into the data folder and run `Start-Service postgresql-x64-19` from an elevated PowerShell. A rehearsal on the temporary cluster listened only on 127.0.0.1 and ::1 and accepted connections on both.
 
 ## Recovery
 

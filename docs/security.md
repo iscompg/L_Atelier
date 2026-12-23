@@ -102,7 +102,7 @@ Details and verification: [phases.md](phases.md), section 10A.6.
 
 ## Phase 10A.7: final local verification, 2026-12-23
 
-- **Database network:** PostgreSQL listens on `0.0.0.0` and `::`, but `pg_hba.conf` accepts loopback only, no inbound firewall rule covers it, and every connection comes from this machine. A loopback-only change is prepared (`deploy/windows/postgres-localhost.ps1`, rehearsed) and awaits approval, because it restarts the database.
+- **Database network:** PostgreSQL listens on 127.0.0.1 and ::1 only (`listen_addresses = 'localhost'`, applied 2026-12-23 with `deploy/windows/postgres-localhost.ps1`). `pg_hba.conf` also accepts loopback only, and no inbound firewall rule covers PostgreSQL.
 - **Firewall findings, not changed:** inbound allow rules on the Public profile, any port, exist for the global Python 3.11 (which the live and demo APIs run on, through their virtual environment) and for two Node.js copies. They are harmless while every server binds 127.0.0.1, but a mistaken `--host 0.0.0.0` would be reachable on a public network. Removing or limiting them needs approval.
 - **Verified:**
   - live: restricted roles and row-level security (36 of 36);
@@ -125,4 +125,4 @@ Details and verification: [phases.md](phases.md), section 10A.6.
 4. **The table owner is not filtered.** The migration role and superusers see every restaurant, and so does the backup role `latelier_backup` (BYPASSRLS, read-only, Phase 10A.6). Backups and the document index rely on that, so those credentials must stay with operators.
 5. **There is no second factor and no independent penetration test.** Dependencies were scanned on 2026-12-23 (10A.6): `npm audit` found nothing. `pip-audit` found Pillow 13.0.0 (CVE-2026-137940), which has no fix yet, comes only through Streamlit and is not imported by the application.
 6. **No owner acceptance yet:** the existing owners' browser checks ([acceptance.md](acceptance.md)) are pending.
-7. **Operations on one machine:** the services and backups run only while the account `HP` is signed in. Backups are not encrypted or copied elsewhere, and PostgreSQL still listens on all addresses (only loopback is allowed by `pg_hba.conf`).
+7. **Operations on one machine:** the services and backups run only while the account `HP` is signed in. Backups are not encrypted or copied elsewhere.

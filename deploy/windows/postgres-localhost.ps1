@@ -1,5 +1,5 @@
 # Makes the local PostgreSQL server listen on the loopback addresses only (listen_addresses = 'localhost'), or undoes it.
-# Prepared in Phase 10A.7; run it only with approval, from an ELEVATED PowerShell (restarting the service needs an administrator):
+# Applied on 2026-12-23 (docs/phases.md, 10A.7); run it only with approval, from an ELEVATED PowerShell (restarting the service needs an administrator):
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\postgres-localhost.ps1 -Action apply
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\postgres-localhost.ps1 -Action rollback
@@ -16,9 +16,11 @@ param(
     [string]$Data = "C:\Program Files\PostgreSQL\19\data",
     [string]$BackupDir = "D:\Backups\latelier-infra",
     [string]$SuperuserEnvFile = "$env:USERPROFILE\latelier-live\env.superuser.before_roles",
-    [string]$Services = (Join-Path $PSScriptRoot "services.ps1")
+    [string]$Services = ""
 )
 $ErrorActionPreference = "Stop"
+# Not a parameter default: Windows PowerShell 5.1 leaves $PSScriptRoot empty there when the script is run with -File.
+if (-not $Services) { $Services = Join-Path $PSScriptRoot "services.ps1" }
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if (-not $admin) { Write-Error "Run this from an elevated PowerShell: restarting $Service needs an administrator." }
 $line = Get-Content -LiteralPath $SuperuserEnvFile | Where-Object { $_ -match '^DB_PASSWORD=' } | Select-Object -First 1

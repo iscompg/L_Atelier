@@ -2342,7 +2342,7 @@ It was dropped as `postgres` without FORCE. Afterwards 14 databases remained, an
 
 ## 10A.7: final security and local deployment verification, 2026-12-23
 
-No database, schema, backup, restaurant record or credential was deleted or changed. The firewall and the PostgreSQL service were not touched, the worker stays off on live, and nothing was deployed publicly. New files: `deploy/windows/postgres-localhost.ps1` (prepared, not run), `services.ps1 -Action maintenance | resume`, and [acceptance.md](acceptance.md).
+No database, schema, backup, restaurant record or credential was deleted or changed. The firewall and the PostgreSQL service were not touched, the worker stays off on live, and nothing was deployed publicly. New files: `deploy/windows/postgres-localhost.ps1` (prepared here, applied afterwards: see the end of this phase), `services.ps1 -Action maintenance | resume`, and [acceptance.md](acceptance.md).
 
 **Current state**
 - **Git:** all three checkouts at `5053db1`, clean.
@@ -2355,7 +2355,7 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 - **Firewall:** none of the 460 inbound rules names PostgreSQL or port 5432 (read with `netsh`; the port-filter cmdlet needs an administrator), and inbound traffic is blocked by default. There is no unnecessary PostgreSQL rule to remove.
 - **Unrelated broad rules, reported only:** inbound allow rules on any port, Public profile, for `python311\python.exe`, `C:\Program Files\nodejs\node.exe` and a Node.js copy under `%LOCALAPPDATA%\Temp\n24`.
 - **Backup:** `postgresql.conf`, `postgresql.auto.conf` (empty) and `pg_hba.conf` were copied to `D:\Backups\latelier-infra\*.before_10a7_20261223_185510`.
-- **Prepared:** `deploy/windows/postgres-localhost.ps1 -Action apply | rollback`, for an elevated PowerShell (operations.md, "Database connection rules"). It is not run: it needs approval, because it restarts the service.
+- **Prepared:** `deploy/windows/postgres-localhost.ps1 -Action apply | rollback`, for an elevated PowerShell (operations.md, "Database connection rules"). It was applied later the same day: see "Loopback-only PostgreSQL, applied" below.
 - **Rehearsed:** the temporary cluster, started with `listen_addresses=localhost`, listened on `127.0.0.1` and `[::1]` only, accepted connections on both, and was stopped.
 - **Maintenance mode:** tested on `LAtelier Demo Web`. The task was disabled and its server stopped, and a manual start was refused. 151 s later, after the 5-minute trigger had passed, there was still no listener and no supervisor. The live API stayed healthy throughout. `resume` brought back one listener, healthy.
 
@@ -2400,7 +2400,15 @@ No database, schema, backup, restaurant record or credential was deleted or chan
   2. The demonstration accounts are checked in the browser.
   3. `phase-10a4-security-hardening` is merged into `main` through a pull request.
 - **Recommended, not blocking a local release:**
-  - apply the loopback-only `listen_addresses`;
   - review the broad Python and Node.js firewall rules;
   - confirm the first unattended backups.
 - **Still open for any wider deployment:** the shared application credential, no second factor, no independent penetration test, unencrypted backups with no off-machine copy, services tied to the signed-in account, and Pillow without a fix.
+
+**Loopback-only PostgreSQL, applied (2026-12-23 22:57, with approval)**
+- **Before:** the three configuration files matched their 10A.7 backups. Every client connected over `::1`, and every settings file uses `localhost`. No backup, restore or migration was running.
+- **First attempt:** stopped before changing anything. Windows PowerShell 5.1 left `$PSScriptRoot` empty in a parameter default, so the path to `services.ps1` could not be built. The second run passed `-Services` explicitly. The script now sets the path in its body.
+- **Applied:** new backups `D:\Backups\latelier-infra\*.before_apply_20261223_225755`; all six tasks in maintenance; `listen_addresses = 'localhost'`; service restarted; tasks resumed. No rollback was needed.
+- **Listening:** 127.0.0.1 and ::1 only. Port 5432 is unreachable on this machine's other IPv4 addresses. `pg_hba.conf` has no errors and was not changed. No firewall rule was changed.
+- **Data:** live and demo are at `0011`. The row count and content hash of every table in both databases are identical before and after.
+- **Services:** all four healthy (200), each with one listener on 127.0.0.1. Both backup tasks are enabled. Requests without a session get 401, and the API description pages give 404.
+- **Role isolation:** each application role connects to its own database over both addresses and is rejected by the other's. Neither is a superuser or bypasses row-level security, reads inventory without a tenant (0 rows), creates roles, or writes `alembic_version`. The 72 signed-in demo checks were not repeated.
