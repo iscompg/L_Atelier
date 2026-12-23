@@ -7,10 +7,31 @@ LATELIER_INSTANCE   live, demo, rehearsal or development, shown by /health. Defa
 ALLOWED_HOSTS       comma-separated host names the API answers for (for example latelier.example.com,127.0.0.1). When set,
                     any other Host header gets 400. Unset: no check (development and the test suite).
 RATE_LIMITS         request limits, see app/limits.py. "off" is refused in production.
+LATELIER_ENV_FILE   the settings file to read; default .env in the repository root.
+
+The file is read when this module is first imported, before app/main.py builds the app, chooses its middleware and decides
+whether to publish the API documentation. Variables already set in the process always win over the file.
 """
 import os
+from pathlib import Path
 
-from app import limits
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def env_file():
+    return Path(os.getenv("LATELIER_ENV_FILE") or ROOT / ".env")
+
+
+def load_environment():
+    """Read the settings file without overriding variables set in the process. Safe to call more than once."""
+    load_dotenv(env_file(), interpolate=False, override=False)
+
+
+load_environment()
+
+from app import limits  # noqa: E402
 
 TRUE = {"1", "true", "yes", "on"}
 

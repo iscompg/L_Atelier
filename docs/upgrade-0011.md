@@ -45,9 +45,9 @@ It must end without error. The notices "schema public already exists" and "exten
 ## 5. Configure and start
 
 1. Add to `.env`: `LATELIER_INSTANCE=live`, `ALLOWED_HOSTS=127.0.0.1,localhost` (add the public host name once there is one), and `RATE_LIMITS=` (the defaults).
-2. Start the API with the non-secret settings **also in the process environment**, then build and serve the frontend as before:
-   `$env:APP_ENV='production'; $env:ALLOW_REGISTRATION='false'; $env:LATELIER_INSTANCE='live'; $env:ALLOWED_HOSTS='127.0.0.1,localhost'; python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header`
-   In `dfa7567`, `.env` is read only when the database connection opens, which is after the app has decided whether to hide the API documentation and check the host. With the settings only in `.env`, `/docs` and `/openapi.json` are served and any Host header is accepted. Everything else is as configured: the production start check, the database role, `/health` and the request limits. Phase 10A.5 found this; a code fix is proposed and not yet made.
+2. Start the API (`python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header`), then build and serve the frontend as before.
+   - **`dfa7567` has a defect:** it read `.env` only when the database connection opened, after the app had decided whether to hide the API documentation and check the host. With that commit, also set the non-secret settings in the process environment.
+   - **The fix (Phase 10A.5.1)** reads the settings file when `app.settings` is first imported, before the app is built. Process variables still win over the file.
 3. Check the following:
    - `/health` reports `"mode": "live", "environment": "production"`.
    - `/health/ready` is `ready`.

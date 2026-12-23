@@ -31,6 +31,7 @@ Only Caddy listens on a public interface. The API, database, Ollama and Streamli
 | Request limits | `RATE_LIMITS`, `app/limits.py` | Sign-in 20 per 5 minutes per address; AI 30 per minute, uploads 20 per 5 minutes and simulations 10 per minute per session. Each answers 429 with `Retry-After`. `off` is refused in production. |
 | Host check | `ALLOWED_HOSTS` | When set, any other `Host` header gets 400. Set it to the public name and `127.0.0.1,localhost`. |
 | Instance | `LATELIER_INSTANCE` | `live`, `demo` or `rehearsal`, reported by `/health`. |
+| Settings file | `LATELIER_ENV_FILE` | The file read for all settings, default `.env` in the repository root. It is read before the app is built; variables already set in the process win. |
 | API documentation | `APP_ENV=production` | `/docs`, `/redoc` and `/openapi.json` are not served in production. |
 
 Still open, as listed in [operations.md](operations.md): the limits are kept in one process, and backups are prepared (`scripts/backup.py`) but not scheduled.
