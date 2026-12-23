@@ -1,0 +1,116 @@
+# L'Atelier on one Windows machine: scheduled tasks that keep the API and frontend running for the signed-in account, independent of
+# any editor or terminal, and the daily backups. Everything listens on 127.0.0.1 only; no firewall rule is added or needed.
+# See docs/operations.md, "Services on Windows", for the exact procedures.
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\services.ps1 -Action install     # register (or update) the tasks
+#   ... -Action start | stop | restart | status [-Only "LAtelier API"]
+#   ... -Action uninstall                                                                               # unregister; files are kept
+#
+# The monitoring worker is not registered unless -WorkerEnvFile names its settings file: enabling it on the live database is a
+# separate, approved step (docs/operations.md).
+param(
+    [Parameter(Mandatory = $true)][ValidateSet("install", "start", "stop", "restart", "status", "uninstall")][string]$Action,
+    [string]$Only = "",
+    [string]$LiveRoot = "D:\Projects\L_Atelier",
+    [string]$DemoRoot = "D:\Projects\L_Atelier_94",
+    [string]$SecretDir = "$env:USERPROFILE\latelier-live",
+    [string]$BackupDir = "D:\Backups\latelier-auto",
+    [string]$WorkerEnvFile = "",
+    [string]$BackupTime = "02:30"
+)
+$ErrorActionPreference = "Stop"
+$folder = "\LAtelier\"
+$services = @(
+    @{ Task = "LAtelier API";      Kind = "api"; Root = $LiveRoot; Port = 8000; Health = "http://127.0.0.1:8000/health/ready" },
+    @{ Task = "LAtelier Web";      Kind = "web"; Root = $LiveRoot; Port = 4173; ApiUrl = "http://127.0.0.1:8000"; Health = "http://127.0.0.1:4173/" },
+    @{ Task = "LAtelier Demo API"; Kind = "api"; Root = $DemoRoot; Port = 8020; EnvFile = "$SecretDir\demo.env"; Health = "http://127.0.0.1:8020/health/ready" },
+    @{ Task = "LAtelier Demo Web"; Kind = "web"; Root = $DemoRoot; Port = 5174; ApiUrl = "http://127.0.0.1:8020"; Health = "http://127.0.0.1:5174/" }
+)
+if ($WorkerEnvFile) { $services += @{ Task = "LAtelier Monitor Worker"; Kind = "worker"; Root = $LiveRoot; Port = 0; EnvFile = $WorkerEnvFile } }
+$backups = @(
+    @{ Task = "LAtelier Backup Live"; Database = "latelier_arora"; Delay = 0 },
+    @{ Task = "LAtelier Backup Demo"; Database = "latelier_demo"; Delay = 15 }
+)
+if ($Only) { $services = @($services | Where-Object { $_.Task -eq $Only }); $backups = @($backups | Where-Object { $_.Task -eq $Only }) }
+$user = "$env:USERDOMAIN\$env:USERNAME"
+
+function Get-ServiceName($s) { if ($s.Port) { "$($s.Kind)-$($s.Port)" } else { $s.Kind } }
+
+function Stop-ServiceProcess($s) {
+    # The supervisor first, so it cannot start the server again, then the server it started.
+    $name = Get-ServiceName $s
+    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like "*run-service.ps1*-Name $name *" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    if ($s.Port) {
+        foreach ($c in @(Get-NetTCPConnection -LocalPort $s.Port -State Listen -ErrorAction SilentlyContinue)) {
+            $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)"
+            if ($p -and ($p.CommandLine -match "uvicorn|vite")) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+        }
+    } else {
+        Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -like "*app.monitor_worker*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+switch ($Action) {
+    "install" {
+        foreach ($s in $services) {
+            $script = Join-Path $s.Root "deploy\windows\run-service.ps1"
+            $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`" -Kind $($s.Kind) -Root `"$($s.Root)`" -Name $(Get-ServiceName $s) -Port $($s.Port)"
+            if ($s.EnvFile) { $arguments += " -EnvFile `"$($s.EnvFile)`"" }
+            if ($s.ApiUrl) { $arguments += " -ApiUrl $($s.ApiUrl)" }
+            $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+                -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
+            Register-ScheduledTask -TaskPath $folder -TaskName $s.Task -Force -Settings $settings `
+                -Action (New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments -WorkingDirectory $s.Root) `
+                -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+                -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
+                -Description "L'Atelier $($s.Kind) on 127.0.0.1:$($s.Port), supervised by run-service.ps1" | Out-Null
+            "registered $($s.Task)"
+        }
+        foreach ($b in $backups) {
+            $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$LiveRoot\deploy\backup-task.ps1`" -EnvFile `"$SecretDir\backup.env`" " +
+                         "-Database $($b.Database) -Dir `"$BackupDir`" -Schema public -RestoreTest -Template latelier_restore_template -KeepDays 30 -KeepMin 7"
+            $at = ([datetime]::ParseExact($BackupTime, "HH:mm", $null)).AddMinutes($b.Delay)
+            $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+                -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
+            Register-ScheduledTask -TaskPath $folder -TaskName $b.Task -Force -Settings $settings `
+                -Action (New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments -WorkingDirectory $LiveRoot) `
+                -Trigger (New-ScheduledTaskTrigger -Daily -At $at) `
+                -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
+                -Description "Daily backup of $($b.Database) with a restore test (scripts/backup.py); exit 1 is recorded as the last result" | Out-Null
+            "registered $($b.Task) daily at $($at.ToString('HH:mm'))"
+        }
+    }
+    "start" { foreach ($s in $services) { Start-ScheduledTask -TaskPath $folder -TaskName $s.Task; "started $($s.Task)" } }
+    "stop" {
+        foreach ($s in $services) {
+            Stop-ScheduledTask -TaskPath $folder -TaskName $s.Task -ErrorAction SilentlyContinue
+            Stop-ServiceProcess $s
+            "stopped $($s.Task)"
+        }
+    }
+    "restart" {
+        & $PSCommandPath -Action stop -Only $Only -LiveRoot $LiveRoot -DemoRoot $DemoRoot -SecretDir $SecretDir -WorkerEnvFile $WorkerEnvFile
+        Start-Sleep -Seconds 3
+        & $PSCommandPath -Action start -Only $Only -LiveRoot $LiveRoot -DemoRoot $DemoRoot -SecretDir $SecretDir -WorkerEnvFile $WorkerEnvFile
+    }
+    "status" {
+        foreach ($t in @($services) + @($backups)) {
+            $task = Get-ScheduledTask -TaskPath $folder -TaskName $t.Task -ErrorAction SilentlyContinue
+            if (-not $task) { "$($t.Task): not registered"; continue }
+            $info = $task | Get-ScheduledTaskInfo
+            $line = "$($t.Task): task $($task.State), last result $($info.LastTaskResult), next run $($info.NextRunTime)"
+            if ($t.Port) {
+                $listeners = @(Get-NetTCPConnection -LocalPort $t.Port -State Listen -ErrorAction SilentlyContinue)
+                $code = try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 5 $t.Health).StatusCode } catch { "unreachable" }
+                $line += ", listening $($listeners.Count)x on $(($listeners.LocalAddress | Sort-Object -Unique) -join ',') port $($t.Port), health $code"
+            }
+            $line
+        }
+    }
+    "uninstall" {
+        & $PSCommandPath -Action stop -Only $Only -LiveRoot $LiveRoot -DemoRoot $DemoRoot -SecretDir $SecretDir -WorkerEnvFile $WorkerEnvFile | Out-Null
+        foreach ($t in @($services) + @($backups)) { Unregister-ScheduledTask -TaskPath $folder -TaskName $t.Task -Confirm:$false -ErrorAction SilentlyContinue; "unregistered $($t.Task)" }
+    }
+}

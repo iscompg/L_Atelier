@@ -14,9 +14,11 @@ Each run:
    scheduler (Task Scheduler, cron, systemd) reports it; the status file says what failed.
 
 The connection comes from the environment (DB_HOST, DB_PORT, DB_USER, DB_PASSWORD; .env is read without overriding what is
-set). The password reaches pg_dump only through PGPASSWORD in its environment, never its command line. Use the tables' owner
-(the migration role) or a superuser: other roles see no restaurant rows under row-level security. --restore-test also needs
-permission to create databases. PG_BIN may name the folder of pg_dump and pg_restore.
+set). The password reaches pg_dump only through PGPASSWORD in its environment, never its command line. Use the backup role
+(deploy/postgres/backup_role.sql: SELECT and BYPASSRLS), the tables' owner or a superuser: other roles see no restaurant rows
+under row-level security. --restore-test also needs
+permission to create databases; a role that is not a superuser also needs --template, naming a template database in which
+a superuser has already created pgvector (deploy/postgres/backup_role.sql). PG_BIN may name the folder of pg_dump and pg_restore.
 """
 import argparse
 import hashlib
@@ -144,7 +146,8 @@ def restore_test(args, archive, expected, common, env, stamp):
     target = f"{args.database}_restore_{stamp}"
     from psycopg import sql
     with connect("postgres", autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(target)))
+        template = sql.SQL(" TEMPLATE {}").format(sql.Identifier(args.template)) if args.template else sql.SQL("")
+        admin.execute(sql.SQL("CREATE DATABASE {}{}").format(sql.Identifier(target), template))
     try:
         listing = []
         if args.schema:  # a one-schema archive: the new database already has public, and pgvector must exist before the tables
@@ -177,6 +180,8 @@ def main(argv=None):
     parser.add_argument("--database", required=True)
     parser.add_argument("--dir", required=True, help="backup folder, outside the repository")
     parser.add_argument("--restore-test", action="store_true")
+    parser.add_argument("--template", help="create the restore-test database from this template, which already holds pgvector "
+                        "(needed by a backup role that is not a superuser, because pgvector is not a trusted extension)")
     parser.add_argument("--keep-restore", action="store_true", help="keep the restore-test database for inspection")
     parser.add_argument("--keep-days", type=int, default=30, help="0 turns retention off")
     parser.add_argument("--keep-min", type=int, default=7)
