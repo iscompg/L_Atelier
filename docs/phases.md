@@ -2339,3 +2339,68 @@ Approved local changes only: no public deployment, no firewall change, no new mi
 - **Backup:** its archive matched its SHA-256 and lists 41 tables of data, and newer verified archives exist in `D:\Backups\latelier-auto`.
 
 It was dropped as `postgres` without FORCE. Afterwards 14 databases remained, and the database list differed only by that name. No role, schema, backup, source file or credential was changed. The live and demonstration APIs and frontends all answered (`/health/ready` 200, `live/production` and `demo/production`).
+
+## 10A.7: final security and local deployment verification, 2026-12-23
+
+No database, schema, backup, restaurant record or credential was deleted or changed. The firewall and the PostgreSQL service were not touched, the worker stays off on live, and nothing was deployed publicly. New files: `deploy/windows/postgres-localhost.ps1` (prepared, not run), `services.ps1 -Action maintenance | resume`, and [acceptance.md](acceptance.md).
+
+**Current state**
+- **Git:** all three checkouts at `5053db1`, clean.
+- **Revisions:** `latelier_arora` and `latelier_demo` both at 0011.
+- **Services:** the four services ran with one listener each, on 127.0.0.1, with four supervisors. Both backup tasks had last result 0, and the first scheduled runs are at 02:30 and 02:45.
+- **Disk and memory:** C: 30.1 GB and D: 143.9 GB free; RAM 3.7 of 15.6 GB free.
+
+**PostgreSQL network**
+- **What it listens on:** `0.0.0.0:5432` and `[::]:5432` (`listen_addresses = '*'` in `postgresql.conf`). Every client connection came from `::1`: `latelier_app` (2), `latelier_demo_app` (1) and `postgres` (1). No external program depends on it.
+- **Firewall:** none of the 460 inbound rules names PostgreSQL or port 5432 (read with `netsh`; the port-filter cmdlet needs an administrator), and inbound traffic is blocked by default. There is no unnecessary PostgreSQL rule to remove.
+- **Unrelated broad rules, reported only:** inbound allow rules on any port, Public profile, for `python311\python.exe`, `C:\Program Files\nodejs\node.exe` and a Node.js copy under `%LOCALAPPDATA%\Temp\n24`.
+- **Backup:** `postgresql.conf`, `postgresql.auto.conf` (empty) and `pg_hba.conf` were copied to `D:\Backups\latelier-infra\*.before_10a7_20261223_185510`.
+- **Prepared:** `deploy/windows/postgres-localhost.ps1 -Action apply | rollback`, for an elevated PowerShell (operations.md, "Database connection rules"). It is not run: it needs approval, because it restarts the service.
+- **Rehearsed:** the temporary cluster, started with `listen_addresses=localhost`, listened on `127.0.0.1` and `[::1]` only, accepted connections on both, and was stopped.
+- **Maintenance mode:** tested on `LAtelier Demo Web`. The task was disabled and its server stopped, and a manual start was refused. 151 s later, after the 5-minute trigger had passed, there was still no listener and no supervisor. The live API stayed healthy throughout. `resume` brought back one listener, healthy.
+
+**Application security**
+- **Live database:** the 36 non-destructive checks (restricted roles, row-level security, refused reads and role changes) passed 36 of 36. `check_roles.py` exited 0.
+- **Both APIs:** `/docs`, `/openapi.json` and `/redoc` give 404, a foreign `Host` gives 400, and registration gives 403 (`/auth/options` reports it off). Health reports `live/production` on 8000 and `demo/production` on 8020.
+- **Request limits:**
+  - on the demo, the per-address sign-in limit allowed 20 requests (one registration probe and 19 sign-ins) and refused the 21st with 429;
+  - the per-username pause (10 failures) was verified in 10A.6.
+- **Dependencies:** `npm audit` found 0 vulnerabilities. `pip-audit` found only Pillow 13.0.0 (CVE-2026-137940), still without a fix: accepted, as in 10A.6.
+- **Secrets:** the six stored database passwords appear in no commit of any branch (`git log --all -S`, counts only). No `.env`, role file, dump or key is tracked, and `.env` is ignored.
+
+**Acceptance**
+- **Live accounts:** one administrator with no membership, and three owners, one per restaurant. Live has no kitchen or service accounts.
+- **Administrator browser check:** passed earlier (10A.5.1, reported by the project owner).
+- **Owners' browser checks:** pending. The steps are in [acceptance.md](acceptance.md).
+- **Demo, through the running demo API** with test sessions created and removed by the script: 72 of 72 checks passed. These covered, for every membership and the administrator:
+  - GET access to inventory, orders, tables, stations, kitchen analytics and the platform pages;
+  - inventory limited to the member's own restaurant;
+  - kitchen staff refused POST, while others reach validation only (invalid bodies, so nothing was created);
+  - switching to another restaurant refused, and a tampered session refused;
+  - the administrator refused restaurant data, and no session gives 401.
+- **Demo data after the checks:** `platform_audit` gained 8 rows, the record of the platform-page requests; the other 39 tables are unchanged.
+- **Demo browser checks:** pending.
+
+**Operational reliability**
+- **Recovery:** verified in 10A.6 (a killed server is back in 20 to 36 s; a stopped supervisor returns through the 5-minute trigger and adopts its server). Maintenance mode was verified here.
+- **Backups:**
+  - scheduled daily with restore tests;
+  - retention of 30 days, keeping at least 7, in `D:\Backups\latelier-auto` only;
+  - restore procedure in operations.md, "Restore";
+  - the first unattended runs are due at 02:30 and 02:45 on 2026-12-24, so check `services.ps1 -Action status` afterwards.
+
+**Release readiness for `v0.13.0`:** ready as a release candidate, not yet for the tag.
+- **Done:**
+  - CI passes;
+  - every automated check above passes;
+  - live and demo run the same verified commit;
+  - backups, restricted roles, row-level security, connection rules and supervised services are in place.
+- **Before tagging:**
+  1. The existing owners complete the live checks in acceptance.md.
+  2. The demonstration accounts are checked in the browser.
+  3. `phase-10a4-security-hardening` is merged into `main` through a pull request.
+- **Recommended, not blocking a local release:**
+  - apply the loopback-only `listen_addresses`;
+  - review the broad Python and Node.js firewall rules;
+  - confirm the first unattended backups.
+- **Still open for any wider deployment:** the shared application credential, no second factor, no independent penetration test, unencrypted backups with no off-machine copy, services tied to the signed-in account, and Pillow without a fix.

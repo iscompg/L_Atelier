@@ -100,6 +100,19 @@ Sessions and CSRF are unchanged. The restaurant context is transaction-local, so
 
 Details and verification: [phases.md](phases.md), section 10A.6.
 
+## Phase 10A.7: final local verification, 2026-12-23
+
+- **Database network:** PostgreSQL listens on `0.0.0.0` and `::`, but `pg_hba.conf` accepts loopback only, no inbound firewall rule covers it, and every connection comes from this machine. A loopback-only change is prepared (`deploy/windows/postgres-localhost.ps1`, rehearsed) and awaits approval, because it restarts the database.
+- **Firewall findings, not changed:** inbound allow rules on the Public profile, any port, exist for the global Python 3.11 (which the live and demo APIs run on, through their virtual environment) and for two Node.js copies. They are harmless while every server binds 127.0.0.1, but a mistaken `--host 0.0.0.0` would be reachable on a public network. Removing or limiting them needs approval.
+- **Verified:**
+  - live: restricted roles and row-level security (36 of 36);
+  - demo, through the API: role and tenant rules (72 of 72), covering cross-restaurant switching, tampered sessions, kitchen staff without POST, waiters without inventory, and the administrator without restaurant data;
+  - both instances: closed registration, the host check, hidden API documentation and correct identification (`live/production`, `demo/production`);
+  - sign-in limits (per username 10 failures, per address 20 requests in 300 s);
+  - `check_roles.py`.
+- **Secrets:** none of the six stored database passwords appears in any commit of any branch. No secret-like file is tracked, and `.env` is ignored.
+- **Dependencies:** `npm audit` found 0. `pip-audit` found 1: Pillow 13.0.0, CVE-2026-137940, with no fix, pulled in only by Streamlit and not imported. Accepted.
+
 ## Remaining threats
 
 1. **A compromised application credential, or arbitrary SQL through the API,** can still create sessions, choose any restaurant and read or change what the role can reach (see above). Mitigations:
@@ -111,4 +124,5 @@ Details and verification: [phases.md](phases.md), section 10A.6.
 3. **Limits live in one process** and are lost on restart; several API processes would each count separately. The per-username sign-in pause can be triggered on purpose against someone else.
 4. **The table owner is not filtered.** The migration role and superusers see every restaurant, and so does the backup role `latelier_backup` (BYPASSRLS, read-only, Phase 10A.6). Backups and the document index rely on that, so those credentials must stay with operators.
 5. **There is no second factor and no independent penetration test.** Dependencies were scanned on 2026-12-23 (10A.6): `npm audit` found nothing. `pip-audit` found Pillow 13.0.0 (CVE-2026-137940), which has no fix yet, comes only through Streamlit and is not imported by the application.
-6. **Operations on one machine:** the services and backups run only while the account `HP` is signed in. Backups are not encrypted or copied elsewhere, and PostgreSQL still listens on all addresses (only loopback is allowed by `pg_hba.conf`).
+6. **No owner acceptance yet:** the existing owners' browser checks ([acceptance.md](acceptance.md)) are pending.
+7. **Operations on one machine:** the services and backups run only while the account `HP` is signed in. Backups are not encrypted or copied elsewhere, and PostgreSQL still listens on all addresses (only loopback is allowed by `pg_hba.conf`).

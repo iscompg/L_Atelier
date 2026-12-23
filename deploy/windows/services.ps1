@@ -4,12 +4,14 @@
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\services.ps1 -Action install     # register (or update) the tasks
 #   ... -Action start | stop | restart | status [-Only "LAtelier API"]
+#   ... -Action maintenance                                                                             # disable every task, then stop: nothing restarts
+#   ... -Action resume                                                                                  # enable the tasks again, then start the servers
 #   ... -Action uninstall                                                                               # unregister; files are kept
 #
 # The monitoring worker is not registered unless -WorkerEnvFile names its settings file: enabling it on the live database is a
 # separate, approved step (docs/operations.md).
 param(
-    [Parameter(Mandatory = $true)][ValidateSet("install", "start", "stop", "restart", "status", "uninstall")][string]$Action,
+    [Parameter(Mandatory = $true)][ValidateSet("install", "start", "stop", "restart", "status", "uninstall", "maintenance", "resume")][string]$Action,
     [string]$Only = "",
     [string]$LiveRoot = "D:\Projects\L_Atelier",
     [string]$DemoRoot = "D:\Projects\L_Atelier_94",
@@ -113,6 +115,15 @@ switch ($Action) {
             }
             $line
         }
+    }
+    "maintenance" {
+        # Disabled tasks are not started by any trigger, so neither the 5-minute repeat nor a sign-in brings a server back.
+        foreach ($t in @($services) + @($backups)) { Disable-ScheduledTask -TaskPath $folder -TaskName $t.Task | Out-Null; "disabled $($t.Task)" }
+        & $PSCommandPath -Action stop -Only $Only -LiveRoot $LiveRoot -DemoRoot $DemoRoot -SecretDir $SecretDir -WorkerEnvFile $WorkerEnvFile
+    }
+    "resume" {
+        foreach ($t in @($services) + @($backups)) { Enable-ScheduledTask -TaskPath $folder -TaskName $t.Task | Out-Null; "enabled $($t.Task)" }
+        & $PSCommandPath -Action start -Only $Only -LiveRoot $LiveRoot -DemoRoot $DemoRoot -SecretDir $SecretDir -WorkerEnvFile $WorkerEnvFile
     }
     "uninstall" {
         & $PSCommandPath -Action stop -Only $Only -LiveRoot $LiveRoot -DemoRoot $DemoRoot -SecretDir $SecretDir -WorkerEnvFile $WorkerEnvFile | Out-Null

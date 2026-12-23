@@ -97,6 +97,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action start            
 powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action stop                         # supervisors first, then the servers
 powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action restart -Only "LAtelier API"  # one server only
 powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action install                      # register again after changing the script
+powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action maintenance                  # disable every task, then stop: nothing restarts
+powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action resume                       # enable the tasks again and start
 powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action uninstall                    # remove the tasks; files are kept
 ```
 
@@ -118,7 +120,20 @@ Every other connection by these roles is rejected. `postgres` and other roles ar
 
 - **Changing it:** edit the file (the account `HP` may write it), then, as a superuser, run `SELECT * FROM pg_hba_file_rules WHERE error IS NOT NULL;`. It must return no row; only then run `SELECT pg_reload_conf();`. A reload does not drop existing connections.
 - **Rollback:** `Copy-Item D:\Backups\latelier-infra\pg_hba.conf.before_10a6_20261223_165636 'C:\Program Files\PostgreSQL\19\data\pg_hba.conf'`. Then check `pg_hba_file_rules` and reload as above. The backup's SHA-256 is `5A99C488…1E97`.
-- **Not changed:** PostgreSQL still listens on all addresses (`listen_addresses = '*'`). Only loopback rules exist, so other machines are refused by `pg_hba.conf`, and no inbound firewall rule exists for PostgreSQL. Setting `listen_addresses = 'localhost'` needs a service restart from an administrator account.
+- **Listening addresses (prepared in Phase 10A.7, not applied):** PostgreSQL still listens on all addresses (`listen_addresses = '*'`, `postgresql.conf` line 62). Only loopback rules exist, so `pg_hba.conf` refuses other machines, and none of the 460 inbound firewall rules covers PostgreSQL or port 5432. Every connection comes from this machine (`::1`). To listen on the loopback only, from an **elevated** PowerShell and with approval:
+
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File D:\Projects\L_Atelier\deploy\windows\postgres-localhost.ps1 -Action apply
+  ```
+
+  What the script does:
+  1. Backs up `postgresql.conf`, `postgresql.auto.conf` and `pg_hba.conf` to `D:\Backups\latelier-infra`.
+  2. Puts every L'Atelier task in maintenance: disabled and stopped, so no trigger or supervisor restarts a server while the database is down.
+  3. Runs `ALTER SYSTEM SET listen_addresses = 'localhost'` and restarts `postgresql-x64-19`.
+  4. Checks that it listens only on 127.0.0.1 and ::1. If not, it resets the setting and restarts again.
+  5. Resumes the tasks and shows their status.
+
+  Expect the API and frontends to be unavailable for about a minute. **Rollback:** the same command with `-Action rollback`, which runs `ALTER SYSTEM RESET listen_addresses`. If the service does not start at all, copy `postgresql.auto.conf.before_apply_STAMP` from `D:\Backups\latelier-infra` back into the data folder and run `Start-Service postgresql-x64-19` from an elevated PowerShell. A rehearsal on the temporary cluster listened only on 127.0.0.1 and ::1 and accepted connections on both.
 
 ## Recovery
 
