@@ -64,6 +64,12 @@ python -m alembic upgrade head; python -m app.knowledge_index
 - This was done to `latelier_arora` on 2026-12-23 (Phase 10A.2 in [phases.md](phases.md)), following [upgrade-0010.md](upgrade-0010.md) step 4, which was rehearsed on a restored copy in Phase 10A.
 - Afterwards `.env` holds the application role, so administrative commands (`alembic upgrade`, `check_roles.py`, fingerprints) need the migration role or a superuser passed as `DB_USER` and `DB_PASSWORD` in the environment, which take precedence over `.env`.
 
+### Backup role and connection rules (Phase 10A.6)
+
+- **`latelier_backup`** (`deploy/postgres/backup_role.sql`) reads every row for `pg_dump`: SELECT and BYPASSRLS, and CREATEDB for restore tests copied from a pgvector template. It cannot write. Use it for scheduled backups instead of the superuser.
+- **`deploy/postgres/pg_hba.latelier.conf`** lets each role connect only to its own database over loopback. Validate with `pg_hba_file_rules` before `pg_reload_conf()`.
+- **On one Windows machine**, `deploy/windows/services.ps1` runs the API, the frontend and the daily backups as scheduled tasks on 127.0.0.1. See [operations.md](operations.md).
+
 ## HTTPS on one server (Phase 10A.4)
 
 `deploy/Caddyfile` serves the built frontend and the API on one HTTPS origin. It was tested on this machine on 2026-12-23 with Caddy 2.11.9 (official release, SHA-512 checked), bound to 127.0.0.1 with Caddy's internal certificates and without installing them in the Windows trust store. It ran in front of a production-mode rehearsal API:

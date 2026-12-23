@@ -91,14 +91,24 @@ Sessions and CSRF are unchanged. The restaurant context is transaction-local, so
   - Downgrade to 0010 and upgrading again each left every earlier table identical.
 - **Demonstration copy** (`latelier_demo_rehearsal_10a4`): restricted roles and 0011; 10 of 10 checks across owner, manager, kitchen, service and administrator.
 
+## Phase 10A.6: applied infrastructure, 2026-12-23
+
+- **Connection rules** (`pg_hba.conf`): each application role reaches only its own database over loopback. Checks: 52 of 52 on a temporary cluster, then 48 of 48 on the server.
+- **Demonstration database:** at 0011, with its own restricted roles (`latelier_demo_migrator`, `latelier_demo_app`). Registration is closed and it runs the same code as live.
+- **Daily backups:** a read-only backup role, restore tests and failure reporting.
+- **Services:** supervised local services on 127.0.0.1.
+
+Details and verification: [phases.md](phases.md), section 10A.6.
+
 ## Remaining threats
 
 1. **A compromised application credential, or arbitrary SQL through the API,** can still create sessions, choose any restaurant and read or change what the role can reach (see above). Mitigations:
    - keep the password in the vault and rotate it after any exposure;
-   - apply the connection rules;
+   - the connection rules, applied in 10A.6, confine it to its own database on loopback;
    - keep the API on the database server's loopback.
    A real boundary would need per-restaurant or per-user database identities.
 2. **Global tables are not filtered by restaurant:** accounts (including password hashes), sessions, memberships, invitations, restaurant requests and the administration log. Sign-in and the platform pages must read them before a restaurant is chosen, so they are protected only by the application's checks and the narrower grants.
 3. **Limits live in one process** and are lost on restart; several API processes would each count separately. The per-username sign-in pause can be triggered on purpose against someone else.
-4. **The table owner is not filtered.** The migration role and superusers see every restaurant. Backups and the document index rely on that, so those credentials must stay with operators.
-5. **There is no second factor, no independent penetration test and no dependency vulnerability scan.**
+4. **The table owner is not filtered.** The migration role and superusers see every restaurant, and so does the backup role `latelier_backup` (BYPASSRLS, read-only, Phase 10A.6). Backups and the document index rely on that, so those credentials must stay with operators.
+5. **There is no second factor and no independent penetration test.** Dependencies were scanned on 2026-12-23 (10A.6): `npm audit` found nothing. `pip-audit` found Pillow 13.0.0 (CVE-2026-137940), which has no fix yet, comes only through Streamlit and is not imported by the application.
+6. **Operations on one machine:** the services and backups run only while the account `HP` is signed in. Backups are not encrypted or copied elsewhere, and PostgreSQL still listens on all addresses (only loopback is allowed by `pg_hba.conf`).

@@ -340,7 +340,11 @@ More detail is in [docs/roadmap.md](docs/roadmap.md).
 - No real start and finish times exist yet, so calibration and replay have only been tested with made-up records.
 - Replanning relies on recorded preparation times and can make a long order wait longer. Its gains are simulated, not measured in a kitchen.
 - Staffing is checked only as a minimum headcount, because skills are not linked to stations.
-- It has not been deployed. HTTPS, restricted database roles and production checks are prepared in [docs/deployment.md](docs/deployment.md). The configured database still runs as a superuser, and request-rate limits at the proxy are still missing.
+- It runs on one Windows machine only, as local scheduled tasks on 127.0.0.1 with daily verified backups ([docs/operations.md](docs/operations.md)). It has not been deployed publicly.
+  - Restricted database roles, row-level security, per-role connection rules and request limits are in place.
+  - HTTPS through Caddy has been tested locally only, with internal certificates.
+  - There is no second factor and no independent penetration test.
+  - The application roles share one database credential per instance, so whoever holds it can choose any restaurant ([docs/security.md](docs/security.md)).
 - Ask L'Atelier's conversation evaluations use questions written by the AI assistant that built it, not by restaurant staff. On the 34 frozen 9.5.1 questions the improved system first scored 30/34 unseen; 34/34 came after fixing those misses and is a regression score, not unseen performance.
 - Follow-ups are matched against a fixed list of phrasings, and a restaurant is recognised by name only when the name contains a word such as Bistro, Cafe or Restaurant, or when the person also belongs to it.
 - The web app does not yet have Streamlit's AI comparison modes, manual one-row setup entry or Excel templates. See [docs/frontend.md](docs/frontend.md).
