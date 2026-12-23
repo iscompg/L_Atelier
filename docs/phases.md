@@ -2130,3 +2130,69 @@ On branch `phase-10a4-security-hardening`, from `c096f24`. Development ran in a 
 6. Get a host name, a certificate and an open firewall.
 
 Also open: the limits are per process, there is no second factor, no penetration test and no dependency scan; the existing owners' live browser checks from 10A.3 are still pending.
+
+### 10A.5: live security upgrade to migration 0011, 2026-12-23
+
+Approved separately and carried out with [upgrade-0011.md](upgrade-0011.md), steps 1 to 5, using `dfa7567` (CI run 51306163908 passed).
+
+**Before:**
+- Both worktrees were clean and in step with GitHub, and `latelier_arora` was at 0010 with no row-level security.
+- PostgreSQL was healthy. D: had 144 GB free, C: 30 GB (89% full), and 4.3 GB of RAM was free.
+- The live API and frontend were stopped, and no connection to `latelier_arora` remained. No worker was running.
+
+**Backup and rehearsal:**
+- The backup is `D:\Backups\latelier-live\latelier_arora_20261223_102332.dump` (894 KB, readable by the Windows account only). Its SHA-256 file checks out, and its restore test matched 41 of 41 tables.
+- The full fingerprint is `before_0011_20261223_102332.json`.
+- A copy restored into `latelier_rehearsal_10a5`, with its own roles, was identical to live. Migration 0011 and `roles.sql` there left 40 tables unchanged, and all probes passed: refusals, no rows without a restaurant, each restaurant's own rows, the production start check and the worker.
+
+**Live upgrade:**
+- As `latelier_migrator`: `alembic current` showed 0010; `upgrade head` and `app.knowledge_index` ran; `alembic current` showed **0011 (head)**.
+- `roles.sql` ran as `postgres` without error.
+- Fingerprints before and after: **40 tables unchanged, none new**. That covers 3 restaurants, 3 users (2 owners and the administrator), 3 memberships, the documents, the memories and all 2,977 rows; only `alembic_version` changed.
+
+**Live security checks, 36 of 36.** These used privilege lookups and refused or rolled-back statements only; nothing destructive was attempted.
+- Row-level security with a policy on exactly the 29 restaurant tables. The five unfiltered tables are the global ones: sessions, memberships, invitations, restaurant requests and the administration log.
+- Both functions are present, and PUBLIC cannot run the worker's claim function.
+- `latelier_app`:
+  - has no right on any of the 20 `tenant_` tables;
+  - cannot write the reference tables;
+  - cannot delete accounts, restaurants, invitations or requests;
+  - cannot change the migration history, the administrators or the administration log;
+  - has no TRUNCATE or CREATE anywhere and no special attributes, and is not a member of the migrator.
+- PUBLIC cannot connect, and `latelier_migrator` owns every table.
+- Refused for `latelier_app`: reading `tenant_orders`, reading `pg_authid`, and switching to the migrator.
+- With no restaurant selected, the nine checked tables and views show nothing. With a restaurant selected:
+  - restaurant 1 sees its 7 orders and 6 stock rows;
+  - restaurant 2 sees no orders and its 4 stock rows;
+  - restaurant 3 sees nothing;
+  - none sees another restaurant's memories.
+- A no-op update through the view succeeded and was rolled back, and the worker's claim function ran.
+
+**Application:**
+- The `dfa7567` code runs from `D:\Projects\L_Atelier` (detached at that commit). The frontend was rebuilt, and both are bound to 127.0.0.1: the API at http://127.0.0.1:8000, the frontend at http://127.0.0.1:4173.
+- `.env` gained `LATELIER_INSTANCE=live`, `ALLOWED_HOSTS=127.0.0.1,localhost` and `RATE_LIMITS=` (the defaults).
+- Results:
+  - `/health` reports `"mode": "live", "environment": "production"`, and `/health/ready` is ready;
+  - registration answers 403;
+  - `/docs`, `/redoc` and `/openapi.json` answer 404;
+  - a foreign Host header gets 400;
+  - signed-out requests get 401;
+  - the API's only database connection is as `latelier_app`.
+- **A defect found and worked around.** With the settings only in `.env`, the first start served the API documentation and accepted any Host header. `.env` is loaded when the database connection opens, after the app has read those two settings.
+  - That process was stopped and the same code restarted with the non-secret settings also in its environment, as in the rehearsal; then every check above passed.
+  - The production start check, the database role, `/health` and the limits were never affected.
+  - Fix proposed for the next phase: load `.env` before the settings are read.
+- The old application was not started against 0011.
+- **Administrator sign-in in the browser: pending.** It needs the administrator's password.
+
+**Unchanged:** the demonstration instance (`latelier_demo` at 0010 without row-level security, API on 8020 and web app on 5174), every earlier backup, the benchmarks, the rehearsal databases and the leftover schemas.
+
+**Residual risk (unchanged):** anyone holding the shared `latelier_app` password can still create sessions and choose any restaurant context, so they can read and change any restaurant's data the role reaches. Row-level security protects against application mistakes, not against stolen application credentials ([security.md](security.md)).
+
+**Recovery, if needed:**
+1. Stop the API and the frontend.
+2. As `latelier_migrator`, run `alembic downgrade 0010` (rehearsed twice, rows unchanged).
+3. Run the `roles.sql` from `c096f24`.
+4. Start the `c096f24` code.
+
+Or restore `latelier_arora_20261223_102332.dump` into a new database and check it against `before_0011_20261223_102332.json`. Never run the `c096f24` code against 0011.

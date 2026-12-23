@@ -1,6 +1,6 @@
 # Proposed live upgrade to migration 0011 (row-level security and narrower grants)
 
-**Status, 2026-12-23: proposed, not applied.** `latelier_arora` is at 0010. Every step below was rehearsed in Phase 10A.4 on `latelier_rehearsal_10a4`, a copy of the live database restored from a backup taken that day ([phases.md](phases.md), Phase 10A.4). Each live step needs its own approval.
+**Status, 2026-12-23: applied to `latelier_arora` in Phase 10A.5 (steps 1 to 5; the separate approvals in step 6 are not done).** See Phase 10A.5 in [phases.md](phases.md). Before that the database was at 0010. Every step below was rehearsed in Phase 10A.4 on `latelier_rehearsal_10a4`, a copy of the live database restored from a backup taken that day ([phases.md](phases.md), Phase 10A.4). Each live step needs its own approval.
 
 The migration changes no row. It turns on row-level security for the 29 restaurant-owned tables and adds two functions; `roles.sql` then removes the application role's direct access to the `tenant_` tables and its unused write and delete rights ([security.md](security.md)). **The code and the migration go together.** With 0011, the old monitoring worker would find no due restaurant, and recovering an AI Manager run would fail, so start only the new code on a 0011 database. With 0010, the new code reports itself not ready, because it needs 0011.
 
@@ -45,7 +45,9 @@ It must end without error. The notices "schema public already exists" and "exten
 ## 5. Configure and start
 
 1. Add to `.env`: `LATELIER_INSTANCE=live`, `ALLOWED_HOSTS=127.0.0.1,localhost` (add the public host name once there is one), and `RATE_LIMITS=` (the defaults).
-2. Start the API (`python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header`), then build and serve the frontend as before.
+2. Start the API with the non-secret settings **also in the process environment**, then build and serve the frontend as before:
+   `$env:APP_ENV='production'; $env:ALLOW_REGISTRATION='false'; $env:LATELIER_INSTANCE='live'; $env:ALLOWED_HOSTS='127.0.0.1,localhost'; python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header`
+   In `dfa7567`, `.env` is read only when the database connection opens, which is after the app has decided whether to hide the API documentation and check the host. With the settings only in `.env`, `/docs` and `/openapi.json` are served and any Host header is accepted. Everything else is as configured: the production start check, the database role, `/health` and the request limits. Phase 10A.5 found this; a code fix is proposed and not yet made.
 3. Check the following:
    - `/health` reports `"mode": "live", "environment": "production"`.
    - `/health/ready` is `ready`.
