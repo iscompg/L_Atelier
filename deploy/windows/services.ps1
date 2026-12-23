@@ -23,7 +23,7 @@ $folder = "\LAtelier\"
 $services = @(
     @{ Task = "LAtelier API";      Kind = "api"; Root = $LiveRoot; Port = 8000; Health = "http://127.0.0.1:8000/health/ready" },
     @{ Task = "LAtelier Web";      Kind = "web"; Root = $LiveRoot; Port = 4173; ApiUrl = "http://127.0.0.1:8000"; Health = "http://127.0.0.1:4173/" },
-    @{ Task = "LAtelier Demo API"; Kind = "api"; Root = $DemoRoot; Port = 8020; EnvFile = "$SecretDir\demo.env"; Health = "http://127.0.0.1:8020/health/ready" },
+    @{ Task = "LAtelier Demo API"; Kind = "api"; Root = $DemoRoot; Port = 8020; EnvFile = "$SecretDir\demo.env"; Python = "$LiveRoot\.venv\Scripts\python.exe"; Health = "http://127.0.0.1:8020/health/ready" },
     @{ Task = "LAtelier Demo Web"; Kind = "web"; Root = $DemoRoot; Port = 5174; ApiUrl = "http://127.0.0.1:8020"; Health = "http://127.0.0.1:5174/" }
 )
 if ($WorkerEnvFile) { $services += @{ Task = "LAtelier Monitor Worker"; Kind = "worker"; Root = $LiveRoot; Port = 0; EnvFile = $WorkerEnvFile } }
@@ -59,6 +59,7 @@ switch ($Action) {
             $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`" -Kind $($s.Kind) -Root `"$($s.Root)`" -Name $(Get-ServiceName $s) -Port $($s.Port)"
             if ($s.EnvFile) { $arguments += " -EnvFile `"$($s.EnvFile)`"" }
             if ($s.ApiUrl) { $arguments += " -ApiUrl $($s.ApiUrl)" }
+            if ($s.Python) { $arguments += " -Python `"$($s.Python)`"" }
             $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
                 -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
             Register-ScheduledTask -TaskPath $folder -TaskName $s.Task -Force -Settings $settings `

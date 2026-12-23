@@ -7,6 +7,7 @@
 # -Kind api     uvicorn app.main:app from Root, configured by Root\.env or -EnvFile (LATELIER_ENV_FILE)
 # -Kind web     the built frontend (vite preview) from Root\frontend, forwarding /api to -ApiUrl
 # -Kind worker  python -m app.monitor_worker from Root, configured like the API (no port)
+# -Python       the interpreter, when Root has no .venv of its own
 # Logs go to -LogDir: NAME.supervisor.log, and NAME-STAMP.out.log / .err.log for each start. No secret is written to them.
 param(
     [Parameter(Mandatory = $true)][ValidateSet("api", "web", "worker")][string]$Kind,
@@ -15,6 +16,7 @@ param(
     [string]$EnvFile = "",
     [string]$ApiUrl = "http://127.0.0.1:8000",
     [string]$Name = "",
+    [string]$Python = "",
     [string]$LogDir = "$env:LOCALAPPDATA\LAtelier\logs",
     [int]$RestartSeconds = 10
 )
@@ -33,8 +35,9 @@ foreach ($n in "DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "APP_E
     Remove-Item "Env:$n" -ErrorAction SilentlyContinue
 }
 if ($EnvFile) { $env:LATELIER_ENV_FILE = $EnvFile }
-$python = Join-Path $Root ".venv\Scripts\python.exe"
-if (-not (Test-Path $python)) { $python = "python" }
+# -Python names the interpreter of a checkout without its own environment (the demonstration folder uses the live one).
+$python = if ($Python) { $Python } else { Join-Path $Root ".venv\Scripts\python.exe" }
+if ($Kind -ne "web" -and -not (Test-Path $python)) { Write-Log "no Python environment at $python; not starting"; exit 1 }
 switch ($Kind) {
     "api" { $exe = $python; $work = $Root
             $arguments = "-m uvicorn app.main:app --host 127.0.0.1 --port $Port --no-server-header" }
