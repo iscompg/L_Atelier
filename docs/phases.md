@@ -1951,3 +1951,33 @@ Its backup and rehearsal steps were run exactly as written (to `D:\Backups\latel
 - Creating the live administrator.
 - Removing the six leftover test schemas from it.
 - Dropping the rehearsal databases (`latelier_rehearsal_10a`, `latelier_rehearsal`) and the two rehearsal roles.
+
+### 10A.1: live upgrade to migration 0010, 2026-12-23
+
+Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md), steps 1 to 3, from `D:\Projects\L_Atelier` on `eb07f45` (CI run 51278347230 passed).
+
+**Before.**
+- PostgreSQL accepted connections, and D: had 145 GB free.
+- `latelier_arora` was at 0009 with no other connection, and nothing listened on the API or dashboard ports. Only the demonstration instance (`latelier_demo`, ports 8020 and 5174) was running.
+- The fresh fingerprint matched the Phase 10A one exactly, so nothing had changed in between.
+
+**Backup.**
+- `D:\Backups\latelier-live\latelier_arora_20261223_1323.dump` (827 KB), with roles and no passwords, a SHA-256 file (re-checked: it matches) and the `before_20261223_1323.json` fingerprint.
+- The folder is readable by the Windows account only. The Phase 10A backups in `D:\Backups\latelier-10a` were kept.
+
+**Rehearsal.**
+- The new backup was restored into `latelier_rehearsal_10a1`. This name was used because `latelier_rehearsal` from Phase 10A exists and was not to be dropped; the runbook now says to pick a new name in that case.
+- The backup listed data for 37 public tables. The restore succeeded, and the upgrade there went to 0010 with **36 tables unchanged** and the four new tables.
+
+**Live migration.**
+- `alembic current` showed 0009; `alembic upgrade head` ran without error; `alembic current` showed **0010 (head)**.
+- Comparing `before` with `after`: **all 36 earlier tables are identical** (row counts and checksums). That covers 3 restaurants, 2 users, 3 memberships and all 2,966 rows, sales history included.
+- New and empty: `platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`.
+- `python -m app.knowledge_index` (the document index; its table already existed) changed nothing: all 40 tables were identical afterwards.
+
+**After.**
+- No platform administrator exists. The database still runs as `postgres`, and the six leftover test schemas, the rehearsal databases, the rehearsal roles and every backup are kept.
+- The live application stays stopped until the restricted roles are configured (runbook step 4, waiting for approval).
+- The demonstration instance was unaffected: `latelier_demo` is still at 0010, and its API and web app answered.
+
+**Recovery, if needed:** restore `latelier_arora_20261223_1323.dump` into a new database and run `v0.12.0` (runbook section 7). The fingerprint `before_20261223_1323.json` lets the restored copy be checked.

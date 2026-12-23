@@ -1,6 +1,8 @@
 # Upgrading the live database to migration 0010 (v0.12.2)
 
-The configured database `latelier_arora` is at migration **0009** and runs as the `postgres` superuser. `v0.12.1` and later need **0010**,
+**Status, 2026-12-23: steps 1 to 3 were carried out on `latelier_arora`, which is now at 0010 with every earlier row unchanged (Phase 10A.1 in [phases.md](phases.md)). Steps 4 to 6 (roles, first administrator, starting the upgraded application) wait for approval.**
+
+Before the upgrade, the configured database `latelier_arora` was at migration **0009** and ran as the `postgres` superuser. `v0.12.1` and later need **0010**,
 which adds four tables (`platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`) and changes no existing row. This
 runbook was rehearsed on 2026-12-23 on a restored copy (`latelier_rehearsal_10a`); see [phases.md](phases.md), Phase 10A. **It has
 not been run on the live database.** Run it only with the owner's approval, in a quiet period, from `D:\Projects\L_Atelier` on `v0.12.2`.
@@ -43,7 +45,7 @@ python scripts/upgrade_check.py compare "$dir\before_$stamp.json" "$dir\rehearsa
 Remove-Item Env:DB_NAME
 ```
 
-`compare` must print `unchanged: 36 tables; new: invitations, platform_admins, platform_audit, restaurant_requests` and exit 0. If it does not, stop here.
+`compare` must print `unchanged: 36 tables; new: invitations, platform_admins, platform_audit, restaurant_requests` and exit 0. If it does not, stop here. If a database with the rehearsal name already exists, use a new name rather than dropping it.
 
 ## 3. Migrate the live database
 
