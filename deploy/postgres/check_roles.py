@@ -145,15 +145,37 @@ def main():
                 ("create a schema", "CREATE SCHEMA intruder"),
                 ("become the migration role", f'SET ROLE "{MIGRATOR}"'),
                 ("read password hashes of other roles", "SELECT rolpassword FROM pg_authid"),
+                ("read a restaurant table directly, bypassing its view", "SELECT count(*) FROM tenant_orders"),
+                ("change shared reference data", "UPDATE indian_dishes SET name=name"),
+                ("delete an account", "DELETE FROM users"),
+                ("delete a restaurant", "DELETE FROM restaurants"),
             ]:
                 outcome = refused(conn, statement)
                 record(f"application role cannot {name}", outcome is True, "" if outcome is True else str(outcome))
-            conn.execute("SELECT set_config('arora.restaurant_id','1',false)")
-            mine = conn.execute("SELECT count(*), count(*) FILTER (WHERE restaurant_id<>1) FROM tenant_orders").fetchone()
+            with connect() as admin:
+                mine = admin.execute("SELECT count(*) FROM tenant_orders WHERE restaurant_id=1").fetchone()[0]
+                configs = admin.execute("SELECT count(*) FROM monitor_config").fetchone()[0]
+                policies = admin.execute("""SELECT count(*) FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relrowsecurity
+                    AND EXISTS (SELECT FROM pg_policy p WHERE p.polrelid=c.oid)""").fetchone()[0]
+            record("row-level security protects the 29 restaurant tables", policies == 29, f"{policies} tables")
             seen = conn.execute("SELECT count(*) FROM orders").fetchone()[0]
+            record("with no restaurant selected nothing is visible", seen == 0 and conn.execute("SELECT count(*) FROM monitor_config").fetchone()[0] == 0,
+                   f"orders {seen}, monitor settings 0 of {configs}")
+            conn.execute("SELECT set_config('arora.restaurant_id','1',false)")
+            seen = conn.execute("SELECT count(*) FROM orders").fetchone()[0]
+            direct = conn.execute("SELECT count(*), count(*) FILTER (WHERE restaurant_id<>1) FROM monitor_config").fetchone()
             conn.execute("SELECT set_config('arora.restaurant_id','2',false)")
             other = conn.execute("SELECT count(*) FROM orders").fetchone()[0]
-            record("tenant views show only the selected restaurant", seen == mine[0] - mine[1] and other == 0, f"restaurant 1: {seen}, restaurant 2: {other}")
+            record("tenant views show only the selected restaurant", seen == mine and other == 0, f"restaurant 1: {seen}, restaurant 2: {other}")
+            record("directly queried restaurant tables show only the selected restaurant", direct[1] == 0 and (direct[0] > 0 or configs == 0), str(direct[0]))
+            outcome = refused(conn, "INSERT INTO monitor_config(restaurant_id,granted_by) SELECT 1, id FROM users LIMIT 1")
+            record("a row for another restaurant is refused", outcome is not False, str(outcome))
+            conn.execute("RESET arora.restaurant_id")
+            try:
+                conn.execute("SELECT latelier_claim_due_monitor()")
+                record("the worker can find due restaurants through its function", True)
+            except psycopg.Error as exc:
+                record("the worker can find due restaurants through its function", False, type(exc).__name__)
     finally:
         with connect(database="postgres") as admin:
             admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(DB)))

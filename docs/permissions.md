@@ -26,7 +26,7 @@ Being a platform administrator is a separate fact (`platform_admins` table), not
 
 ### Tenant isolation
 
-Unchanged from Phase 8: restaurant tables sit behind views filtered by the session's selected restaurant, and a session can select only a restaurant the account is a member of. The new tables (`platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`) are platform-level and read only by the platform endpoints.
+Restaurant tables sit behind views filtered by the session's selected restaurant, and a session can select only a restaurant the account is a member of. Phase 10A.4 (migration 0011, rehearsed, not yet live) adds row-level security on all 29 restaurant tables. With no restaurant selected nothing is visible, and the application role can no longer read the base tables. It does not protect against someone holding the application role's password; see [security.md](security.md). The new tables (`platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`) are platform-level and read only by the platform endpoints.
 
 ## Role matrix
 

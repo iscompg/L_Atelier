@@ -8,7 +8,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from app import data_quality, diagnostics, settings, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, platform, simulation_api, what_if
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from app import data_quality, diagnostics, limits, settings, forecasting, onboarding, knowledge, memory, memory_sessions, monitor, platform, simulation_api, what_if
 from app.auth import authorize, router as auth_router
 from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
@@ -47,9 +48,14 @@ def create_app(engine=None):
             if engine is None:
                 app.state.db.dispose()
 
-    app = FastAPI(title="L'Atelier", version="0.12.2", lifespan=lifespan,
+    # In production the interactive documentation and the schema are not published: they map every route for a visitor.
+    hidden = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment() == "production" else {}
+    app = FastAPI(title="L'Atelier", version="0.12.2", lifespan=lifespan, **hidden,
                   description="Restaurant operations API with read-only AI agents and human-approved planning.")
 
+    limits.middleware(app)
+    if settings.allowed_hosts():  # added last, so it runs first: a request for another host is refused before anything else
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.allowed_hosts())
     app.include_router(auth_router)
     app.include_router(diagnostics.public)
     app.include_router(platform.platform)
@@ -106,7 +112,8 @@ def create_app(engine=None):
 
     @app.get('/health')
     def health():  # liveness: the process answers. Readiness is /health/ready.
-        return {'status':'ok', 'mode':'synthetic_demo'}
+        # Which deployment answers, from LATELIER_INSTANCE; never the database name, host or version.
+        return {'status':'ok', 'mode':settings.instance(), 'environment':settings.environment()}
 
     @protected.get('/menu')
     def menu(request: Request):

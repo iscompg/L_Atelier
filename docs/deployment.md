@@ -28,8 +28,12 @@ Only Caddy listens on a public interface. The API, database, Ollama and Streamli
 | CSRF | `app/auth.py` | A request authenticated by the cookie must send `X-Latelier-CSRF: 1` for anything other than GET, HEAD and OPTIONS, and so must browser sign-in. A browser adds custom headers only for same-origin requests unless CORS allows it, and the API has no CORS middleware. Keep it that way: adding CORS would need a new CSRF design. |
 | Headers | `deploy/Caddyfile` | HSTS, a strict Content Security Policy (`'self'` only; inline style attributes allowed, because React sets some), `nosniff`, `no-referrer`, a restrictive Permissions-Policy, frame-ancestors none. |
 | Database roles | `deploy/postgres/roles.sql` | See below. |
+| Request limits | `RATE_LIMITS`, `app/limits.py` | Sign-in 20 per 5 minutes per address; AI 30 per minute, uploads 20 per 5 minutes and simulations 10 per minute per session. Each answers 429 with `Retry-After`. `off` is refused in production. |
+| Host check | `ALLOWED_HOSTS` | When set, any other `Host` header gets 400. Set it to the public name and `127.0.0.1,localhost`. |
+| Instance | `LATELIER_INSTANCE` | `live`, `demo` or `rehearsal`, reported by `/health`. |
+| API documentation | `APP_ENV=production` | `/docs`, `/redoc` and `/openapi.json` are not served in production. |
 
-Still open, as listed in [operations.md](operations.md): the sign-in limit is kept in one process; there are no request-rate limits at the proxy (add them in Caddy or in front of it); backups must be scheduled outside the app.
+Still open, as listed in [operations.md](operations.md): the limits are kept in one process, and backups are prepared (`scripts/backup.py`) but not scheduled.
 
 ## Database roles
 
@@ -51,13 +55,34 @@ python -m alembic upgrade head; python -m app.knowledge_index
 **Check**: `python deploy/postgres/check_roles.py`, with a superuser in `.env`.
 - It creates a throwaway database and two randomly named roles, applies the script, migrates as the migration role, then uses the API as the application role in production mode.
 - It confirms that ten kinds of schema change are refused, that the tenant views show only the selected restaurant, and that everything it created is removed afterwards.
-- On 2026-12-22 all 29 checks passed. CI is set up to run the same check on every push; it has not yet run remotely.
+- On 2026-12-22 all 29 checks passed. Since Phase 10A.4 it also checks the narrower grants, row-level security, a missing restaurant, a row for another restaurant and the worker's function: 42 of 42 passed on 2026-12-23. CI runs it on every push.
 
 **Upgrading an existing database**, such as the configured `latelier_arora`, which today runs as the `postgres` superuser:
 - Back it up and restore-test it first ([operations.md](operations.md)).
 - Create the two roles, run `roles.sql` (it transfers ownership of existing objects, skipping extension members), and switch the API's `.env` to the application role.
 - This was done to `latelier_arora` on 2026-12-23 (Phase 10A.2 in [phases.md](phases.md)), following [upgrade-0010.md](upgrade-0010.md) step 4, which was rehearsed on a restored copy in Phase 10A.
 - Afterwards `.env` holds the application role, so administrative commands (`alembic upgrade`, `check_roles.py`, fingerprints) need the migration role or a superuser passed as `DB_USER` and `DB_PASSWORD` in the environment, which take precedence over `.env`.
+
+## HTTPS on one server (Phase 10A.4)
+
+`deploy/Caddyfile` serves the built frontend and the API on one HTTPS origin. It was tested on this machine on 2026-12-23 with Caddy 2.11.9 (official release, SHA-512 checked), bound to 127.0.0.1 with Caddy's internal certificates and without installing them in the Windows trust store. It ran in front of a production-mode rehearsal API:
+- **Headers:** every security header was present (HSTS, CSP, nosniff, no-referrer, Permissions-Policy, COOP), and the API's `Server` header was removed.
+- **Routing:** plain HTTP redirected to HTTPS; a 6 MB body was refused with 413; unknown paths fell back to the app.
+- **Client addresses:** a forged `X-Forwarded-For` was replaced, so the sign-in limit counted the real address and answered 429 after 20 attempts.
+- **Browser:** headless Chrome signed in through the form with a Secure, HttpOnly, SameSite=Strict cookie, and opened the owner's pages with no console error or policy violation.
+
+For a public pilot:
+1. **A host name** whose DNS points at the server, set as `LATELIER_SITE`, with the same name in the API's `ALLOWED_HOSTS`.
+2. **Ports 80 and 443** open to the server for Caddy only. Caddy obtains and renews a Let's Encrypt certificate itself, which needs port 80 or 443 reachable from the internet. On a private network use `tls internal` and install Caddy's root certificate on the staff devices.
+3. **Nothing else reachable:**
+   - the API on 127.0.0.1:8000;
+   - PostgreSQL on 127.0.0.1:5432, with the rules in `deploy/postgres/pg_hba.latelier.conf`;
+   - Ollama on 127.0.0.1:11434;
+   - in Compose, only the `web` service publishes ports.
+   Check from another machine that 5432, 8000 and 11434 do not answer.
+4. **Caddy started as a service**, with its data folder (the certificates and keys) readable by the service account only.
+
+None of this is done: no firewall port was opened and nothing was exposed.
 
 ## Steps for a single server without containers
 

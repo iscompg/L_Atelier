@@ -2082,3 +2082,51 @@ Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md) step
 - The demonstration API connects to `latelier_demo` as `postgres`.
 - There is no HTTPS or reverse proxy (cookies are Secure, so the application works only on localhost over http), no rate limiting, and no scheduled backup. The dashboard and the worker are not running. Drive C: is 92% full.
 - The leftover test schemas, the rehearsal databases and the rehearsal roles are kept.
+
+### 10A.4: security hardening and deployment readiness, 2026-12-23 (rehearsed; nothing applied to live)
+
+On branch `phase-10a4-security-hardening`, from `c096f24`. Development ran in a separate worktree (`D:\Projects\L_Atelier_10a4`), so the running live application never loaded changed code. The audit, the changes, every result and the remaining threats are in [security.md](security.md). The proposed live procedure is in [upgrade-0011.md](upgrade-0011.md).
+
+**Changes:**
+- Migration 0011: row-level security on the 29 restaurant tables, and the worker's claim function.
+- `roles.sql`: no direct access to the `tenant_` tables; read-only reference data; no deletion of accounts, restaurants, invitations or requests.
+- Request limits, a host check, `/health` naming the instance, and no API documentation in production.
+- `reset-admin-password` on the console.
+- Per-role connection rules for `pg_hba.conf`.
+- A Caddyfile with a configurable upstream and a body limit; Compose trusting the proxy's forwarded address.
+- `scripts/backup.py` and `deploy/backup-task.ps1`.
+
+**Verified on disposable databases only:**
+- **Tests:** backend 552 passed, 8 skipped, plus the files changed later run again; frontend 46 of 46; `check_roles.py` 42 of 42.
+- **Upgrade rehearsals:** HTTP acceptance 33 of 33; browser over HTTPS 12 of 12. A restored copy of live passed the full live procedure (40 tables unchanged, 28 of 28 probes), a downgrade and a second upgrade.
+- **Demonstration copy:** restricted roles, 10 of 10 checks.
+- **Backups and connections:** backup, checksum and restore test passed, and the failure path exits with 1; the connection rules worked on a temporary cluster.
+
+**Read from live, not changed:**
+- One backup, `D:\Backups\latelier-live\latelier_arora_20261223_095253.dump`, with a restore test (41 tables identical) and retention off. The folder gained `backup_status.json` and `backup.log`.
+- The check that both replaced role passwords are refused.
+
+**Cleanup candidates (nothing deleted):**
+- Databases:
+  - `latelier_rehearsal` (53 MB);
+  - `latelier_rehearsal_10a`, `_10a1`, `_10a2` and `_10a4` (22 MB each);
+  - `latelier_demo_rehearsal_10a4` (11 MB).
+- Roles: `latelier_r10a_*`, `latelier_r10a4_*` and `latelier_demo_r_*`.
+- Leftover test schemas: six each in `latelier_arora`, `latelier_rehearsal` and `latelier_rehearsal_10a`, also copied into the restored rehearsals.
+- Files and folders:
+  - the stopped temporary cluster `D:\Rehearsal\pg-hba-10a4` (73 MB);
+  - `D:\Tools\caddy-2.11.9` (68 MB);
+  - the session scratch folder, which holds the Chrome test profile and Caddy's internal test certificate authority, including its private key;
+  - `D:\Backups\latelier-rehearsal-10a4`, which holds the rehearsal archives, a copy of the demonstration data and the rehearsal role passwords;
+  - the worktree, whose `.env` holds the superuser password and is readable by the Windows account only.
+- Disk: C: is 89% full (30 GB free); D: has 144 GB free.
+
+**Blockers before a pilot**, each needing approval:
+1. Apply migration 0011 and the new `roles.sql` to live, with the new code.
+2. Apply the connection rules.
+3. Schedule backups.
+4. Give the demonstration instance its own roles.
+5. Run the API, worker and Caddy as services.
+6. Get a host name, a certificate and an open firewall.
+
+Also open: the limits are per process, there is no second factor, no penetration test and no dependency scan; the existing owners' live browser checks from 10A.3 are still pending.

@@ -25,6 +25,10 @@ services:
     environment: &app
       APP_ENV: production
       ALLOW_REGISTRATION: "false"
+      LATELIER_INSTANCE: live
+      ALLOWED_HOSTS: ${LATELIER_SITE:?set in deploy/.env},127.0.0.1,localhost
+      # Only Caddy reaches the API on this network, so its X-Forwarded-For is trusted and request limits count per client.
+      FORWARDED_ALLOW_IPS: "*"
       DB_HOST: db
       DB_PORT: "5432"
       DB_NAME: ${DB_NAME:-latelier}
@@ -53,8 +57,9 @@ services:
     build: { context: .., dockerfile: deploy/Dockerfile.web }
     environment:
       LATELIER_SITE: ${LATELIER_SITE:?set in deploy/.env}
-    # Inside compose the API is the "api" service, not loopback.
-    command: ["sh", "-c", "sed -i 's/127.0.0.1:8000/api:8000/' /etc/caddy/Caddyfile && caddy run --config /etc/caddy/Caddyfile"]
+      # Inside compose the API is the "api" service, not loopback.
+      LATELIER_API: api:8000
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile"]
     ports: ["80:80", "443:443"]
     volumes: [caddy:/data]
     depends_on: [api]

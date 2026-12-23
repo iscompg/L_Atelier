@@ -11,13 +11,13 @@ from app.monitor import audit, scan
 
 def tick(engine):
     with engine.begin() as conn:
-        config=conn.exec_driver_sql("""SELECT c.* FROM monitor_config c WHERE enabled AND next_run<=clock_timestamp()
-            AND EXISTS(SELECT FROM restaurant_memberships m WHERE m.restaurant_id=c.restaurant_id
-                AND m.user_id=c.granted_by AND m.role IN ('owner','manager'))
-            ORDER BY next_run,restaurant_id LIMIT 1 FOR UPDATE OF c SKIP LOCKED""").mappings().first()
-        if not config:
+        # Row-level security hides every restaurant until one is selected, so the next due restaurant comes from a
+        # function that runs as the table owner, returns only its id and keeps its schedule row locked (migration 0011).
+        rid=conn.exec_driver_sql("SELECT latelier_claim_due_monitor()").scalar()
+        if rid is None:
             return False
-        rid=config["restaurant_id"]
+        conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(rid),))
+        config=conn.exec_driver_sql("SELECT * FROM monitor_config WHERE restaurant_id=%s",(rid,)).mappings().one()
         try:
             with conn.begin_nested():
                 scan(engine,conn,config)

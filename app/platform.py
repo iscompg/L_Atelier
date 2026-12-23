@@ -302,20 +302,40 @@ def create_admin(conn, credentials):
     return uid
 
 
+def reset_admin_password(conn, credentials):
+    """Give an existing platform administrator a new password and end all of that account's sessions.
+    For a lost or exposed administrator password; other accounts change theirs in Settings. Recorded in the audit log."""
+    uid = conn.exec_driver_sql("""SELECT u.id FROM users u JOIN platform_admins a ON a.user_id=u.id WHERE u.username=%s FOR UPDATE OF u""",
+                               (credentials.username.lower(),)).scalar()
+    if uid is None:
+        raise ValueError("No platform administrator has that username.")
+    password = credentials.password.get_secret_value()
+    if len(password) < 12:
+        raise ValueError("Use at least 12 characters.")
+    conn.exec_driver_sql("UPDATE users SET password_hash=%s WHERE id=%s", (hasher.hash(password), uid))
+    ended = conn.exec_driver_sql("DELETE FROM auth_sessions WHERE user_id=%s", (uid,)).rowcount
+    audit(conn, None, "admin_password_reset", subject_user=uid, via="console", sessions_ended=ended)
+    return ended
+
+
+COMMANDS = {"create-admin": ("New administrator username: ", create_admin), "reset-admin-password": ("Administrator username: ", reset_admin_password)}
+
 if __name__ == "__main__":
-    if sys.argv[1:] != ["create-admin"]:
-        raise SystemExit("Usage: python -m app.platform create-admin")
+    if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:
+        raise SystemExit("Usage: python -m app.platform create-admin | reset-admin-password")
     if not sys.stdin.isatty():
         raise SystemExit("Run this from an interactive terminal.")
-    try:  # on Windows an empty input (NUL) also counts as a terminal; it then ends here, before anything is created
-        name = input("New administrator username: ").strip()
+    prompt, action = COMMANDS[sys.argv[1]]
+    try:  # on Windows an empty input (NUL) also counts as a terminal; it then ends here, before anything is changed
+        name = input(prompt).strip()
         typed = getpass("Password (12 or more characters; leave empty to generate one): ")
     except EOFError:
         raise SystemExit("Run this from an interactive terminal.") from None
     password = typed or secrets.token_urlsafe(18)
     try:
         with database_engine().begin() as connection:
-            create_admin(connection, Credentials(username=name, password=password))
+            result = action(connection, Credentials(username=name, password=password))
     except (ValueError, HTTPException) as exc:
         raise SystemExit(exc.detail if isinstance(exc, HTTPException) else str(exc)) from None
-    print("Administrator created." + ("" if typed else f" Generated password, shown once: {password}"))
+    done = "Administrator created." if action is create_admin else f"Password reset; {result} session(s) ended."
+    print(done + ("" if typed else f" Generated password, shown once: {password}"))

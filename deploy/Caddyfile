@@ -2,14 +2,20 @@
 # Replace the site address with your host name; Caddy obtains and renews the certificate itself.
 # For a machine on a private network only, use an internal name and `tls internal` instead.
 # Run: caddy run --config deploy/Caddyfile   (with the API on 127.0.0.1:8000 and the frontend built into frontend/dist)
+# LATELIER_API changes the upstream, for example to test this file against a rehearsal API on another port.
 
 {$LATELIER_SITE:latelier.example.com} {
 	encode zstd gzip
+	# The API refuses more than 4 MB itself; refuse it here first.
+	request_body {
+		max_size 5MB
+	}
 
 	# The API sees requests without the /api prefix, exactly as in development (vite.config.ts).
 	handle_path /api/* {
-		reverse_proxy 127.0.0.1:8000 {
-			# The API listens on loopback only; the proxy is its single client.
+		reverse_proxy {$LATELIER_API:127.0.0.1:8000} {
+			# The API listens on loopback only; the proxy is its single client. Caddy replaces any X-Forwarded-For a client
+			# sends with the real address, and uvicorn trusts that header only from 127.0.0.1, so request limits count per client.
 			header_up X-Forwarded-Proto {scheme}
 		}
 	}

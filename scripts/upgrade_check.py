@@ -24,17 +24,23 @@ def fingerprint(database):
     engine = database_engine(connect_args={"options": "-c default_transaction_read_only=on"})
     try:
         with engine.connect() as conn:
-            q = conn.exec_driver_sql
-            assert q("SHOW transaction_read_only").scalar() == "on"
-            names = q("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1").scalars().all()
-            tables = {n: dict(zip(("rows", "md5"), q(f'SELECT count(*), md5(coalesce(string_agg(t::text, \'|\' ORDER BY t::text), \'\')) FROM public."{n}" t').one()))
-                      for n in names}
-            revision = q("SELECT version_num FROM alembic_version").scalar() if "alembic_version" in names else None
-            counts = {k: q(f"SELECT count(*) FROM public.{k}").scalar() for k in ("restaurants", "users", "restaurant_memberships") if k in names}
-            return {"database": q("SELECT current_database()").scalar(), "taken_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                    "revision": revision, "counts": counts, "tables": tables}
+            assert conn.exec_driver_sql("SHOW transaction_read_only").scalar() == "on"
+            return snapshot(lambda statement: conn.exec_driver_sql(statement))
     finally:
         engine.dispose()
+
+
+def snapshot(q):
+    """The fingerprint of whatever q (a function that runs one statement and returns a result with .scalar(), .scalars()
+    and .one()) can see. Take it as the tables' owner or a superuser: row-level security (migration 0011) hides rows
+    from other roles."""
+    names = q("SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY 1").scalars().all()
+    tables = {n: dict(zip(("rows", "md5"), q(f'SELECT count(*), md5(coalesce(string_agg(t::text, \'|\' ORDER BY t::text), \'\')) FROM public."{n}" t').one()))
+              for n in names}
+    revision = q("SELECT version_num FROM alembic_version").scalar() if "alembic_version" in names else None
+    counts = {k: q(f"SELECT count(*) FROM public.{k}").scalar() for k in ("restaurants", "users", "restaurant_memberships") if k in names}
+    return {"database": q("SELECT current_database()").scalar(), "taken_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "revision": revision, "counts": counts, "tables": tables}
 
 
 def compare(before, after):
