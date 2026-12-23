@@ -2028,3 +2028,57 @@ Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md) step
 **Recovery, if needed:**
 - To go back to the superuser login, restore the saved `.env` copy.
 - To go back to before the change, restore `latelier_arora_20261223_1423.dump` into a new database (runbook section 7) and check it against `before_roles_20261223_1423.json`.
+
+### 10A.3: first administrator and local start, 2026-12-23
+
+Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md) steps 5 and 6, from `D:\Projects\L_Atelier` on `2f58472` (CI passed).
+
+**Before.**
+- Git was in step with GitHub. `.env` uses `latelier_app` with `APP_ENV=production` and `ALLOW_REGISTRATION=false`.
+- Both live backups (`…_1323.dump` and `…_1423.dump`) match their SHA-256 files.
+- The fingerprint matched the one taken after the role change: 40 tables unchanged, revision 0010, no administrator.
+- The two role passwords that were replaced in 10A.2 are refused by the database, and the current ones are accepted.
+
+**Tenant isolation: what is and is not enforced by the database.**
+- None of the 41 tables has row-level security.
+- `latelier_app` can read 34 base tables with a `restaurant_id` column directly; for example, `tenant_orders` shows every restaurant's orders whatever restaurant is selected.
+- The application reads through 20 views that filter on the session setting `arora.restaurant_id`, which the API sets from the signed-in user's membership. Through the `orders` view, restaurant 1 sees its 7 orders, restaurants 2 and 3 see none, and so does a connection with no restaurant set.
+- So isolation holds for requests that go through the API, and it is enforced by the application. The database does not enforce it: code, or anyone holding the `latelier_app` password, can read across restaurants or choose any restaurant id.
+
+**Administrator.**
+- Created by the owner of the machine in an interactive PowerShell window, with `python -m app.platform create-admin` run as `latelier_migrator`. The username and password were chosen there and are not recorded here or in Git.
+- The database shows exactly one row in `platform_admins` (granted via `console`), one `admin_created` entry in `platform_audit`, and no restaurant membership for the administrator.
+- Fingerprint comparison: only `users` (+1), `platform_admins` (+1) and `platform_audit` (+1) changed, and 37 tables are unchanged. The two original user rows match the earlier checksum exactly, and the 3 restaurants and 3 memberships are unchanged.
+
+**Local start, bound to 127.0.0.1 only.**
+- API: `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header`, using `.env`.
+- Frontend: `npm run build`, then `vite preview` on http://127.0.0.1:4173, forwarding `/api` to port 8000 ([frontend.md](frontend.md)). Caddy is not installed, so this documented local route was used.
+- The dashboard and the monitoring worker were not started.
+- `/health` and `/health/ready` answer `ok` and `ready`, the version is 0.12.2, `/diagnostics` needs a signed-in user, and registration is refused with 403.
+- The API's only database connection is as `latelier_app`.
+- The demonstration instance (ports 8020 and 5174, `latelier_demo`) kept running separately.
+
+**Live checks in the browser by the owner of the machine** (administrator only):
+- The administrator signs in and sees the three existing restaurants.
+- The administrator's registration form and restaurant requests are available, and the restaurants' operational pages are hidden.
+- The administration log shows administrative actions, including the creation with `"via": "console"`.
+- No live restaurant or invitation was created.
+
+**Existing owners' live checks: pending.** Not done yet: signing in as each owner, seeing the same restaurants and numbers of orders and stock rows, an answer from Ask L'Atelier, and Diagnostics showing Configuration ok.
+
+**Rehearsal checks on a disposable copy** (separate from the live checks above; no live data was used):
+- Against `latelier_rehearsal_10a`, with its own production-mode API on port 8030 (stopped afterwards), 31 of 31 HTTP checks passed:
+  - existing owners see their own restaurants' records, Ask L'Atelier answers, and Configuration is ok;
+  - the administrator lists restaurants and is refused orders (403), creates a restaurant with an owner invitation, and the invitation works once;
+  - the new owner belongs only to the new restaurant and cannot see or switch to another;
+  - CSV preview writes nothing; staff cannot use Ask L'Atelier or import;
+  - a second-restaurant request is approved, and every decision is audited.
+- The first run stopped at accepting the invitation, because the script reused a username made by the Phase 10A run. With per-run usernames, all checks passed.
+
+**Open risks, for Phase 10A.4.**
+- Isolation between restaurants is enforced by the application only (above). Row-level security, or revoking direct access to the base tables, would make the database enforce it.
+- `/health` always reports `"mode": "synthetic_demo"` (a fixed string in `app/main.py`), which is misleading on a live instance.
+- `latelier_app` can connect to the other databases through PostgreSQL's default PUBLIC grant, though it can read no table and create nothing in them.
+- The demonstration API connects to `latelier_demo` as `postgres`.
+- There is no HTTPS or reverse proxy (cookies are Secure, so the application works only on localhost over http), no rate limiting, and no scheduled backup. The dashboard and the worker are not running. Drive C: is 92% full.
+- The leftover test schemas, the rehearsal databases and the rehearsal roles are kept.
