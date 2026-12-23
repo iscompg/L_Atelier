@@ -501,6 +501,8 @@ def run(request, body):
         marked = f"{compose.ONLY_HERE}\n\n{marked}"
     level = "detailed" if compose.DETAILED.search(body.message) else body.detail
     full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
+    if intent.asks and all(a.detail.get("more") and a.topic != "top_items" for a in intent.asks) and full == reply and completion in ("complete", "partial"):
+        full = reply = reply + "\n\nThat is everything the records hold on this."
     disagreements = conflicts(facts)
     # Suggested actions are worked out from the same records (for example reorder level minus stock), so their figures count as known.
     if compose.grounded(full, evidence, body.message + " ".join(reasons.values()) + " " + " ".join(r.action for r in recommendations)):
@@ -508,6 +510,8 @@ def run(request, body):
     else:  # Never shown to the user unless wording and evidence disagree; the plain evidence is always safe.
         checks.append("The worded answer contained a figure without evidence, so the evidence is listed instead.")
         reply = full = synthesize(evidence, recommendations)
+    # Suggested actions follow the answer's own order, which puts the most urgent first.
+    recommendations.sort(key=lambda r: min((full.find(f.subject) for f in facts if f.subject and f.subject in r.action and f.subject in full), default=len(full)))
     checks += [f"{compose.TITLES[p.topic]}: {p.status}" + (f" (missing: {', '.join(p.missing)})" if p.missing else "") for p in parts]
     approved = []
     if body.use_memory:
@@ -541,6 +545,46 @@ def shares_words(question, facts):
 
 
 router = APIRouter(prefix="/agents")  # Registered before the specialists, whose /{name} route would shadow it.
+
+
+class Suggestions(BaseModel):
+    questions: list[str]
+
+
+def suggestions(conn):
+    """Starter questions drawn from this restaurant's own records: the lowest stock, open orders, staff and sales. Read-only."""
+    q = conn.exec_driver_sql
+    low = q("SELECT ingredient FROM inventory WHERE quantity <= reorder_level ORDER BY quantity / NULLIF(reorder_level, 0) NULLS LAST, ingredient LIMIT 2").scalars().all()
+    stock = q("SELECT ingredient FROM inventory ORDER BY ingredient LIMIT 1").scalar()
+    open_orders = q("SELECT count(*) FROM orders WHERE status IN ('pending','preparing')").scalar()
+    staff = q("SELECT count(*) FROM staff").scalar()
+    sales = q("SELECT max(sale_date) FROM balaji_sales").scalar()
+    out = ["What needs my attention right now?"]
+    if low:
+        out += [f"How much {low[0].lower()} should we order?", "Which ingredients are running low?"]
+    elif stock:
+        out.append(f"How much {stock.lower()} do we have?")
+    if open_orders:
+        out += ["Are any orders stuck?", "Which order should the kitchen start next?"]
+    if staff:
+        out.append("Who is available today?")
+    if sales:
+        out += ["How busy will tomorrow be?", "What sells best?"]
+    else:
+        out.append("How do I add our past sales?")
+    return list(dict.fromkeys(out))[:6]
+
+
+@router.get("/assistant/suggestions", response_model=Suggestions)
+def suggest(request: Request):
+    """Questions worth asking now, for owners and managers of the selected restaurant."""
+    scope = request.state
+    authority(request, ROLES)()
+    try:
+        with bound_queries(scope.conn, monotonic() + 5):
+            return Suggestions(questions=suggestions(scope.conn))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Restaurant analytics unavailable.") from None
 
 
 @router.post("/assistant", response_model=AssistantAnswer)

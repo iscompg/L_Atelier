@@ -170,6 +170,16 @@ UNRECORDED = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("utilities, rent or insurance", r"\b(?:electricity|utilit\w+|rent|insurance|premiums?|tax(?:es)?|invoices?)\b"), ("competitors", r"\b(?:competitors?|other restaurants?|rivals?)\b"))]
 ROLE_WORDS = {"chef": ("cook", "cooks", "chefs"), "waiter": ("server", "servers", "waitress", "waitresses", "waitstaff")}
 POINTER = re.compile(r"\b(?:them|those|these|it|its|they|that one|that|the same|the first|the rest|which ones?|ones)\b", re.I)
+# Follow-ups that lean on the previous answer (Phase 9.5.1).
+MORE = re.compile(r"\W*(?:(?:and |ok(?:ay)?,? |please )?(?:tell|show|give) me more(?: about (?:it|that|this|them))?|more (?:details?|info\w*|please)|go on|"
+                  r"explain(?: (?:that|this|it|them|more|further))?|elaborate|(?:in )?more detail|keep going|details?(?: please)?)\W*", re.I)
+ENOUGH = re.compile(r"\b(?:is (?:that|it|this) enough|(?:is|are) (?:that|it|this|those|these|they) (?:ok(?:ay)?|fine|sufficient)|will (?:that|it|they) (?:last|do|be enough)|"
+                    r"enough for (?:tonight|today|service)|should (?:we|i) (?:be )?worr\w*)\b", re.I)
+MATTER = re.compile(r"\bwhy (?:does|do|would|should) (?:that|it|this|those|these|they) matter\b|\bwhy (?:is|are) (?:that|it|this|those|these|they) (?:important|a problem|bad)\b|"
+                    r"\bso what\b|\bwhat happens if (?:we|i) don'?t\b", re.I)
+ACTION = re.compile(r"\bwhat (?:can|should|could|do) (?:we|i) do\b|\bhow (?:do|can|could|should) (?:we|i) (?:fix|solve|sort|clear|deal with|handle|unblock)\b|"
+                    r"\b(?:fix|solve|unblock|sort out) (?:it|that|this|them|those)\b|\bany (?:ideas|suggestions)\b", re.I)
+URGENT = re.compile(r"\b(?:most (?:urgent|important|pressing)|first|priorit\w+|worst one|biggest (?:problem|worry))\b", re.I)
 OPENER = re.compile(r"^\W*(?:and|what about|how about|also|then|so)\b", re.I)
 
 VOCABULARY = set("""forecast demand sales revenue inventory ingredient ingredients station stations kitchen orders pending waiting blocked supplier suppliers delivery
@@ -528,6 +538,19 @@ def follow_up(text, asks, context, known, today, last_record):
         return [_build(text, topic, when, kept, known).model_copy(update={"metrics": metrics(text) or context.metrics, **changes})]
     if re.fullmatch(r"\W*(?:but )?(?:why|how come|what(?:'s| is) the (?:reason|cause))(?: is that| so)?\W*", text, re.I):
         return inherit("delay" if AGENTS.get(before, [""])[0] in ("kitchen", "staff") else before, gaps=["the reason sales changed"] if sales_before else [])
+    short = len(text.split()) <= 8
+    # "Tell me more" goes deeper into the previous answer instead of starting a new topic.
+    if short and not own and not when and MORE.fullmatch(text):
+        return [_build(text, t, [], Records() if t == "top_items" else context.records, known).model_copy(update={"metrics": context.metrics, "when": context.when, "detail": {
+                **context.detail, "more": 1, **({"size": max(5, int(context.detail.get("size", 1)))} if t == "top_items" else {})}}) for t in context.topics][:MAX_ASKS]
+    if short and before in STOCK_TOPICS and not when and ENOUGH.search(text):
+        return inherit("stock_level", detail={"enough": 1})
+    if short and before in STOCK_TOPICS and not when and MATTER.search(text):
+        return inherit("reorder", detail={"why": 1}, gaps=[])
+    if short and before in (*STOCK_TOPICS, "order_queue", "blocked_orders", "delay", "order_plan") and not when and ACTION.search(text):
+        return inherit("reorder", gaps=[]) if before in STOCK_TOPICS else inherit("blocked_orders", keep=Records(), detail={"advice": 1}, gaps=[])
+    if short and before in (*STOCK_TOPICS, "order_queue", "blocked_orders") and not when and not own and URGENT.search(text):
+        return inherit("reorder" if before in STOCK_TOPICS else "order_plan", detail={"rank": 1}, gaps=[])
     if before == "what_if" and len(text.split()) <= 10 and not WHAT_IF.search(text) and re.search(
             r"\b(?:orders? (?:an|per|each|every) hour|rush|shortage|slots?|breaks?|broken|runs? out|minutes?)\b", text, re.I):
         return [Ask(text="What if: " + text, topic="what_if")]  # answers the question the simulation asked back

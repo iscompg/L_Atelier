@@ -438,3 +438,76 @@ def test_a_reorder_amount_worked_out_from_the_records_keeps_the_worded_answer(db
         conn.exec_driver_sql("UPDATE inventory SET quantity=1.4 WHERE ingredient='Paneer'")  # 4 - 1.4 = 2.6, a figure no evidence line states
     a = ask("What should I reorder?")
     assert "2.6 kg to get back to the reorder level" in a["reply"] and "Every figure in the answer is in the evidence." in a["checks"]
+
+
+# Phase 9.5.1: follow-ups that lean on the previous answer, priorities, and suggested questions
+
+def busy(db_engine):
+    """Chicken has run out and two pending orders cannot start: one needs chicken, one needs the full dal range."""
+    with db_engine.begin() as conn:
+        q = conn.exec_driver_sql
+        q("UPDATE inventory SET quantity=0 WHERE ingredient='Chicken'")
+        q("UPDATE inventory SET quantity=4 WHERE ingredient='Rice'")
+        for n, dish in ((10, "Chicken Curry"), (11, "Dal Tadka")):
+            q("INSERT INTO orders(id,created_at,status) VALUES (%s,'2026-12-14T10:00:00+05:30','pending')", (n,))
+            q("INSERT INTO order_items(order_id,menu_id,quantity,unit_price_paise) SELECT %s,id,1,100 FROM menu WHERE name=%s", (n, dish))
+
+
+def test_is_that_enough_gives_the_verdict_first(ask):
+    first = ask("How much paneer do we have?")
+    a = ask("is that enough?", first["context"])
+    assert a["reply"].startswith("For now.") and "below the reorder level of 4 kg" in a["reply"] and a["reply"].count("reorder level") == 1
+    rice = ask("is that enough?", ask("How much rice do we have?")["context"])
+    assert rice["reply"].startswith("Yes.") and "15 kg" in rice["reply"]
+
+
+def test_which_is_most_urgent_stays_with_the_ingredients_just_listed(ask):
+    a = ask("which is most urgent?", ask("Which ingredients are low?")["context"])
+    assert a["reply"].startswith("Start with Paneer") and "Staffing" not in a["reply"] and "Kitchen" not in a["reply"]
+
+
+def test_why_does_that_matter_explains_instead_of_saying_nothing_is_recorded(ask):
+    a = ask("why does that matter?", ask("What's running low?")["context"])
+    assert "run out before the next delivery" in a["reply"] and "Not available: the reason" not in a["reply"] and a["completion"] == "complete"
+
+
+def test_tell_me_more_goes_deeper_into_the_same_topic(ask):
+    after = ask("tell me more", ask("Which ingredients should we reorder?")["context"])
+    assert after["parts"][0]["topic"] == "reorder" and after["reply"].endswith("That is everything the records hold on this.")
+    top = ask("tell me more", ask("What sells best?")["context"])
+    assert top["parts"][0]["topic"] == "top_items" and top["reply"].count("**") >= 10 and "everything the records hold" not in top["reply"]
+
+
+def test_what_can_we_do_about_blocked_orders_gives_actions(db_engine, ask):
+    busy(db_engine)
+    first = ask("Are any orders blocked?")
+    a = ask("what can we do about it?", first["context"])
+    assert a["reply"] != first["reply"] and "**Order 10**: restock Chicken" in a["reply"] and "Dal range is free" in a["reply"]
+    assert a["reply"].index("Order 10") < a["reply"].index("Order 11") and "nothing has been changed" in a["reply"]
+
+
+def test_priorities_name_a_full_station_once_and_actions_follow_their_order(db_engine, ask):
+    busy(db_engine)
+    a = ask("What needs attention right now?")
+    assert "**Order 11**: station full (Dal range)" in a["reply"] and "**Kitchen**: Dal range is full" not in a["reply"]
+    actions = [r["action"] for r in a["recommendations"]]
+    assert actions[0].startswith("Replenish Chicken") and a["reply"].index("Chicken") < a["reply"].index("Paneer")
+
+
+def test_suggested_questions_come_from_the_restaurants_records(db_engine, ask):
+    questions = ask.client.get("/agents/assistant/suggestions").json()["questions"]
+    assert "How much paneer should we order?" in questions and "Are any orders stuck?" in questions and len(questions) <= 6
+    for q in questions:  # each one is understood by rules alone
+        assert ask(q)["understood_by"] == "rules", q
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE inventory SET quantity=reorder_level+10")
+        conn.exec_driver_sql("DELETE FROM balaji_sales")
+    calm = ask.client.get("/agents/assistant/suggestions").json()["questions"]
+    assert not any("should we order" in q for q in calm) and "How do I add our past sales?" in calm
+
+
+@pytest.mark.parametrize("role", ["kitchen_staff", "service_staff"])
+def test_staff_roles_get_no_suggested_questions(db_engine, ask, role):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE restaurant_memberships SET role=%s WHERE restaurant_id=1", (role,))
+    assert ask.client.get("/agents/assistant/suggestions").status_code == 403

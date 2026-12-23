@@ -23,7 +23,7 @@ ONLY_HERE = "I can only see this restaurant's records, so this is about yours."
 MORE, EXTRA, END = "\x02", "\x03", "\x04"
 LEVELS = ("brief", "standard", "detailed")
 DETAILED = re.compile(r"\b(?:in detail|detailed|details|full (?:list|report|breakdown|picture)|breakdown|break (?:it )?down|everything|complete list|"
-                      r"report on|explain|(?:show|tell|give) me more|more about|elaborate|walk me through|step by step|month by month|day by day)\b", re.I)
+                      r"report on|explain|(?:show|tell|give) me more|more about|more detail|more info\w*|go on|keep going|elaborate|walk me through|step by step|month by month|day by day)\b", re.I)
 
 
 def more(text, brief_only=False):
@@ -118,7 +118,16 @@ def stock_level(ask, v):
         text.append(f"You have {have(f)} of {f.subject}, {place} the reorder level of {num(f.values['level'])} {f.values['unit']}.")
     for f in v.all("stock_need", ask.records.ingredients):
         text.append(f"Pending orders need {num(f.values['needed'])} {f.values['unit']} of {f.subject}{', more than you have' if f.values['short'] else ''}.")
-    return " ".join(text) if len(text) < 3 else bullets(text)
+    if ask.detail.get("enough"):  # "is that enough?": the verdict first, in one sentence per ingredient
+        text = []
+        for f in v.all("stock", ask.records.ingredients):
+            need, level = v.one("stock_need", [f.subject]), f"{num(f.values['level'])} {f.values['unit']}"
+            needs = f"{num(need.values['needed'])} {need.values['unit']}" if need else ""
+            text.append(f"No. Pending orders need {needs} of {f.subject}, more than the {have(f)} you have." if need and need.values["short"]
+                        else f"For now. Your {have(f)} of {f.subject} covers the {needs} pending orders need, but it is below the reorder level of {level}, so reorder soon."
+                        if need and f.values["low"] else f"Not for long. You have {have(f)} of {f.subject}, below the reorder level of {level}, so reorder soon."
+                        if f.values["low"] else f"Yes. You have {have(f)} of {f.subject}, above the reorder level of {level}.")
+    return " ".join(text) if len(text) < 4 else bullets(text)
 
 
 def reorder(ask, v):
@@ -138,6 +147,9 @@ def reorder(ask, v):
     why = ("pending orders need more than you have" if v.lacking(first.subject) else "it has run out" if not first.values["quantity"]
            else "it is furthest below its reorder level")
     head = f"Start with {first.subject}: {why}." if len(low) > 1 else f"{first.subject} needs reordering."
+    if ask.detail.get("why"):
+        head = ("Below the reorder level, an ingredient can run out before the next delivery arrives, and dishes that need it "
+                "would have to come off the menu. " + head)
     shared = f"\nAll from {sources[0].values['supplier']}, which delivers in {sources[0].values['lead']}." if same else ""
     return head + "\n" + bullets(lines) + shared + "\n\nThese amounts only restore the reorder levels; they do not allow for future demand."
 
@@ -212,10 +224,25 @@ def order_queue(ask, v):
     return text + (f" {num(len(held))} of the pending orders cannot start yet:\n" + bullets(held) if held else "")
 
 
+def fixes(v):
+    """What a person could do about each blocked order, most urgent (missing stock) first."""
+    out = {}
+    for f in sorted(v.all("blocked"), key=lambda f: f.values["reason"] != "insufficient_stock"):
+        r, what = f.values["reason"], f.values["resource"]
+        out.setdefault(f.subject, f"**Order {f.subject}**: " + (f"restock {what}, or offer the guest a dish that does not need it." if r == "insufficient_stock"
+                       else f"start it when the {what} is free, and meanwhile start orders that use other stations." if r == "station_full"
+                       else "a dish has no recipe or station set up; add it on the Menu page."))
+    for f in v.all("deferred"):
+        out.setdefault(f.subject, f"**Order {f.subject}**: it is waiting for {f.values['waiting_for']}.")
+    return list(out.values())
+
+
 def blocked_orders(ask, v):
     held = waiting(v)
     if not held:
         return "No pending order is blocked." + (" " + pending(v) if v.one("orders") else "")
+    if ask.detail.get("advice"):
+        return "Here is what you could do, most urgent first:\n" + bullets(fixes(v)) + "\n\nThese are suggestions; nothing has been changed."
     return f"{count(len(held), 'pending order')} cannot start:\n" + bullets(held)
 
 
@@ -277,7 +304,8 @@ def concerns(v):
     stop += waiting(v)
     stop += [f"**Staffing** is below the configured minimum. {upper(x)}." for x in gaps_in_cover(v)]
     check += [f"**Staffing**: no {f.subject} is marked available." for f in v.all("role") if not f.values["available"] and not v.all("minimum", [f.subject])]
-    if full := [f.subject for f in v.all("station") if not f.values["free"]]:
+    named = {f.values["resource"] for f in v.all("blocked") if f.values["reason"] == "station_full"}
+    if full := [f.subject for f in v.all("station") if not f.values["free"] and f.subject not in named]:  # a full station that holds up an order is already said
         check.append(f"**Kitchen**: {join(full)} {'is' if len(full) == 1 else 'are'} full.")
     return stop, check
 
