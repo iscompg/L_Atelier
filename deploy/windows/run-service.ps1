@@ -1,6 +1,7 @@
 # Keeps one L'Atelier process running on this Windows machine, for Task Scheduler (deploy/windows/services.ps1 registers it).
 # The process listens on 127.0.0.1 only. It is started again after it stops, and never twice: a named mutex refuses a second
-# supervisor for the same service, and a port that is already taken is waited on, not shared.
+# supervisor for the same service; a server of the same kind already on the port is adopted and watched; any other program on the
+# port is waited on, not shared. Task Scheduler starts it through conhost --headless, so it has no window to close.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\run-service.ps1 -Kind api -Root D:\Projects\L_Atelier -Port 8000
 #
@@ -47,9 +48,19 @@ switch ($Kind) {
 }
 Write-Log "supervisor started (pid $PID): $Kind from $Root, port $Port"
 while ($true) {
-    if ($Port -and (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) {
-        Write-Log "port $Port is already in use; not starting a second server, checking again in 30 s"
-        Start-Sleep -Seconds 30
+    $listener = if ($Port) { Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($listener) {
+        # A server of this kind left running by an earlier supervisor is adopted and watched; anything else is waited on.
+        $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
+        if ($owner -and $owner.CommandLine -like "*--port $Port*" -and $owner.CommandLine -match "uvicorn|vite") {
+            Write-Log "adopting pid $($owner.ProcessId), already serving port $Port"
+            Wait-Process -Id $owner.ProcessId -ErrorAction SilentlyContinue
+            Write-Log "adopted pid $($owner.ProcessId) exited; starting again in $RestartSeconds s"
+            Start-Sleep -Seconds $RestartSeconds
+        } else {
+            Write-Log "port $Port is in use by another program; not starting a second server, checking again in 30 s"
+            Start-Sleep -Seconds 30
+        }
         continue
     }
     $stamp = Get-Date -Format yyyyMMdd_HHmmss

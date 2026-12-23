@@ -54,22 +54,26 @@ function Stop-ServiceProcess($s) {
 
 switch ($Action) {
     "install" {
+        # Every 5 minutes as well: a supervisor that has stopped comes back (a running one is left alone: IgnoreNew).
+        $watch = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
         foreach ($s in $services) {
             $script = Join-Path $s.Root "deploy\windows\run-service.ps1"
-            $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`" -Kind $($s.Kind) -Root `"$($s.Root)`" -Name $(Get-ServiceName $s) -Port $($s.Port)"
+            # conhost --headless: no console window at all, so neither a user nor Windows Terminal can close the supervisor.
+            $arguments = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" -Kind $($s.Kind) -Root `"$($s.Root)`" -Name $(Get-ServiceName $s) -Port $($s.Port)"
             if ($s.EnvFile) { $arguments += " -EnvFile `"$($s.EnvFile)`"" }
             if ($s.ApiUrl) { $arguments += " -ApiUrl $($s.ApiUrl)" }
             if ($s.Python) { $arguments += " -Python `"$($s.Python)`"" }
             $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
                 -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1)
             Register-ScheduledTask -TaskPath $folder -TaskName $s.Task -Force -Settings $settings `
-                -Action (New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments -WorkingDirectory $s.Root) `
-                -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
+                -Action (New-ScheduledTaskAction -Execute "conhost.exe" -Argument $arguments -WorkingDirectory $s.Root) `
+                -Trigger @((New-ScheduledTaskTrigger -AtLogOn -User $user), $watch) `
                 -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited) `
                 -Description "L'Atelier $($s.Kind) on 127.0.0.1:$($s.Port), supervised by run-service.ps1" | Out-Null
             "registered $($s.Task)"
         }
         foreach ($b in $backups) {
+            # powershell.exe directly, not through conhost: conhost does not pass the exit code on, and a failed backup must show as 1.
             $arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$LiveRoot\deploy\backup-task.ps1`" -EnvFile `"$SecretDir\backup.env`" " +
                          "-Database $($b.Database) -Dir `"$BackupDir`" -Schema public -RestoreTest -Template latelier_restore_template -KeepDays 30 -KeepMin 7"
             $at = ([datetime]::ParseExact($BackupTime, "HH:mm", $null)).AddMinutes($b.Delay)
