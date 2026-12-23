@@ -1883,3 +1883,71 @@ Phases 9.5 and 9.5.1, with three corrections made for the release on `phase-9-5-
 - Browser, demonstration instance: 10 of 10, now also checking that Cafe B's owner asking about "Demo Bistro A's stock" gets no stock figures and that "Order 10 kg of milk" points to the Inventory page.
 
 **Recorded results kept apart.** On the frozen 9.5.1 held-out set (34 questions), the baseline and the improved system both scored 30/34 on their first run: that is the unseen result. 34/34 came after fixing those four misses, so it is a regression score on questions already seen. The release corrections were not tuned on either set.
+
+## Phase 10A: controlled database upgrade and deployment preparation, 2026-12-23
+
+On branch `phase-10a-deployment-preparation`, from `v0.12.2` (`1415644`). **The live database was not migrated or changed.**
+
+**Environment.**
+- PostgreSQL 19.0, running as a service, with pgvector 1.0.0.
+- Python 3.11.9, Node 25.9.0, Ollama 0.40.25 (qwen2.5:3b, nomic-embed-text).
+- D: had 145 GB free, but C: only 22 GB (92% full); RAM had 2.5 GB free of 15.6 GB while the IDE and the demo were running.
+
+**Migration revisions**, read with read-only connections:
+
+| Database | Revision | Size | Notes |
+|---|---|---|---|
+| `latelier_arora` (live) | 0009 | 60 MB | 37 tables, 2,966 rows, 3 restaurants, 2 users, 3 memberships. It also holds six leftover `test_arora_*` / `eval_arora_*` schemas from interrupted test runs: the test suite and evaluations create throwaway schemas in the configured database. |
+| `latelier_demo` | 0010 | 12 MB | |
+
+**Backup.**
+- `pg_dump --format=custom` of the whole live database (827 KB, about 1 s), plus the roles with no passwords.
+- Kept in `D:\Backups\latelier-10a`, readable by the Windows account only; Git ignores `*.dump`, and nothing there is committed.
+- Integrity: a SHA-256 file; `pg_restore --list` reads 1,470 entries, including data for all 37 public tables.
+- A read-only fingerprint (row count and checksum of every table) was taken before the backup with the new `scripts/upgrade_check.py`.
+
+**Rehearsal** on `latelier_rehearsal_10a`, a new database restored from the backup in 6.5 s:
+
+1. The restored copy matched the live fingerprint exactly (36 tables and the migration record).
+2. Two rehearsal-only login roles (`latelier_r10a_migrator`, `latelier_r10a_app`) were created, with random passwords kept in the restricted backup folder, and `deploy/postgres/roles.sql` was applied.
+3. `alembic upgrade head` ran as the migration role: 0009 to **0010 (head)**. Then `python -m app.knowledge_index`, and `roles.sql` again.
+4. Comparison with the live fingerprint: **all 36 existing tables unchanged**; new: `invitations`, `platform_admins`, `platform_audit`, `restaurant_requests`.
+
+**Permissions.**
+- The application role was refused creating, altering, dropping and truncating tables, changing `alembic_version`, inserting into `platform_admins`, creating roles, `SET ROLE` to the migration role, and reading `pg_authid`. It read restaurant 1's orders through the tenant tables.
+- Neither role is a superuser or can create databases or roles or bypass row security. `PUBLIC` cannot connect, and the migration role owns the tables.
+- `deploy/postgres/check_roles.py` (its own throwaway database): **33 of 33** checks passed.
+
+**Administrator.**
+- `create_admin`, the function behind `python -m app.platform create-admin`, run as the migration role, created a new account with no restaurant membership and an `admin_created` audit entry. The same username was refused a second time.
+- Defect found and fixed: on Windows an empty input (NUL) counts as a terminal, so the command failed with a raw `EOFError`. It now exits with "Run this from an interactive terminal." before creating anything.
+
+**Released application on the rehearsal database.** `v0.12.2` ran on port 8030 as the application role with `APP_ENV=production`: **28 of 28 checks passed**.
+
+- Health was ok and readiness `ready`. Registration is closed, and diagnostics show Configuration: ok in production mode.
+- Each existing owner (signed in through a session added to the rehearsal database only, since their passwords are not known here) saw exactly their restaurants' orders and stock, and the counts matched the database. Ask L'Atelier answered from the records.
+- The administrator listed restaurants but got 403 on orders. They created a restaurant with an owner invitation, which worked once.
+- The new owner belonged only to that restaurant:
+  - a CSV preview wrote nothing, and the commit gave the expected quantities;
+  - they could not see or switch to restaurant 1;
+  - Ask L'Atelier answered for their restaurant and refused "the other restaurant".
+- Kitchen staff, invited by the owner, were refused Ask L'Atelier and imports. A restaurant request was approved by the administrator and audited.
+
+**Runbook.** [upgrade-0010.md](upgrade-0010.md) gives the exact commands to:
+- back up;
+- rehearse on the fresh backup;
+- migrate the live database;
+- set up the two roles;
+- create the first administrator;
+- start and verify;
+- recover from a failed migration or bad records by restoring into a new database and running `v0.12.0`, the last release for 0009.
+
+Its backup and rehearsal steps were run exactly as written (to `D:\Backups\latelier-10a\runbook` and `latelier_rehearsal`), with the same result. After everything, the live database still matched its first fingerprint: revision 0009, every table unchanged.
+
+**Tests.** `tests/test_upgrade_check.py`: the fingerprint comparison passes an unchanged upgrade, fails on a changed or missing table, and the administrator command refuses a non-interactive input.
+
+**Not done, waiting for approval.**
+- Migrating `latelier_arora` and switching it to the two roles.
+- Creating the live administrator.
+- Removing the six leftover test schemas from it.
+- Dropping the rehearsal databases (`latelier_rehearsal_10a`, `latelier_rehearsal`) and the two rehearsal roles.

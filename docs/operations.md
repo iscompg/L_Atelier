@@ -65,6 +65,10 @@ Practise this once a month. A backup that was never restored is not a backup.
 **Tested on 2026-12-19** with PostgreSQL 19.0 on this project's own database, which was only read. The backup took under a second (115 KB). All 34 tables and 2,963 rows were identical in the
 disposable copy, migration 0009 kept every row there, and the API reported `ready`. The copy was then deleted. A large database was not tested.
 
+## Upgrading to migration 0010 (v0.12.1 and later)
+
+See [upgrade-0010.md](upgrade-0010.md): backup, rehearsal, migration, database roles, first administrator and recovery.
+
 ## Upgrading to the Phase 8 schema
 
 This version needs migration 0009. It adds three tables and changes no existing row, and it cannot be undone except by restoring a backup. Until it is applied, `/health/ready` answers `not_ready`.

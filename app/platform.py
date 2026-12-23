@@ -307,8 +307,11 @@ if __name__ == "__main__":
         raise SystemExit("Usage: python -m app.platform create-admin")
     if not sys.stdin.isatty():
         raise SystemExit("Run this from an interactive terminal.")
-    name = input("New administrator username: ").strip()
-    typed = getpass("Password (12 or more characters; leave empty to generate one): ")
+    try:  # on Windows an empty input (NUL) also counts as a terminal; it then ends here, before anything is created
+        name = input("New administrator username: ").strip()
+        typed = getpass("Password (12 or more characters; leave empty to generate one): ")
+    except EOFError:
+        raise SystemExit("Run this from an interactive terminal.") from None
     password = typed or secrets.token_urlsafe(18)
     try:
         with database_engine().begin() as connection:
