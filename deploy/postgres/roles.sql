@@ -73,6 +73,28 @@ BEGIN
   END IF;
 END $$;
 
+-- Least privilege beyond the schema rules (Phase 10A.4, docs/security.md). Run after every migration, like the block above.
+DO $$
+DECLARE
+  target text := current_setting('latelier.schema');
+  app text := current_setting('latelier.app');
+  item record;
+BEGIN
+  -- Restaurant tables are reached only through their filtering views, which run with the owner's rights.
+  FOR item IN SELECT tablename FROM pg_tables WHERE schemaname = target AND tablename LIKE 'tenant\_%' LOOP
+    EXECUTE format('REVOKE ALL ON %I.%I FROM %I', target, item.tablename, app);
+  END LOOP;
+  -- Shared reference data is read only; accounts, restaurants, invitations and requests are never deleted by the API.
+  FOR item IN SELECT tablename FROM pg_tables WHERE schemaname = target
+      AND tablename IN ('indian_dishes', 'indian_ingredients', 'indian_dish_ingredients') LOOP
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE ON %I.%I FROM %I', target, item.tablename, app);
+  END LOOP;
+  FOR item IN SELECT tablename FROM pg_tables WHERE schemaname = target
+      AND tablename IN ('users', 'restaurants', 'invitations', 'restaurant_requests') LOOP
+    EXECUTE format('REVOKE DELETE ON %I.%I FROM %I', target, item.tablename, app);
+  END LOOP;
+END $$;
+
 -- Each role finds the application schema first.
 ALTER ROLE :"migrator" IN DATABASE :"db" SET search_path = :"schema", public;
 ALTER ROLE :"app" IN DATABASE :"db" SET search_path = :"schema", public;

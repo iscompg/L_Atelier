@@ -1981,3 +1981,434 @@ Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md), ste
 - The demonstration instance was unaffected: `latelier_demo` is still at 0010, and its API and web app answered.
 
 **Recovery, if needed:** restore `latelier_arora_20261223_1323.dump` into a new database and run `v0.12.0` (runbook section 7). The fingerprint `before_20261223_1323.json` lets the restored copy be checked.
+
+### 10A.2: restricted database roles on the live database, 2026-12-23
+
+Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md) step 4, from `D:\Projects\L_Atelier` on `435ced3` (CI passed).
+
+**Before.**
+- `latelier_arora` was at 0010 with no other connection, and the live application and workers were stopped.
+- The fresh fingerprint matched the post-upgrade one from 10A.1 (40 tables).
+- The role names `latelier_migrator` and `latelier_app` were free.
+
+**Backup.**
+- `D:\Backups\latelier-live\latelier_arora_20261223_1423.dump` at 0010, with a SHA-256 file and `globals_20261223_1423.sql` (roles, no passwords).
+- It was restored into `latelier_rehearsal_10a2`, and the restored copy matched the live database exactly.
+
+**Roles.**
+- `latelier_migrator` and `latelier_app` were created with random 43-character passwords, sent as SCRAM-SHA-256 verifiers so the plain password never reached the server.
+- `roles.sql` was run. Then, as the migration role, `alembic current` showed 0010 (head) and `app.knowledge_index` ran. `roles.sql` was then run again, and all three steps exited without error.
+- The passwords were replaced once the same day, after they appeared in a working session's command output; only the replacements are in use.
+- The passwords are in `C:\Users\HP\latelier-live\database_roles.txt`, with a copy of the previous superuser `.env` beside it for administrative work and recovery. The folder is readable by the Windows account only and is outside Git.
+- `.env` now sets `DB_USER=latelier_app`, `APP_ENV=production` and `ALLOW_REGISTRATION=false`.
+- The `postgres` account, the other databases and the demonstration accounts are unchanged.
+
+**Security, on the live database** (privilege functions and refused attempts, each rolled back; no destructive statement):
+- The application role owns none of the 41 tables; all are owned by `latelier_migrator`, which also owns schema `public`. The application role has no TRUNCATE, REFERENCES or TRIGGER privilege on any table, and no CREATE on the schema or the database.
+- `alembic_version` is read-only to it, and it cannot insert into or update `platform_admins`.
+- It is not a member of `latelier_migrator` or `postgres`, and every role flag (superuser, create role, create database, bypass row security, replication) is false for both new roles.
+- Refused with InsufficientPrivilege: CREATE TABLE, SET ROLE to the migration role or to `postgres`, CREATE ROLE, reading `pg_authid`, making itself an administrator, and changing `alembic_version`.
+- PUBLIC can no longer connect to `latelier_arora`.
+- Authorized work succeeds: through the `orders` view, restaurant 1 sees its 7 orders, restaurants 2 and 3 see none, and a connection with no restaurant set sees none. An update to one of restaurant 1's orders succeeded and was rolled back; moving an order to another restaurant was refused.
+- `settings.problems()` on the application's own connection found nothing, and the production start check passed. The application was not started.
+
+**Security, on isolated databases.**
+- The full rehearsal probes on `latelier_rehearsal_10a` refused create, alter, drop and truncate of tables, the change to migration history, making itself an administrator, CREATE ROLE, SET ROLE to the migrator, and reading `pg_authid`.
+- `deploy/postgres/check_roles.py` passed 33 of 33 checks.
+
+**Integrity.**
+- Comparing the fingerprints before and after the role change (`before_roles_20261223_1423.json` and `after_roles_20261223_1423.json`): 40 tables unchanged, none new.
+- 3 restaurants, 2 users, 3 memberships and all 2,966 rows are preserved, the revision is still 0010, and no platform administrator exists.
+- The demonstration instance was unaffected: `latelier_demo` is still at 0010, and its API (8020) and web app (5174) answered. Nothing listens on 8000 or 8501.
+
+**Notes.**
+- PostgreSQL's default PUBLIC CONNECT on the other databases (`postgres`, `latelier_demo` and the rehearsal databases) lets `latelier_app` connect to them, but it can read no table and create nothing in any of them. They were left unchanged, as instructed; revoke that grant when they are tidied.
+- Tests and evaluations create throwaway schemas, so from now on they need `DB_NAME` set to a rehearsal database and a superuser login in the environment.
+
+**Recovery, if needed:**
+- To go back to the superuser login, restore the saved `.env` copy.
+- To go back to before the change, restore `latelier_arora_20261223_1423.dump` into a new database (runbook section 7) and check it against `before_roles_20261223_1423.json`.
+
+### 10A.3: first administrator and local start, 2026-12-23
+
+Approved separately and carried out with [upgrade-0010.md](upgrade-0010.md) steps 5 and 6, from `D:\Projects\L_Atelier` on `2f58472` (CI passed).
+
+**Before.**
+- Git was in step with GitHub. `.env` uses `latelier_app` with `APP_ENV=production` and `ALLOW_REGISTRATION=false`.
+- Both live backups (`…_1323.dump` and `…_1423.dump`) match their SHA-256 files.
+- The fingerprint matched the one taken after the role change: 40 tables unchanged, revision 0010, no administrator.
+- The two role passwords that were replaced in 10A.2 are refused by the database, and the current ones are accepted.
+
+**Tenant isolation: what is and is not enforced by the database.**
+- None of the 41 tables has row-level security.
+- `latelier_app` can read 34 base tables with a `restaurant_id` column directly; for example, `tenant_orders` shows every restaurant's orders whatever restaurant is selected.
+- The application reads through 20 views that filter on the session setting `arora.restaurant_id`, which the API sets from the signed-in user's membership. Through the `orders` view, restaurant 1 sees its 7 orders, restaurants 2 and 3 see none, and so does a connection with no restaurant set.
+- So isolation holds for requests that go through the API, and it is enforced by the application. The database does not enforce it: code, or anyone holding the `latelier_app` password, can read across restaurants or choose any restaurant id.
+
+**Administrator.**
+- Created by the owner of the machine in an interactive PowerShell window, with `python -m app.platform create-admin` run as `latelier_migrator`. The username and password were chosen there and are not recorded here or in Git.
+- The database shows exactly one row in `platform_admins` (granted via `console`), one `admin_created` entry in `platform_audit`, and no restaurant membership for the administrator.
+- Fingerprint comparison: only `users` (+1), `platform_admins` (+1) and `platform_audit` (+1) changed, and 37 tables are unchanged. The two original user rows match the earlier checksum exactly, and the 3 restaurants and 3 memberships are unchanged.
+
+**Local start, bound to 127.0.0.1 only.**
+- API: `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-server-header`, using `.env`.
+- Frontend: `npm run build`, then `vite preview` on http://127.0.0.1:4173, forwarding `/api` to port 8000 ([frontend.md](frontend.md)). Caddy is not installed, so this documented local route was used.
+- The dashboard and the monitoring worker were not started.
+- `/health` and `/health/ready` answer `ok` and `ready`, the version is 0.12.2, `/diagnostics` needs a signed-in user, and registration is refused with 403.
+- The API's only database connection is as `latelier_app`.
+- The demonstration instance (ports 8020 and 5174, `latelier_demo`) kept running separately.
+
+**Live checks in the browser by the owner of the machine** (administrator only):
+- The administrator signs in and sees the three existing restaurants.
+- The administrator's registration form and restaurant requests are available, and the restaurants' operational pages are hidden.
+- The administration log shows administrative actions, including the creation with `"via": "console"`.
+- No live restaurant or invitation was created.
+
+**Existing owners' live checks: pending.** Not done yet: signing in as each owner, seeing the same restaurants and numbers of orders and stock rows, an answer from Ask L'Atelier, and Diagnostics showing Configuration ok.
+
+**Rehearsal checks on a disposable copy** (separate from the live checks above; no live data was used):
+- Against `latelier_rehearsal_10a`, with its own production-mode API on port 8030 (stopped afterwards), 31 of 31 HTTP checks passed:
+  - existing owners see their own restaurants' records, Ask L'Atelier answers, and Configuration is ok;
+  - the administrator lists restaurants and is refused orders (403), creates a restaurant with an owner invitation, and the invitation works once;
+  - the new owner belongs only to the new restaurant and cannot see or switch to another;
+  - CSV preview writes nothing; staff cannot use Ask L'Atelier or import;
+  - a second-restaurant request is approved, and every decision is audited.
+- The first run stopped at accepting the invitation, because the script reused a username made by the Phase 10A run. With per-run usernames, all checks passed.
+
+**Open risks, for Phase 10A.4.**
+- Isolation between restaurants is enforced by the application only (above). Row-level security, or revoking direct access to the base tables, would make the database enforce it.
+- `/health` always reports `"mode": "synthetic_demo"` (a fixed string in `app/main.py`), which is misleading on a live instance.
+- `latelier_app` can connect to the other databases through PostgreSQL's default PUBLIC grant, though it can read no table and create nothing in them.
+- The demonstration API connects to `latelier_demo` as `postgres`.
+- There is no HTTPS or reverse proxy (cookies are Secure, so the application works only on localhost over http), no rate limiting, and no scheduled backup. The dashboard and the worker are not running. Drive C: is 92% full.
+- The leftover test schemas, the rehearsal databases and the rehearsal roles are kept.
+
+### 10A.4: security hardening and deployment readiness, 2026-12-23 (rehearsed; nothing applied to live)
+
+On branch `phase-10a4-security-hardening`, from `c096f24`. Development ran in a separate worktree (`D:\Projects\L_Atelier_10a4`), so the running live application never loaded changed code. The audit, the changes, every result and the remaining threats are in [security.md](security.md). The proposed live procedure is in [upgrade-0011.md](upgrade-0011.md).
+
+**Changes:**
+- Migration 0011: row-level security on the 29 restaurant tables, and the worker's claim function.
+- `roles.sql`: no direct access to the `tenant_` tables; read-only reference data; no deletion of accounts, restaurants, invitations or requests.
+- Request limits, a host check, `/health` naming the instance, and no API documentation in production.
+- `reset-admin-password` on the console.
+- Per-role connection rules for `pg_hba.conf`.
+- A Caddyfile with a configurable upstream and a body limit; Compose trusting the proxy's forwarded address.
+- `scripts/backup.py` and `deploy/backup-task.ps1`.
+
+**Verified on disposable databases only:**
+- **Tests:** backend 552 passed, 8 skipped, plus the files changed later run again; frontend 46 of 46; `check_roles.py` 42 of 42.
+- **Upgrade rehearsals:** HTTP acceptance 33 of 33; browser over HTTPS 12 of 12. A restored copy of live passed the full live procedure (40 tables unchanged, 28 of 28 probes), a downgrade and a second upgrade.
+- **Demonstration copy:** restricted roles, 10 of 10 checks.
+- **Backups and connections:** backup, checksum and restore test passed, and the failure path exits with 1; the connection rules worked on a temporary cluster.
+
+**Read from live, not changed:**
+- One backup, `D:\Backups\latelier-live\latelier_arora_20261223_095253.dump`, with a restore test (41 tables identical) and retention off. The folder gained `backup_status.json` and `backup.log`.
+- The check that both replaced role passwords are refused.
+
+**Cleanup candidates (nothing deleted):**
+- Databases:
+  - `latelier_rehearsal` (53 MB);
+  - `latelier_rehearsal_10a`, `_10a1`, `_10a2` and `_10a4` (22 MB each);
+  - `latelier_demo_rehearsal_10a4` (11 MB).
+- Roles: `latelier_r10a_*`, `latelier_r10a4_*` and `latelier_demo_r_*`.
+- Leftover test schemas: six each in `latelier_arora`, `latelier_rehearsal` and `latelier_rehearsal_10a`, also copied into the restored rehearsals.
+- Files and folders:
+  - the stopped temporary cluster `D:\Rehearsal\pg-hba-10a4` (73 MB);
+  - `D:\Tools\caddy-2.11.9` (68 MB);
+  - the session scratch folder, which holds the Chrome test profile and Caddy's internal test certificate authority, including its private key;
+  - `D:\Backups\latelier-rehearsal-10a4`, which holds the rehearsal archives, a copy of the demonstration data and the rehearsal role passwords;
+  - the worktree, whose `.env` holds the superuser password and is readable by the Windows account only.
+- Disk: C: is 89% full (30 GB free); D: has 144 GB free.
+
+**Blockers before a pilot**, each needing approval:
+1. Apply migration 0011 and the new `roles.sql` to live, with the new code.
+2. Apply the connection rules.
+3. Schedule backups.
+4. Give the demonstration instance its own roles.
+5. Run the API, worker and Caddy as services.
+6. Get a host name, a certificate and an open firewall.
+
+Also open: the limits are per process, there is no second factor, no penetration test and no dependency scan; the existing owners' live browser checks from 10A.3 are still pending.
+
+### 10A.5: live security upgrade to migration 0011, 2026-12-23
+
+Approved separately and carried out with [upgrade-0011.md](upgrade-0011.md), steps 1 to 5, using `dfa7567` (CI run 51306163908 passed).
+
+**Before:**
+- Both worktrees were clean and in step with GitHub, and `latelier_arora` was at 0010 with no row-level security.
+- PostgreSQL was healthy. D: had 144 GB free, C: 30 GB (89% full), and 4.3 GB of RAM was free.
+- The live API and frontend were stopped, and no connection to `latelier_arora` remained. No worker was running.
+
+**Backup and rehearsal:**
+- The backup is `D:\Backups\latelier-live\latelier_arora_20261223_102332.dump` (894 KB, readable by the Windows account only). Its SHA-256 file checks out, and its restore test matched 41 of 41 tables.
+- The full fingerprint is `before_0011_20261223_102332.json`.
+- A copy restored into `latelier_rehearsal_10a5`, with its own roles, was identical to live. Migration 0011 and `roles.sql` there left 40 tables unchanged, and all probes passed: refusals, no rows without a restaurant, each restaurant's own rows, the production start check and the worker.
+
+**Live upgrade:**
+- As `latelier_migrator`: `alembic current` showed 0010; `upgrade head` and `app.knowledge_index` ran; `alembic current` showed **0011 (head)**.
+- `roles.sql` ran as `postgres` without error.
+- Fingerprints before and after: **40 tables unchanged, none new**. That covers 3 restaurants, 3 users (2 owners and the administrator), 3 memberships, the documents, the memories and all 2,977 rows; only `alembic_version` changed.
+
+**Live security checks, 36 of 36.** These used privilege lookups and refused or rolled-back statements only; nothing destructive was attempted.
+- Row-level security with a policy on exactly the 29 restaurant tables. The five unfiltered tables are the global ones: sessions, memberships, invitations, restaurant requests and the administration log.
+- Both functions are present, and PUBLIC cannot run the worker's claim function.
+- `latelier_app`:
+  - has no right on any of the 20 `tenant_` tables;
+  - cannot write the reference tables;
+  - cannot delete accounts, restaurants, invitations or requests;
+  - cannot change the migration history, the administrators or the administration log;
+  - has no TRUNCATE or CREATE anywhere and no special attributes, and is not a member of the migrator.
+- PUBLIC cannot connect, and `latelier_migrator` owns every table.
+- Refused for `latelier_app`: reading `tenant_orders`, reading `pg_authid`, and switching to the migrator.
+- With no restaurant selected, the nine checked tables and views show nothing. With a restaurant selected:
+  - restaurant 1 sees its 7 orders and 6 stock rows;
+  - restaurant 2 sees no orders and its 4 stock rows;
+  - restaurant 3 sees nothing;
+  - none sees another restaurant's memories.
+- A no-op update through the view succeeded and was rolled back, and the worker's claim function ran.
+
+**Application:**
+- The `dfa7567` code runs from `D:\Projects\L_Atelier` (detached at that commit). The frontend was rebuilt, and both are bound to 127.0.0.1: the API at http://127.0.0.1:8000, the frontend at http://127.0.0.1:4173.
+- `.env` gained `LATELIER_INSTANCE=live`, `ALLOWED_HOSTS=127.0.0.1,localhost` and `RATE_LIMITS=` (the defaults).
+- Results:
+  - `/health` reports `"mode": "live", "environment": "production"`, and `/health/ready` is ready;
+  - registration answers 403;
+  - `/docs`, `/redoc` and `/openapi.json` answer 404;
+  - a foreign Host header gets 400;
+  - signed-out requests get 401;
+  - the API's only database connection is as `latelier_app`.
+- **A defect found and worked around.** With the settings only in `.env`, the first start served the API documentation and accepted any Host header. `.env` is loaded when the database connection opens, after the app has read those two settings.
+  - That process was stopped and the same code restarted with the non-secret settings also in its environment, as in the rehearsal; then every check above passed.
+  - The production start check, the database role, `/health` and the limits were never affected.
+  - Fix proposed for the next phase: load `.env` before the settings are read.
+- The old application was not started against 0011.
+- **Administrator sign-in in the browser: pending.** It needs the administrator's password.
+
+**Unchanged:** the demonstration instance (`latelier_demo` at 0010 without row-level security, API on 8020 and web app on 5174), every earlier backup, the benchmarks, the rehearsal databases and the leftover schemas.
+
+**Residual risk (unchanged):** anyone holding the shared `latelier_app` password can still create sessions and choose any restaurant context, so they can read and change any restaurant's data the role reaches. Row-level security protects against application mistakes, not against stolen application credentials ([security.md](security.md)).
+
+**Recovery, if needed:**
+1. Stop the API and the frontend.
+2. As `latelier_migrator`, run `alembic downgrade 0010` (rehearsed twice, rows unchanged).
+3. Run the `roles.sql` from `c096f24`.
+4. Start the `c096f24` code.
+
+Or restore `latelier_arora_20261223_102332.dump` into a new database and check it against `before_0011_20261223_102332.json`. Never run the `c096f24` code against 0011.
+
+### 10A.5.1: settings loaded before the app is built, 2026-12-23
+
+**Root cause:**
+- `app/main.py` builds the app when it is imported (`app = create_app()`). That reads `APP_ENV`, to decide whether to publish `/docs`, `/redoc` and `/openapi.json`, and `ALLOWED_HOSTS`, to add the host check.
+- `.env` was read only inside `database_engine()`, which runs in the startup hook, later. So with those settings only in `.env`, the documentation was published and any Host header accepted.
+- `RATE_LIMITS` was read at the same point but its defaults applied anyway, and the production start check, `/health` and the database settings were read later.
+- The 10A.4 rehearsal set the settings in the process, which hid the defect.
+
+**Fix (`ae76aac`):**
+- `app/settings.py` reads the settings file when first imported, before `app/main.py` builds the app. The same function serves the database connection and the Ollama client.
+- Variables already set in the process still win (`override=False`).
+- `LATELIER_ENV_FILE` can name another file; the default is `.env` in the repository root.
+
+**Regression tests** (`tests/test_configuration_loading.py`): each starts a fresh process with every security variable removed and only a test settings file.
+- From the file alone: production, registration closed, documentation 404, a foreign host 400, and the sign-in limit answering 429 on the third attempt.
+- Process variables override the file.
+- Without a file the defaults apply.
+- Against the code before the fix, 2 of the 3 tests fail.
+
+**Verified:**
+- Targeted suites 87 passed, 4 skipped; `check_roles.py` 42 of 42; CI run 51314002499 passed.
+- A fresh uvicorn configured only by a settings file, against the disposable `latelier_rehearsal_10a5` as its application role in production:
+  - ready;
+  - documentation 404 and a foreign host 400;
+  - registration 403 and signed-out requests 401;
+  - the sign-in limit answering 429 after 20 attempts.
+
+**Live:**
+- The API was restarted from `D:\Projects\L_Atelier` (detached at `ae76aac`) with the plain command and no settings in its process.
+- Results:
+  - `/health` reports `live`/`production`, and ready passes;
+  - documentation 404 and a foreign host 400;
+  - registration 403 and signed-out requests 401;
+  - 21 sign-in requests with empty bodies, rejected before any database access, ended in 429.
+- The frontend on 4173 was unchanged and kept working.
+- The database is still at 0011 with 1 administrator, 3 users, 3 restaurants and 3 memberships. Its only application connection is as `latelier_app`, and all 36 non-destructive role checks still pass.
+- The demonstration instance is unchanged.
+
+**Browser checks:**
+- Administrator, after the upgrade, as reported by the owner of the machine: passed. All three restaurants are visible, the administration log works, and the restaurants' operational pages stay hidden.
+- Existing owners: pending.
+
+### 10A.6: final infrastructure configuration, 2026-12-23
+
+Approved local changes only: no public deployment, no firewall change, no new migration on live, no deletion. Commits `4091fd2`, `480b0c3`, `59958d2` and `f4b9a00` (scripts and deployment files only: `app/`, `migrations/` and `frontend/` are identical to `ae76aac`), then this record. Procedures: [operations.md](operations.md), sections "Scheduled backups", "Services on Windows", "Database connection rules" and "Recovery".
+
+**Before any change**
+- **Git and CI:** all three checkouts were clean, and the branch was in sync with `origin`. CI on `c8d9f76` had passed (run 51317609227).
+- **Services:** all four answered (live API 8000 `live/production`, live web 4173, demo API 8020, demo web 5174).
+- **Backups:** the five earlier live archives matched their SHA-256 files.
+- **Live fingerprint:** compared with the one taken after the 0011 upgrade, 39 tables were unchanged. `platform_audit` grew from 10 to 23 rows, all from the administrator's browser checks (`list_restaurants` 10, `list_requests` 10, `read_audit` 2, plus `admin_created`).
+- **Disk and memory:** C: 29.8 GB free, D: 144 GB free, RAM 4.7 of 15.6 GB free.
+
+**PostgreSQL connection rules**
+- **Backup:** `pg_hba.conf` was backed up to `D:\Backups\latelier-infra\pg_hba.conf.before_10a6_20261223_165636` (SHA-256 `5A99C488…1E97`).
+- **Rehearsal:** the final block was tested on the temporary cluster `D:\Rehearsal\pg-hba-10a4`: 52 of 52 checks passed, the restore-database patterns parsed, and a look-alike name was refused. The cluster was then stopped, with its previous rules put back.
+- **Live:** the file was written and validated through `pg_hba_file_rules` (26 rules, 0 errors), then reloaded.
+- **Live checks:** 48 of 48 passed, over 127.0.0.1 and ::1:
+  - each application role reached its own database and was refused elsewhere (`latelier_app` → `latelier_demo`, `postgres` and `latelier_rehearsal`; the demo roles → `latelier_arora`; rehearsal roles → live and demo);
+  - `latelier_backup` reached only `postgres`, `latelier_arora` and `latelier_demo`;
+  - `postgres` kept its access.
+- **After the reload:** both APIs answered `/health/ready`.
+- **Rollback:** documented in operations.md.
+
+**Demonstration environment**
+- **Backup:** `D:\Backups\latelier-demo\latelier_demo_20261223_113052.dump` (revision 0010), with a restore test: 41 of 41 tables identical.
+- **Rehearsal** on a new copy, `latelier_demo_rehearsal_10a6`, with the roles `latelier_demo_r6_*`. The procedure was the 10A.5 live one: `roles.sql`, then the migration as the migration role, then `app.knowledge_index`, then `roles.sql` again. Result: 40 tables unchanged (only `alembic_version` changed), and 10 of 10 application checks passed under the restricted role.
+- **Applied to `latelier_demo`:**
+  - the demo API was stopped first, so the old code never ran against 0011;
+  - the new roles `latelier_demo_migrator` and `latelier_demo_app` were given SCRAM verifiers computed on the client. Their passwords are in `C:\Users\HP\latelier-live\demo_database_roles.txt` and the API's settings in `C:\Users\HP\latelier-live\demo.env`, both readable only by `HP` and outside Git;
+  - the same procedure followed.
+- **Result:** revision 0011, and 40 tables unchanged, including `users`: all demonstration accounts and passwords are preserved (227 rows: 2 restaurants, 9 users, 7 memberships). 10 of 10 checks passed. The sessions minted for the checks were removed again.
+- **Code:** `D:\Projects\L_Atelier_94` is now a detached checkout of the same commit as the live folder. The demo frontend was rebuilt; its code is unchanged since `f8d603b`.
+- **Settings:** `APP_ENV=production`, `LATELIER_INSTANCE=demo`, `ALLOWED_HOSTS=127.0.0.1,localhost`, and registration closed. Under the old code the demo accepted registration (an empty request got 422, not 403).
+- **Checked over HTTP:** health reports `demo/production`, `/docs` gives 404, a foreign `Host` gives 400, and `/auth/options` through 5174 reports registration off.
+
+**Automated backups**
+- **New files:** `deploy/postgres/backup_role.sql` (the role `latelier_backup`: SELECT and BYPASSRLS, CREATEDB, no write) and the `scripts/backup.py --template` option. pgvector is not a trusted extension, so the restore test copies `latelier_restore_template`, prepared once by the superuser.
+- **Rehearsal** on `latelier_rehearsal_10a5`, as `latelier_r10a6_backup`: 12 of 12 checks passed. These covered the backup with a restore test (41 of 41 tables), `sha256sum -c`, the owner-only file rights, and exit 1 with a status report for a wrong password. The role sees every row of `tenant_orders`, `kb_document` and `auth_sessions`, and is refused UPDATE, DELETE and CREATE. No restore database was left behind. The script was then made safe to run twice, and the second run also passed 12 of 12.
+- **Live:** `latelier_backup` was created with a SCRAM verifier and granted on `latelier_arora` and `latelier_demo`. Its settings are in `C:\Users\HP\latelier-live\backup.env`, readable only by `HP`.
+- **Defect found and fixed:** the first scheduled live run failed with exit 1. The restore test passed, but cleaning up with `DROP DATABASE … WITH (FORCE)` needs the right to signal the autovacuum worker that had started on the new copy. `59958d2` now drops the database without FORCE, which stops autovacuum by itself, and retries while a session leaves. Two manual runs and the scheduled runs then passed. The database `latelier_arora_restore_20261223_114710`, left by the failed cleanup, was kept, as no database may be deleted in this phase. It held a copy of live data that only `latelier_backup` and `postgres` could reach. It was dropped with approval the same day (see the cleanup below).
+- **Schedule:** `LAtelier Backup Live` runs daily at 02:30 and `LAtelier Backup Demo` at 02:45, into `D:\Backups\latelier-auto` (readable only by `HP`), with a restore test. Retention is 30 days, keeping at least 7 archives per database, and applies only to that folder.
+- **Started by hand:** both tasks gave last result 0, revision 0011, with restore tests at 41 of 41 tables.
+- **Failure reporting:** a run with a wrong password through `backup-task.ps1` exited 1 and wrote `ok: false` with the error to `backup_status.json` and `backup.log`.
+- **Checksums:** all 8 archives in the folder matched.
+
+**Persistent services**
+- **New files:** `deploy/windows/run-service.ps1`, which supervises one server: it starts it again after 10 seconds, refuses a second supervisor through a mutex, and waits when the port is in use. `deploy/windows/services.ps1` installs, starts, stops, restarts, shows the status of and uninstalls the tasks.
+- **Tasks:** four scheduled tasks for `HP` (at sign-in, no time limit, restart on failure, allowed on battery). No administrator rights were needed. The servers this session had started by hand were stopped first, and the ports were free before the tasks started.
+- **Checks:**
+  - each port has one listener, on 127.0.0.1;
+  - killing the live API process brought a new healthy one in about 20 seconds;
+  - starting a running task again added no second listener;
+  - restarting the demo frontend alone left the live API's process unchanged.
+- **Defect found and fixed:** the demonstration API task first failed because `D:\Projects\L_Atelier_94` has no `.venv`, and the account's own Python lacks the packages. `480b0c3` added `-Python`, and the demo uses the live folder's environment. A missing environment is now logged and not retried.
+- **Defect found and fixed:** the final status check showed all four supervisors gone, with last result `0xC000013A` (console closed), while their servers kept running. On this Windows 11 build, Windows Terminal hosts console programs, and `-WindowStyle Hidden` does not hide them, so each supervisor had a visible window that was then closed. `f4b9a00` made three changes:
+  - the supervisors start through `conhost.exe --headless`, with no window;
+  - a supervisor adopts and watches a server of its own kind already on its port;
+  - every service task has a 5-minute repeat trigger as well as the sign-in trigger.
+
+  The backup tasks keep `powershell.exe`, because `conhost` returns 0 whatever its child returns, which was tested.
+- **After the fix:**
+  - the new supervisors adopted the four running servers without restarting them, with no visible window;
+  - a killed adopted live API was healthy again after 36 seconds;
+  - a killed supervisor came back through its task and adopted its server;
+  - the demo backup task still reported 0.
+- **Worker:** prepared, not enabled on live. It was tested only on the disposable `latelier_rehearsal_10a5`, as its restricted role. After a due `monitor_config` row was added there, the supervised worker ran 1 scan, opened 2 alerts and 2 proposals, and moved `next_run` forward. A second supervisor for it exited at once. Enabling it on `latelier_arora` needs approval.
+
+**Security verification**
+- **Dependencies:**
+  - `npm audit`: 0 vulnerabilities, for production and for all packages.
+  - `pip-audit`, in a separate scratch environment, on the frozen live environment: 1 finding, Pillow 13.0.0 (CVE-2026-137940, GHSA-rr9w-vmjp-9cg9: ImageMath integer division can crash on a crafted TIFF). It has no fixed version. Pillow comes only through Streamlit, and no file in `app/` or `scripts/` imports it. Accepted until a fix exists.
+- **Live database:** the 36 non-destructive checks from 10A.5 passed 36 of 36.
+- **Live HTTP:**
+  - `/docs`, `/redoc` and `/openapi.json` give 404, a foreign `Host` gives 400, and registration gives 403;
+  - 10 failed sign-ins for one username give 429 (the per-username pause);
+  - 20 sign-in requests from one address are allowed and the 21st gives 429 (checked on the disposable database with different usernames).
+- **Sessions and passwords:** sessions last 8 hours, in HttpOnly, Secure, SameSite=Strict cookies. Passwords need at least 12 characters.
+- **Local HTTPS:** `caddy validate` accepted `deploy/Caddyfile`. A loopback-only Caddy, with internal certificates and no change to the trust store, served the live API and the frontend over HTTPS, with HSTS, CSP and nosniff headers and a 308 redirect from HTTP. It was stopped afterwards.
+- **Credential storage:**
+  - the vault files are readable only by `HP`;
+  - `D:\Projects\L_Atelier_94\.env`, which holds the superuser password and is no longer used by the demo, was readable by all local users and is now restricted to `HP`;
+  - `D:\Backups\latelier` (two 0008 archives) is now restricted to `HP` too, and its checksums still match.
+- **Found, not changed:** inbound firewall allow rules for `python.exe` and `node.exe` on the Public profile, which existed before this phase. They are harmless while every server binds 127.0.0.1. PostgreSQL listens on all addresses; only loopback rules exist, and no firewall rule admits it.
+
+**Created for rehearsal and kept:** the database `latelier_demo_rehearsal_10a6`, the roles `latelier_demo_r6_app`, `latelier_demo_r6_migrator` and `latelier_r10a6_backup`, the folder `D:\Backups\latelier-rehearsal-10a6`, and one `monitor_config` row in `latelier_rehearsal_10a5`. `latelier_restore_template` is part of the backup set-up.
+
+**Remaining risks and pending checks**
+- One shared application credential per instance: whoever holds the `latelier_app` password can still choose any restaurant context and create sessions (docs/security.md).
+- No second factor, and no independent penetration test.
+- The owner browser checks are still pending, for both the live owners and the demonstration accounts after this upgrade.
+- The tasks run only while `HP` is signed in. Backups are not encrypted and not copied to another device.
+- PostgreSQL's `listen_addresses` is still `*`, which needs an administrator to change.
+- Pillow has no fix yet, and the limits are kept in one process.
+
+**Cleanup, 2026-12-23 (approved):** the database `latelier_arora_restore_20261223_114710` was dropped, and nothing else. Checks before the drop:
+- **Origin:** its name matches the archive `latelier_arora_20261223_114710.dump`. `backup.log` records that run's failure, and the server log records the refused `DROP … WITH (FORCE)` of exactly this database. It was owned by `latelier_backup`.
+- **Nothing depended on it:** no connection was open, no scheduled task, settings file or credential file named it, and it was not a template.
+- **No unique data:** in all 41 tables, the rows inserted equalled the rows present, with no update or delete since the restore. Compared with live, 39 tables were identical. The one difference was live's newer administration-log rows (23 against 25), so the copy held only older data that live and the backups already have.
+- **Backup:** its archive matched its SHA-256 and lists 41 tables of data, and newer verified archives exist in `D:\Backups\latelier-auto`.
+
+It was dropped as `postgres` without FORCE. Afterwards 14 databases remained, and the database list differed only by that name. No role, schema, backup, source file or credential was changed. The live and demonstration APIs and frontends all answered (`/health/ready` 200, `live/production` and `demo/production`).
+
+## 10A.7: final security and local deployment verification, 2026-12-23
+
+No database, schema, backup, restaurant record or credential was deleted or changed. The firewall and the PostgreSQL service were not touched, the worker stays off on live, and nothing was deployed publicly. New files: `deploy/windows/postgres-localhost.ps1` (prepared here, applied afterwards: see the end of this phase), `services.ps1 -Action maintenance | resume`, and [acceptance.md](acceptance.md).
+
+**Current state**
+- **Git:** all three checkouts at `5053db1`, clean.
+- **Revisions:** `latelier_arora` and `latelier_demo` both at 0011.
+- **Services:** the four services ran with one listener each, on 127.0.0.1, with four supervisors. Both backup tasks had last result 0, and the first scheduled runs are at 02:30 and 02:45.
+- **Disk and memory:** C: 30.1 GB and D: 143.9 GB free; RAM 3.7 of 15.6 GB free.
+
+**PostgreSQL network**
+- **What it listens on:** `0.0.0.0:5432` and `[::]:5432` (`listen_addresses = '*'` in `postgresql.conf`). Every client connection came from `::1`: `latelier_app` (2), `latelier_demo_app` (1) and `postgres` (1). No external program depends on it.
+- **Firewall:** none of the 460 inbound rules names PostgreSQL or port 5432 (read with `netsh`; the port-filter cmdlet needs an administrator), and inbound traffic is blocked by default. There is no unnecessary PostgreSQL rule to remove.
+- **Unrelated broad rules, reported only:** inbound allow rules on any port, Public profile, for `python311\python.exe`, `C:\Program Files\nodejs\node.exe` and a Node.js copy under `%LOCALAPPDATA%\Temp\n24`.
+- **Backup:** `postgresql.conf`, `postgresql.auto.conf` (empty) and `pg_hba.conf` were copied to `D:\Backups\latelier-infra\*.before_10a7_20261223_185510`.
+- **Prepared:** `deploy/windows/postgres-localhost.ps1 -Action apply | rollback`, for an elevated PowerShell (operations.md, "Database connection rules"). It was applied later the same day: see "Loopback-only PostgreSQL, applied" below.
+- **Rehearsed:** the temporary cluster, started with `listen_addresses=localhost`, listened on `127.0.0.1` and `[::1]` only, accepted connections on both, and was stopped.
+- **Maintenance mode:** tested on `LAtelier Demo Web`. The task was disabled and its server stopped, and a manual start was refused. 151 s later, after the 5-minute trigger had passed, there was still no listener and no supervisor. The live API stayed healthy throughout. `resume` brought back one listener, healthy.
+
+**Application security**
+- **Live database:** the 36 non-destructive checks (restricted roles, row-level security, refused reads and role changes) passed 36 of 36. `check_roles.py` exited 0.
+- **Both APIs:** `/docs`, `/openapi.json` and `/redoc` give 404, a foreign `Host` gives 400, and registration gives 403 (`/auth/options` reports it off). Health reports `live/production` on 8000 and `demo/production` on 8020.
+- **Request limits:**
+  - on the demo, the per-address sign-in limit allowed 20 requests (one registration probe and 19 sign-ins) and refused the 21st with 429;
+  - the per-username pause (10 failures) was verified in 10A.6.
+- **Dependencies:** `npm audit` found 0 vulnerabilities. `pip-audit` found only Pillow 13.0.0 (CVE-2026-137940), still without a fix: accepted, as in 10A.6.
+- **Secrets:** the six stored database passwords appear in no commit of any branch (`git log --all -S`, counts only). No `.env`, role file, dump or key is tracked, and `.env` is ignored.
+
+**Acceptance**
+- **Live accounts:** one administrator with no membership, and three owners, one per restaurant. Live has no kitchen or service accounts.
+- **Administrator browser check:** passed earlier (10A.5.1, reported by the project owner).
+- **Owners' browser checks:** pending. The steps are in [acceptance.md](acceptance.md).
+- **Demo, through the running demo API** with test sessions created and removed by the script: 72 of 72 checks passed. These covered, for every membership and the administrator:
+  - GET access to inventory, orders, tables, stations, kitchen analytics and the platform pages;
+  - inventory limited to the member's own restaurant;
+  - kitchen staff refused POST, while others reach validation only (invalid bodies, so nothing was created);
+  - switching to another restaurant refused, and a tampered session refused;
+  - the administrator refused restaurant data, and no session gives 401.
+- **Demo data after the checks:** `platform_audit` gained 8 rows, the record of the platform-page requests; the other 39 tables are unchanged.
+- **Demo browser checks:** pending.
+
+**Operational reliability**
+- **Recovery:** verified in 10A.6 (a killed server is back in 20 to 36 s; a stopped supervisor returns through the 5-minute trigger and adopts its server). Maintenance mode was verified here.
+- **Backups:**
+  - scheduled daily with restore tests;
+  - retention of 30 days, keeping at least 7, in `D:\Backups\latelier-auto` only;
+  - restore procedure in operations.md, "Restore";
+  - the first unattended runs are due at 02:30 and 02:45 on 2026-12-24, so check `services.ps1 -Action status` afterwards.
+
+**Release readiness for `v0.13.0`:** ready as a release candidate, not yet for the tag.
+- **Done:**
+  - CI passes;
+  - every automated check above passes;
+  - live and demo run the same verified commit;
+  - backups, restricted roles, row-level security, connection rules and supervised services are in place.
+- **Before tagging:**
+  1. The existing owners complete the live checks in acceptance.md.
+  2. The demonstration accounts are checked in the browser.
+  3. `phase-10a4-security-hardening` is merged into `main` through a pull request.
+- **Recommended, not blocking a local release:**
+  - review the broad Python and Node.js firewall rules;
+  - confirm the first unattended backups.
+- **Still open for any wider deployment:** the shared application credential, no second factor, no independent penetration test, unencrypted backups with no off-machine copy, services tied to the signed-in account, and Pillow without a fix.
+
+**Loopback-only PostgreSQL, applied (2026-12-23 22:57, with approval)**
+- **Before:** the three configuration files matched their 10A.7 backups. Every client connected over `::1`, and every settings file uses `localhost`. No backup, restore or migration was running.
+- **First attempt:** stopped before changing anything. Windows PowerShell 5.1 left `$PSScriptRoot` empty in a parameter default, so the path to `services.ps1` could not be built. The second run passed `-Services` explicitly. The script now sets the path in its body.
+- **Applied:** new backups `D:\Backups\latelier-infra\*.before_apply_20261223_225755`; all six tasks in maintenance; `listen_addresses = 'localhost'`; service restarted; tasks resumed. No rollback was needed.
+- **Listening:** 127.0.0.1 and ::1 only. Port 5432 is unreachable on this machine's other IPv4 addresses. `pg_hba.conf` has no errors and was not changed. No firewall rule was changed.
+- **Data:** live and demo are at `0011`. The row count and content hash of every table in both databases are identical before and after.
+- **Services:** all four healthy (200), each with one listener on 127.0.0.1. Both backup tasks are enabled. Requests without a session get 401, and the API description pages give 404.
+- **Role isolation:** each application role connects to its own database over both addresses and is rejected by the other's. Neither is a superuser or bypasses row-level security, reads inventory without a tenant (0 rows), creates roles, or writes `alembic_version`. The 72 signed-in demo checks were not repeated.

@@ -50,6 +50,8 @@ def recover(key: UUID, request: Request):
         s = session(conn,request)
         if (s.user_id,s.restaurant_id,s.role)!=(original.user_id,original.restaurant_id,original.role) or s.role not in ("owner","manager"):
             raise HTTPException(403,"Restaurant access changed.")
+        # A fresh transaction: select the restaurant again, as authorize() does, or row-level security shows nothing.
+        conn.exec_driver_sql("SELECT set_config('arora.restaurant_id',%s,true)",(str(s.restaurant_id),))
         return SimpleNamespace(user_id=s.user_id,restaurant_id=s.restaurant_id,role=s.role,conn=conn)
 
     def load(conn):

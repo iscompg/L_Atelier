@@ -11,6 +11,8 @@ from app.db import ROOT, database_engine
 def open_registration(monkeypatch):
     """Most tests register throwaway accounts. Registration is off by default; tests of that default remove this setting."""
     monkeypatch.setenv("ALLOW_REGISTRATION", "true")
+    # Tests sign in and call the assistant far faster than a person; tests of the limits set their own.
+    monkeypatch.setenv("RATE_LIMITS", "off")
 
 
 def make_restaurant(engine, client, name="Second"):

@@ -1,6 +1,6 @@
 # Upgrading the live database to migration 0010 (v0.12.2)
 
-**Status, 2026-12-23: steps 1 to 3 were carried out on `latelier_arora`, which is now at 0010 with every earlier row unchanged (Phase 10A.1 in [phases.md](phases.md)). Steps 4 to 6 (roles, first administrator, starting the upgraded application) wait for approval.**
+**Status, 2026-12-23: steps 1 to 3 were carried out on `latelier_arora`, which is now at 0010 with every earlier row unchanged (Phase 10A.1 in [phases.md](phases.md)). Step 4 (roles) was carried out the same day (Phase 10A.2). Steps 5 and 6 (first administrator, local start) were carried out the same day (Phase 10A.3); the existing owners' browser checks in step 6 are pending.**
 
 Before the upgrade, the configured database `latelier_arora` was at migration **0009** and ran as the `postgres` superuser. `v0.12.1` and later need **0010**,
 which adds four tables (`platform_admins`, `invitations`, `restaurant_requests`, `platform_audit`) and changes no existing row. This

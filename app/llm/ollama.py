@@ -6,9 +6,8 @@ import json
 import os
 
 import httpx
-from dotenv import load_dotenv
 
-from app.db import ROOT
+from app.settings import load_environment
 
 
 request_deadline = ContextVar("ollama_request_deadline", default=None)
@@ -33,7 +32,7 @@ class ProviderError(Exception):
 
 class Ollama:
     def __init__(self):
-        load_dotenv(ROOT / ".env", interpolate=False)
+        load_environment()
         try:
             self.url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
             self.model = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")

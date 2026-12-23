@@ -14,7 +14,7 @@ from app import settings
 from app.knowledge import MODEL as EMBEDDINGS
 from app.llm.ollama import Ollama, ProviderError, model_window
 
-REVISION = "0010"  # the newest migration this code needs
+REVISION = "0011"  # the newest migration this code needs
 OLLAMA_SECONDS = 3
 public = APIRouter(tags=["Health"])
 router = APIRouter(tags=["Health"])
