@@ -6,30 +6,80 @@ passed only when the person who did it reports the result. Record the date, the 
 Live: http://127.0.0.1:4173 (API 127.0.0.1:8000). Demonstration: http://127.0.0.1:5174 (API 127.0.0.1:8020).
 Use a private browser window per account, so sessions do not mix.
 
+Sign in with your own account and never send anyone your password. The menu on the left lists the only pages your role may use. Pasting the address of any other page opens your start page instead.
+
 ## Status, 2026-12-23
 
-| Check | Instance | Status |
-|---|---|---|
-| Administrator sees all restaurants, the administration log works, operational pages stay hidden | live | **passed**, reported by the project owner after the 0011 upgrade (Phase 10A.5.1) |
-| Each existing owner, steps 1 to 6 below | live | **pending** |
-| Demonstration accounts, steps 7 to 10 below | demo | **pending** (manual); role rules passed automatically, 72 of 72 |
-| Role and tenant rules through the API (owners, managers, kitchen staff, waiters, administrator) | demo | passed automatically, 72 of 72 (Phase 10A.7) |
-| Restricted roles and row-level security on the database | live | passed automatically, 36 of 36 (Phase 10A.7) |
+| Check | Instance | Status | Person, date, result |
+|---|---|---|---|
+| Administrator | live | **passed**, reported by the project owner (Phase 10A.5.1) | |
+| A. Owner of restaurant 1 | live | **pending** | |
+| A. Owner of restaurant 2 | live | **pending** | |
+| A. Owner of restaurant 3 | live | **pending** | |
+| A. Owners (`demo_owner_a`, `demo_owner_b`) | demo | **pending** | |
+| B. Managers (`demo_manager_a`, `demo_manager_b`) | demo | **pending** | |
+| C. Kitchen staff (`demo_kitchen_a`) | demo | **pending** | |
+| D. Waiter (`demo_waiter_a`) | demo | **pending** | |
+| E. Outsider (`demo_outsider`) | demo | **pending** | |
+| F. Administrator (`demo_admin`) | demo | **pending** | |
+| Role and tenant rules through the API | demo | passed automatically, 72 of 72 (Phase 10A.7) | |
+| Restricted roles and row-level security | live | passed automatically, 36 of 36 (Phase 10A.7) | |
 
-## Existing restaurant owners (live), one owner at a time
+Live has only an administrator and three owners, so sections B to E can be checked only on the demonstration site. A demonstration result is never a live result.
 
-1. Sign in with your own username and password. Expected: your restaurant's dashboard; no other restaurant's name anywhere.
-2. Open Orders, Inventory and Menu. Expected: only your restaurant's records, the same as before the upgrade.
-3. Open the restaurant switcher, if shown. Expected: only restaurants you belong to.
-4. Ask L'Atelier one question about your own stock. Expected: an answer about your restaurant only.
-5. Settings → change nothing; sign out. Expected: back at the sign-in page; the browser Back button does not show your data.
-6. Report: your username's restaurant, what you saw at each step, and anything unexpected. Do not send your password.
+Steps marked **(demo only)** change records. Do not do them on the live site.
 
-## Demonstration accounts (demo instance)
+## A. Owners (live, then demonstration)
 
-7. Owner and manager accounts: steps 1 to 5 above, on the demonstration site. Expected: only their own demonstration restaurant.
-8. Kitchen staff account: Orders, Menu, Inventory and the kitchen views open; Tables, Settings and the team pages are not offered or say access is not allowed; changing an order's status works, creating records does not.
-9. Waiter (service staff) account: Orders, Menu and Tables open; Inventory, analytics and Settings are not offered or say access is not allowed.
-10. Administrator account: the restaurant list and administration log open; restaurant operations are not offered.
+1. Sign in. Expected: **Overview** opens, with your restaurant's name at the top.
+2. Open the **Restaurant** list at the top of the menu. Expected: only restaurants you belong to.
+3. Open **Orders**, **Inventory** and **Menu**. Expected: only your restaurant's records. On live, they match what you had before the upgrade.
+4. Open **Team**, **Sales** and **Alerts & Approvals**. Expected: each opens without an error.
+5. In **Ask L'Atelier**, ask "What stock is running low?". Expected: an answer about your restaurant only.
+6. Open **Account & Access**. Expected: your team's access and *Invite someone new* are shown. Change nothing.
+7. Check the menu. Expected: **Request a Restaurant** is there; **Platform Administration** is not.
+8. Sign out, then press the browser's Back button. Expected: the sign-in page, with none of your data.
 
-Report each account's result separately; a demonstration result is never a live result.
+## B. Managers (demonstration)
+
+1. Sign in. Expected: **Overview** opens for your restaurant (Demo Bistro A or Demo Cafe B).
+2. Do steps 2 to 5 of section A. Expected: the same results, with nothing from the other demonstration restaurant.
+3. Open **Account & Access**. Expected: you cannot invite people or change anyone's access.
+4. Check the menu. Expected: neither **Request a Restaurant** nor **Platform Administration** is there.
+5. Sign out and press Back, as in step 8 of section A.
+
+## C. Kitchen staff (demonstration)
+
+1. Sign in. Expected: **Kitchen** opens for Demo Bistro A.
+2. Check the menu. Expected: only **Orders**, **Kitchen**, **Inventory**, **Restaurant Documents**, **Saved Preferences** and **Account & Access**.
+3. Open **Orders**. Expected: the orders are listed, with no way to place or cancel one.
+4. **(demo only)** If an order is pending, choose **Start**, then **Complete**. Expected: its status changes each time. If there is none, do section D step 3 first.
+5. Change the end of the address to `#/overview`. Expected: **Kitchen** opens instead.
+6. Sign out and press Back, as in step 8 of section A.
+
+## D. Waiters (demonstration)
+
+1. Sign in. Expected: **Orders** opens for Demo Bistro A.
+2. Check the menu. Expected: only **Orders**, **Restaurant Documents**, **Saved Preferences** and **Account & Access**.
+3. **(demo only)** Place an order for one dish. Expected: it appears as pending, without **Start** or **Complete**.
+4. **(demo only)** Place a second order, choose **Cancel…**, pick a reason and confirm. Expected: it becomes cancelled. Leave the first order for the kitchen check.
+5. Change the end of the address to `#/inventory`. Expected: **Orders** opens instead.
+6. Sign out and press Back, as in step 8 of section A.
+
+## E. Outsiders: an account with no restaurant (demonstration)
+
+1. Before signing in, open http://127.0.0.1:5174/#/orders. Expected: the sign-in page, with no restaurant data and no way to create an account.
+2. Sign in. Expected: **Request a Restaurant** opens and the profile says "No restaurant".
+3. Check the menu. Expected: only **Request a Restaurant** and **Account & Access**, with no **Restaurant** list.
+4. Change the end of the address to `#/orders`, then `#/platform`. Expected: **Request a Restaurant** opens both times. Do not send a request.
+5. Sign out and press Back, as in step 8 of section A.
+
+## F. Administrator (demonstration)
+
+1. Sign in. Expected: **Platform Administration** opens, with the restaurant list and the administration log.
+2. Check the menu. Expected: only **Platform Administration** and **Account & Access**. Register nothing.
+3. Sign out and press Back, as in step 8 of section A.
+
+## Reporting
+
+For each account, send: the site (live or demonstration), the account's role and restaurant, the date, "as expected" or what differed at which step, and a screenshot of any problem. Leave out passwords.

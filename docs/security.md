@@ -52,7 +52,7 @@ The 20 views (`orders`, `inventory` and so on) are owned by the migration role, 
 
 `latelier_app` is one credential shared by every user, and the API itself decides who a user is: it reads password hashes, writes sessions and sets the restaurant context. Anyone holding that password, or running arbitrary SQL through the API, can therefore create a session for any user, choose any restaurant, and read or change any restaurant's data that the role can reach. **No design in this phase prevents that.** Row-level security keyed to a setting the application chooses protects against application mistakes (a forgotten filter, a direct table query, a missing context), not against a compromised application. Protecting against a compromised application would need the database to authenticate each user (a role per user or per restaurant, or a separately credentialled authentication service that issues context the API cannot forge). That is recorded as a residual risk, not claimed.
 
-## Changes in Phase 10A.4 (branch `phase-10a4-security-hardening`; not yet live)
+## Changes in Phase 10A.4 (live since Phase 10A.5, 2026-12-23)
 
 | Finding | Change |
 |---|---|

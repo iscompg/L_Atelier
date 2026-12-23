@@ -2412,3 +2412,17 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 - **Data:** live and demo are at `0011`. The row count and content hash of every table in both databases are identical before and after.
 - **Services:** all four healthy (200), each with one listener on 127.0.0.1. Both backup tasks are enabled. Requests without a session get 401, and the API description pages give 404.
 - **Role isolation:** each application role connects to its own database over both addresses and is rejected by the other's. Neither is a superuser or bypasses row-level security, reads inventory without a tenant (0 rows), creates roles, or writes `alembic_version`. The 72 signed-in demo checks were not repeated.
+
+## Phase 10A.8: post-merge verification and release preparation, 2026-12-23
+
+- **Merge:** pull request #9 is in `main` as `32bef94`, with the same content as the verified commit `c89eaf4`. CI passed on `32bef94`. No pushed phase branch has a commit missing from `main`.
+- **Benchmarks:** no file was deleted since `v0.12.2`, and no evaluation or result file changed. Nothing was rerun or retrained.
+- **Running system:** PostgreSQL listens on 127.0.0.1 and ::1 only. Live and demo are at `0011`. All four services are healthy, on 127.0.0.1. Both backup tasks are enabled and last succeeded on 2026-12-23; their first unattended runs are due at 02:30 and 02:45 on 2026-12-24.
+- **Acceptance checklist:** [acceptance.md](acceptance.md) now has separate steps per role, taken from the menu rules in `frontend/src/nav.ts`. The earlier version wrongly told kitchen staff to open Menu, and waiters to open Menu and Tables. All manual checks except the live administrator's are still pending.
+- **Documentation:** statements that migrations 0010 and 0011 were not live were corrected in permissions, security, operations and upgrade-0010.
+
+**Before tagging `v0.13.0`**
+1. The three live owners and the demonstration accounts complete the pending browser checks.
+2. The first unattended backups are confirmed with `services.ps1 -Action status`.
+3. A release commit sets the version to 0.13.0 (it is still 0.12.2 in `app/main.py`, `frontend/package.json`, its lock file and `frontend/openapi.json`) and updates the release notes in README, HANDOFF and roadmap. CI must pass on it in `main`.
+4. The tag is approved.
