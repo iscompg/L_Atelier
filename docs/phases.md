@@ -2436,10 +2436,13 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 - **Back after signing out:** passed in Chrome on the demonstration site, signed in. On live, the script checked only the sign-in page; the owner of restaurants 1 and 2 then confirmed the signed-in case.
 - **Recovery:** the demonstration web server was stopped on purpose and was back in 13 s. Both backup tasks are enabled for 02:30 and 02:45.
 
+**Scheduled backups, 2026-12-25:** live started at 02:30:01 and demonstration at 02:45:01, both through the hidden launcher, with result 0. Each restore test found 41 of 41 tables identical, and all 16 archives match their SHA-256 files.
+
 **Before tagging `v0.13.0`**
-1. The live owner of restaurant 3 completes the pending browser checks; a person checks the demonstration accounts.
-2. The scheduled backups of 2026-12-25 are confirmed with `services.ps1 -Action status`.
-3. The release itself is approved.
+1. A person checks the remaining demonstration accounts ([acceptance.md](acceptance.md)).
+2. The release itself is approved, as a local release with the open check below.
+
+**Open check:** the live owner of restaurant 3 has not done the browser checks, because the account's password is unavailable and no live credential was reset. Manual acceptance is therefore incomplete. The check is required before any external client is onboarded.
 
 **Release procedure** (each merge, and the tag, needs approval)
 1. On a branch from `main`, set the version. Then update README, HANDOFF and roadmap, and merge through a pull request once CI passes:
