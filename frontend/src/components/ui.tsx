@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type KeyboardEvent } from "react";
+import { tidy } from "../lib/format";
 import type { Resource } from "../lib/hooks";
+import { Icon } from "./icons";
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 
@@ -173,13 +175,36 @@ export function Pairs({ rows }: { rows: [string, ReactNode][] }) {
   );
 }
 
+/** Where this page's subject continues: the next page a person would need, never a dead end. */
+export function Related({ links, label = "Where to go next" }: { links: { to: string; label: string; why: string }[]; label?: string }) {
+  return (
+    <nav className="related" aria-label={label}>
+      {links.map((l) => <a key={l.to + l.label} href={"#/" + l.to}><Icon name={l.to.split("?")[0]} /><span><strong>{l.label}</strong><span className="muted">{l.why}</span></span></a>)}
+    </nav>
+  );
+}
+
+/** A large choice: a title, what it answers, and an icon. Used for goals and scenarios. */
+export function Choice({ icon, title, text, onClick, selected, disabled }: { icon: string; title: string; text: string; onClick: () => void; selected?: boolean; disabled?: boolean }) {
+  return (
+    <button type="button" className="choice" aria-pressed={selected} disabled={disabled} onClick={onClick}>
+      <Icon name={icon} /><span><strong>{title}</strong><span className="muted">{text}</span></span>
+    </button>
+  );
+}
+
+/** A folded section for detail most people do not need. */
+export function Advanced({ title = "Advanced settings", children, open }: { title?: string; children: ReactNode; open?: boolean }) {
+  return <details className="advanced fold" open={open}><summary>{title}</summary><div className="stack fold-body">{children}</div></details>;
+}
+
 export function List({ items }: { items: ReactNode[] }) {
   return items.length ? <ul className="list">{items.map((item, i) => <li key={i}>{item}</li>)}</ul> : null;
 }
 
 /** States whether figures are recorded, forecast or simulated, so the three are never confused. */
 export function Kind({ kind }: { kind: "observed" | "forecast" | "simulated" | "recommendation" | "synthetic" }) {
-  const label = { observed: "Recorded", forecast: "Forecast", simulated: "Simulated", recommendation: "Recommendation", synthetic: "Synthetic demo data" }[kind];
+  const label = { observed: "Recorded", forecast: "Estimate", simulated: "Simulated", recommendation: "Suggestion", synthetic: "Demo data" }[kind];
   const tone: Tone = { observed: "good", forecast: "info", simulated: "warn", recommendation: "neutral", synthetic: "warn" }[kind] as Tone;
   return <Badge tone={tone}>{label}</Badge>;
 }
@@ -202,7 +227,7 @@ export function AnswerText({ text, className = "reply md", style }: { text: stri
     blocks.push(list.ordered ? <ol key={blocks.length}>{items}</ol> : <ul key={blocks.length}>{items}</ul>);
     list = null;
   };
-  for (const line of text.split("\n")) {
+  for (const line of tidy(text).split("\n")) {
     const bullet = line.match(/^\s*[-*•]\s+(.*)$/), numbered = line.match(/^\s*\d+[.)]\s+(.*)$/), heading = line.match(/^#{1,4}\s+(.*)$/);
     if (bullet || numbered) {
       flushPara();

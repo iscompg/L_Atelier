@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { api, type S } from "../api/client";
-import type { ImportResult, Member, Monitor, MonitorConfig, Proposal, Readiness, SetupConfig, StaffInvitation } from "../api/types";
+import type { Alert, ImportResult, Member, Monitor, MonitorConfig, Proposal, Readiness, SetupConfig, StaffInvitation, StaffMember } from "../api/types";
 import { InvitationLink } from "./platform";
 import { DataTable } from "../components/table";
-import { Async, Badge, ConfirmButton, Button, Card, Field, Grid, List, Notice, Page, Pairs, Stat, Tabs, type Tone } from "../components/ui";
-import { dateTime, words } from "../lib/format";
+import { Advanced, Async, Badge, ConfirmButton, Button, Card, Field, Grid, List, Notice, Page, Pairs, Stat, Tabs, type Tone } from "../components/ui";
+import { columnName, DATASETS, explain, guess } from "../lib/datasets";
+import { dateTime, day, plural, words, tidy } from "../lib/format";
 import { readBase64, useAction, useResource } from "../lib/hooks";
 import { isManager, useSession } from "../session";
 
@@ -27,46 +28,49 @@ function OperationsCenter() {
   const [scan, setScan] = useState<string | null>(null);
   const run = useAction(async () => {
     const s = await api<{ signals: number; proposals: number; failed: number }>("/monitor/run", { method: "POST", timeoutMs: 60_000 });
-    setScan(`${s.signals} active conditions, ${s.proposals} new proposals, ${s.failed} failed investigations.`);
+    setScan(`Checked. ${plural(s.signals, "thing")} ${s.signals === 1 ? "needs" : "need"} attention, ${plural(s.proposals, "new suggestion")}.${s.failed ? ` ${plural(s.failed, "check")} could not be finished.` : ""}`);
     monitor.reload();
   });
   return (
-    <Page title="Alerts & Approvals" intro="Smart Alerts watch the records for conditions that need attention and prepare a suggestion for each. Review and Approve: a suggestion is never carried out on its own, and approving it records your decision without changing any record."
-      actions={<Button variant="primary" busy={run.busy} disabled={!monitor.data?.config} onClick={() => { setScan(null); void run.go(); }}>Run scan now</Button>}>
+    <Page title="Alerts & Approvals" intro="L'Atelier watches your stock, kitchen and team and suggests what to do. You decide: approving records your decision and changes nothing by itself."
+      actions={<Button variant="primary" busy={run.busy} disabled={!monitor.data?.config} onClick={() => { setScan(null); void run.go(); }}>Check now</Button>}>
       {scan && <Notice tone="good">{scan}</Notice>}
       {run.error && <Notice tone="bad">{run.error}</Notice>}
-      <Async res={monitor} label="Loading alerts and proposals">
+      <Async res={monitor} label="Loading alerts and suggestions">
         {(m) => {
           const pending = m.proposals.filter((p) => p.effective_status === "pending");
           const open = m.alerts.filter((a) => !a.resolved_at);
           return (
             <>
               <Grid min={180}>
-                <Stat label="Awaiting review" value={pending.length} tone={pending.length ? "info" : "neutral"} />
+                <Stat label="Waiting for your decision" value={pending.length} tone={pending.length ? "info" : "neutral"} />
                 <Stat label="Open alerts" value={open.length} tone={open.length ? "warn" : "good"} />
-                <Stat label="Smart Alerts" value={m.config?.enabled ? "On" : "Off"} hint={m.config ? `Every ${m.config.interval_seconds} s` : "Not configured"} />
+                <Stat label="Automatic checks" value={m.config?.enabled ? "On" : "Off"} hint={m.config ? (m.config.enabled ? `every ${gap(m.config.interval_seconds)}` : "use Check now") : "set them up below"} />
               </Grid>
-              <MonitorSettings config={m.config} saved={monitor.reload} />
               <Card>
                 <Tabs label="Section" value={tab} onChange={setTab} tabs={[
-                  { id: "proposals", label: `Review and Approve (${pending.length})` }, { id: "alerts", label: `Smart Alerts (${open.length})` },
-                  { id: "audit", label: "Audit log" }, { id: "status", label: "System status" },
+                  { id: "proposals", label: `Suggestions (${pending.length})` }, { id: "alerts", label: `Alerts (${open.length})` },
+                  { id: "audit", label: "History" }, { id: "status", label: "System status" },
                 ]} />
                 <div className="stack" style={{ marginTop: 12 }}>
-                  {tab === "proposals" && (m.proposals.length === 0 ? <p className="empty">No proposals recorded.</p> :
-                    [...pending, ...m.proposals.filter((p) => p.effective_status !== "pending")].map((p) => <ProposalCard key={p.id} p={p} reviewed={monitor.reload} />))}
+                  {tab === "proposals" && (m.proposals.length === 0 ? <p className="empty">No suggestions yet. Choose Check now to look for something that needs attention.</p> :
+                    <>
+                      {pending.length === 0 && <p className="empty">No suggestion is waiting for a decision.</p>}
+                      {pending.map((p) => <ProposalCard key={p.id} p={p} alert={m.alerts.find((a) => a.id === p.alert_id)} reviewed={monitor.reload} />)}
+                      {m.proposals.length > pending.length && <Advanced title={`Decided or expired (${m.proposals.length - pending.length})`}>{m.proposals.filter((p) => p.effective_status !== "pending").slice(0, 20).map((p) => <ProposalCard key={p.id} p={p} alert={m.alerts.find((a) => a.id === p.alert_id)} reviewed={monitor.reload} />)}</Advanced>}
+                    </>)}
                   {tab === "alerts" && (
                     <DataTable rows={m.alerts} rowKey={(a) => a.id} caption="Alerts" empty="No alerts recorded." search={(a) => `${a.kind} ${a.resource}`} columns={[
-                      { key: "id", label: "Alert", render: (a) => `#${a.id}` }, { key: "kind", label: "Condition", value: (a) => words(a.kind) }, { key: "resource", label: "Resource" },
+                      { key: "kind", label: "What", value: (a) => alertText(a) },
                       { key: "severity", label: "State", value: (a) => (a.resolved_at ? "resolved" : a.severity), render: (a) => (a.resolved_at ? <Badge tone="good">Resolved</Badge> : <Badge tone={SEVERITY[a.severity] ?? "warn"}>{words(a.severity)}</Badge>) },
                       { key: "first_seen", label: "First seen", render: (a) => dateTime(a.first_seen) }, { key: "last_seen", label: "Last seen", render: (a) => dateTime(a.last_seen) },
-                      { key: "evidence", label: "Evidence", value: () => "", render: (a) => <details><summary>Show</summary>{json(a.evidence)}</details> },
+                      { key: "evidence", label: "Record", value: () => "", render: (a) => <details><summary>Show</summary>{json(a.evidence)}</details> },
                     ]} />
                   )}
                   {tab === "audit" && (
                     <DataTable rows={m.audit} rowKey={(a) => a.id} caption="Audit log" empty="Nothing recorded yet." search={(a) => a.event} columns={[
                       { key: "recorded_at", label: "When", render: (a) => dateTime(a.recorded_at) }, { key: "event", label: "Event", value: (a) => words(a.event) },
-                      { key: "actor", label: "By user", render: (a) => a.actor ?? "System" }, { key: "proposal_id", label: "Proposal", render: (a) => a.proposal_id ?? "–" },
+                      { key: "actor", label: "By user", render: (a) => a.actor ?? "System" }, { key: "proposal_id", label: "Suggestion", render: (a) => a.proposal_id ?? "–" },
                       { key: "detail", label: "Detail", value: () => "", render: (a) => <details><summary>Show</summary>{json(a.detail)}</details> },
                     ]} />
                   )}
@@ -77,26 +81,29 @@ function OperationsCenter() {
           );
         }}
       </Async>
+      {monitor.data && <MonitorSettings key={JSON.stringify(monitor.data.config)} config={monitor.data.config} saved={monitor.reload} />}
     </Page>
   );
 }
 
-function ProposalCard({ p, reviewed }: { p: Proposal; reviewed: () => void }) {
+const ABOUT: Record<string, string> = { inventory: "Stock is running low", kitchen: "The kitchen is full", blocked_order: "An order cannot start", staffing: "Too few people available" };
+/** The monitor's fixed phrase, in everyday words. Its figures are left as recorded. */
+const everyday = (text: string) => tidy(text).replace("Review replenishment for the reported shortfall.", "Decide what to order.").replace(" on hand,", " in stock,");
+
+function ProposalCard({ p, alert, reviewed }: { p: Proposal; alert?: Alert; reviewed: () => void }) {
   const [feedback, setFeedback] = useState("");
   const review = useAction(async (decision: "approved" | "rejected") => {
     await api(`/monitor/proposals/${p.id}/review`, { method: "POST", body: { decision, feedback } });
     reviewed();
   });
   return (
-    <Card title={`Proposal ${p.id}${p.alert_id ? ` · alert #${p.alert_id}` : ""}`} actions={<Badge tone={PROPOSAL[p.effective_status] ?? "neutral"}>{words(p.effective_status)}</Badge>}>
-      <p style={{ marginTop: 0 }}>{p.action}</p>
-      <Pairs rows={[["Created", dateTime(p.created_at)], ["Expires", dateTime(p.expires_at)], ...(p.reviewed_at ? [["Reviewed", `${dateTime(p.reviewed_at)} by user ${p.reviewer}`] as [string, string]] : [])]} />
-      {p.feedback && <p><strong>Feedback:</strong> {p.feedback}</p>}
-      <details><summary>Evidence</summary>{json(p.evidence)}</details>
-      <details><summary>How we found this (advanced)</summary>{json(p.trace)}</details>
+    <Card title={(alert && ABOUT[alert.kind]) ?? `Suggestion ${p.id}`} actions={<Badge tone={PROPOSAL[p.effective_status] ?? "neutral"}>{p.effective_status === "pending" ? "Waiting for you" : words(p.effective_status)}</Badge>}>
+      <p className="lead" style={{ marginTop: 0 }}>{everyday(p.action)}</p>
+      <p className="muted" style={{ margin: 0 }}>Suggested {dateTime(p.created_at)}. {p.reviewed_at ? `Decided ${dateTime(p.reviewed_at)} by user ${p.reviewer}.` : `Valid until ${dateTime(p.expires_at)}.`}</p>
+      {p.feedback && <p><strong>Note:</strong> {p.feedback}</p>}
       {p.effective_status === "pending" && (
         <div className="form" style={{ marginTop: 10 }}>
-          <Field label="Feedback (optional)" wide><input value={feedback} maxLength={500} onChange={(e) => setFeedback(e.target.value)} /></Field>
+          <Field label="Note (optional)" wide><input value={feedback} maxLength={500} onChange={(e) => setFeedback(e.target.value)} /></Field>
           <div className="row">
             <Button variant="primary" busy={review.busy} onClick={() => void review.go("approved")}>Approve</Button>
             <Button variant="danger" busy={review.busy} onClick={() => void review.go("rejected")}>Reject</Button>
@@ -104,47 +111,69 @@ function ProposalCard({ p, reviewed }: { p: Proposal; reviewed: () => void }) {
         </div>
       )}
       {review.error && <Notice tone="bad">{review.error}</Notice>}
+      <details><summary>How we found this (advanced)</summary><p className="muted">The recorded figures:</p>{json(p.evidence)}<p className="muted">The recorded steps:</p>{json(p.trace)}</details>
     </Card>
   );
 }
 
-function MonitorSettings({ config, saved }: { config: MonitorConfig | null; saved: () => void }) {
+const gap = (seconds: number) => (seconds % 3600 === 0 ? plural(seconds / 3600, "hour") : seconds % 60 === 0 ? plural(seconds / 60, "minute") : plural(seconds, "second"));
+/** An alert as a sentence, from the figures recorded with it. */
+function alertText(a: Alert) {
+  const e = a.evidence as Record<string, string | number>;
+  if (a.kind === "inventory") return `${e.ingredient}: ${e.balance} ${e.unit} left, reorder level ${e.threshold} ${e.unit}`;
+  if (a.kind === "kitchen") return `${e.station}: ${e.occupied} of ${e.capacity} places in use`;
+  if (a.kind === "staffing") return `${words(String(e.role))}: ${e.available} available, minimum ${e.minimum}`;
+  if (a.kind === "blocked_order") return `Order ${e.order_id} cannot start`;
+  return `${words(a.kind)} ${a.resource}`;
+}
+/** A select over seconds that keeps a value someone chose elsewhere, even when it is not on the list. */
+function Every({ name, value, choices }: { name: string; value: number; choices: number[] }) {
+  return <select name={name} defaultValue={value}>{[...new Set([...choices, value])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{gap(s)}</option>)}</select>;
+}
+
+function MonitorSettings({ config: c, saved }: { config: MonitorConfig | null; saved: () => void }) {
+  const team = useResource("staff", () => api<StaffMember[]>("/staff"));
   const [done, setDone] = useState(false);
+  const roles = [...new Set([...(team.data ?? []).map((s) => s.role), ...Object.keys(c?.staffing ?? {})])];
   const save = useAction(async (form: FormData) => {
-    let staffing: Record<string, number>;
-    try {
-      staffing = JSON.parse(String(form.get("staffing") || "{}"));
-    } catch {
-      throw new Error('Enter minimum staff as a JSON object, for example {"chef": 2}.');
-    }
     const n = (k: string) => Number(form.get(k));
+    // An empty or zero minimum means no minimum for that role; the API takes only the roles that have one.
+    const staffing = Object.fromEntries(roles.map((r) => [r, n("min:" + r)]).filter(([, m]) => Number(m) > 0));
     await api("/monitor/config", { method: "PUT", body: {
-      enabled: form.get("enabled") === "on", interval_seconds: n("interval"), cooldown_seconds: n("cooldown"), expiry_minutes: n("expiry"),
+      enabled: form.get("enabled") === "on", interval_seconds: n("interval"), cooldown_seconds: n("cooldown"), expiry_minutes: n("expiry") / 60,
       kitchen_percent: n("kitchen"), staffing, include_context: form.get("context") === "on",
     } });
     setDone(true);
     saved();
   });
-  const c = config;
   return (
-    <>
-    <details className="card" open={!c}>
-      <summary>Smart Alert settings</summary>
-      <form className="form" style={{ marginTop: 10 }} onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setDone(false); void save.go(new FormData(e.currentTarget)); }}>
-        <label className="check"><input type="checkbox" name="enabled" defaultChecked={c?.enabled ?? false} />Background scans on</label>
-        <Field label="Scan every (seconds)"><input name="interval" type="number" min={15} max={86400} defaultValue={c?.interval_seconds ?? 300} /></Field>
-        <Field label="Wait before re-investigating (seconds)"><input name="cooldown" type="number" min={1} max={86400} defaultValue={c?.cooldown_seconds ?? 900} /></Field>
-        <Field label="Proposal valid for (minutes)"><input name="expiry" type="number" min={1} max={1440} defaultValue={c?.expiry_minutes ?? 60} /></Field>
-        <Field label="Kitchen busy threshold (%)"><input name="kitchen" type="number" min={1} max={100} defaultValue={c?.kitchen_percent ?? 100} /></Field>
-        <Field label="Minimum available staff by role" hint='JSON, for example {"chef": 2}'><input name="staffing" defaultValue={JSON.stringify(c?.staffing ?? {})} /></Field>
-        <label className="check"><input type="checkbox" name="context" defaultChecked={c?.include_context ?? false} />Include team SOPs and shared management memory</label>
-        <Button variant="primary" type="submit" busy={save.busy}>Save settings</Button>
+    <Card title="Your minimum team and automatic checks">
+      <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setDone(false); void save.go(new FormData(e.currentTarget)); }}>
+        <fieldset><legend>How many people do you need at least?</legend>
+          <p className="muted" style={{ marginTop: 0 }}>Used by alerts, Smart Planning and the simulator. Leave a role empty if it has no minimum.</p>
+          {team.error ? <Notice tone="bad">The team could not be read. {team.error}</Notice> : roles.length === 0 ? <p className="muted">No team is recorded yet. <a href="#/setup">Add your team</a> first.</p> : (
+            <div className="form">{roles.map((r) => <Field key={r} label={words(r)}><input name={"min:" + r} type="number" min={0} max={1000} inputMode="numeric" defaultValue={c?.staffing[r] ?? ""} /></Field>)}</div>
+          )}
+        </fieldset>
+        <fieldset><legend>Automatic checks</legend>
+          <label className="check"><input type="checkbox" name="enabled" defaultChecked={c?.enabled ?? false} />Check my records automatically</label>
+          <div className="form">
+            <Field label="How often"><Every name="interval" value={c?.interval_seconds ?? 300} choices={[60, 300, 900, 1800, 3600]} /></Field>
+            <Field label="Warn when a station is this full (%)"><input name="kitchen" type="number" min={1} max={100} defaultValue={c?.kitchen_percent ?? 100} /></Field>
+          </div>
+          <Advanced>
+            <div className="form">
+              <Field label="Suggest the same thing again after"><Every name="cooldown" value={c?.cooldown_seconds ?? 900} choices={[300, 900, 3600, 14400]} /></Field>
+              <Field label="A suggestion stays valid for"><Every name="expiry" value={(c?.expiry_minutes ?? 60) * 60} choices={[1800, 3600, 14400, 43200, 86400]} /></Field>
+            </div>
+            <label className="check"><input type="checkbox" name="context" defaultChecked={c?.include_context ?? false} />Also look in team documents and approved management preferences</label>
+          </Advanced>
+        </fieldset>
+        <Button variant="primary" type="submit" busy={save.busy} disabled={!team.data}>Save settings</Button>
       </form>
-    </details>
-    {/* Outside the panel: it closes once settings exist, and the outcome must stay visible. */}
-    {save.error && <Notice tone="bad">{save.error}</Notice>}
-    {done && <Notice tone="good">Settings saved.</Notice>}
-    </>
+      {save.error && <Notice tone="bad">{save.error}</Notice>}
+      {done && <Notice tone="good">Settings saved.</Notice>}
+    </Card>
   );
 }
 
@@ -166,15 +195,16 @@ function SystemStatus() {
   );
 }
 
-/* Setup and data: the restaurant profile, imports with validation and preview before anything is saved, import history and data quality. */
+/* Setup and data: guided import with validation and preview before anything is saved, import history and data quality. */
 
 function Setup() {
   const [tab, setTab] = useState<"start" | "import" | "quality" | "history">("start");
+  const [dataset, setDataset] = useState("");
   return (
-    <Page title="Restaurant Data" intro="Bring in the restaurant's menu, stock, recipes, staff and sales history, and see what is still missing. Every import is checked and previewed before anything is saved.">
-      <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "start", label: "Getting started" }, { id: "import", label: "Import data" }, { id: "quality", label: "Data quality" }, { id: "history", label: "Import history" }]} />
-      {tab === "start" && <GettingStarted importNow={() => setTab("import")} />}
-      {tab === "import" && <Importer />}
+    <Page title="Restaurant Data" intro="Bring in your menu, stock, recipes, team and past sales, one file at a time. Every file is checked and shown to you before anything is saved.">
+      <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "start", label: "Getting started" }, { id: "import", label: "Add data" }, { id: "quality", label: "Check my data" }, { id: "history", label: "Past imports" }]} />
+      {tab === "start" && <GettingStarted add={(d) => { setDataset(d); setTab("import"); }} />}
+      {tab === "import" && <Importer key={dataset} start={dataset} />}
       {tab === "quality" && <Quality />}
       {tab === "history" && <History />}
     </Page>
@@ -182,28 +212,31 @@ function Setup() {
 }
 
 /** What the restaurant still needs before it can run on L'Atelier, in plain words, and the owner's restaurant details. */
-function GettingStarted({ importNow }: { importNow: () => void }) {
+function GettingStarted({ add }: { add: (dataset: string) => void }) {
   const ready = useResource("readiness", () => api<Readiness>("/setup/readiness"));
   const { role } = useSession();
   return (
     <>
       <Async res={ready} label="Checking what is in place">
-        {(r) => (
-          <Card title={r.ready ? "Ready to run" : "Not ready yet"} actions={<Badge tone={r.ready ? "good" : "warn"}>{r.items.filter((i) => i.required && i.ready).length} of {r.items.filter((i) => i.required).length} required</Badge>}>
-            {r.ready
-              ? <Notice tone="good">Everything required is in place. Orders, the kitchen and stock can be run from L'Atelier.</Notice>
-              : <Notice tone="warn" title="Still missing:">{r.missing.join(", ")}.</Notice>}
-            <ul className="checklist">
-              {r.items.map((i) => (
-                <li key={i.key} className={i.ready ? "done" : ""}>
-                  <Badge tone={i.ready ? "good" : i.required ? "warn" : "neutral"}>{i.ready ? "Done" : i.required ? "Needed" : "Optional"}</Badge>
-                  <span><strong>{i.label}</strong>{i.count > 0 && <span className="muted"> · {i.count} recorded</span>}{!i.ready && <><br /><span className="muted">{i.hint}</span></>}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="row"><Button variant="primary" onClick={importNow}>Import data</Button><Button variant="ghost" onClick={ready.reload}>Check again</Button></div>
-          </Card>
-        )}
+        {(r) => {
+          const needed = r.items.filter((i) => i.required), done = needed.filter((i) => i.ready).length;
+          const row = (i: Readiness["items"][number]) => (
+            <li key={i.key} className={i.ready ? "done" : ""}>
+              <Badge tone={i.ready ? "good" : i.required ? "warn" : "neutral"}>{i.ready ? "Done" : i.required ? "Needed" : "Optional"}</Badge>
+              <span style={{ flex: 1 }}><strong>{i.label}</strong>{i.ready && i.key !== "profile" && <span className="muted"> · {plural(i.count, "record")}</span>}<br />
+                <span className="muted">{i.ready ? DATASETS[i.key]?.enables ?? "Your restaurant's name, place and opening hours." : i.required ? i.hint : DATASETS[i.key]?.enables ?? i.hint}</span></span>
+              {i.key in DATASETS && <Button variant={i.ready || !i.required ? "ghost" : "secondary"} onClick={() => add(i.key)} aria-label={`${i.ready ? "Add more to" : "Add"} ${i.label}`}>{i.ready ? "Add more" : "Add"}</Button>}
+            </li>
+          );
+          return (
+            <Card title={r.ready ? "Everything needed is in place" : "Getting your restaurant ready"} actions={<span className="muted">{done} of {needed.length} needed parts done</span>}>
+              <div className="progress" role="img" aria-label={`${done} of ${needed.length} needed parts done`}><span style={{ width: `${(100 * done) / needed.length}%` }} /></div>
+              {!r.ready && <p>Next: <strong>{needed.find((i) => !i.ready)!.label}</strong>. Work from the top down, because later parts refer to earlier ones.</p>}
+              <ul className="checklist">{r.items.map(row)}</ul>
+              <Button variant="ghost" onClick={ready.reload}>Check again</Button>
+            </Card>
+          );
+        }}
       </Async>
       {role === "owner" && <ProfileForm saved={ready.reload} />}
     </>
@@ -241,25 +274,27 @@ function ProfileForm({ saved }: { saved: () => void }) {
 
 const MAX_UPLOAD = 512 * 1024;
 
-function Importer() {
+function Importer({ start }: { start: string }) {
   const config = useResource("setupcfg", () => api<SetupConfig>("/setup/configuration"));
-  const [dataset, setDataset] = useState("");
+  const [dataset, setDataset] = useState(start);
   const [source, setSource] = useState<{ headers: string[]; rows: string[][]; name: string } | null>(null);
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<ImportResult | null>(null);
   const [saved, setSaved] = useState<ImportResult | null>(null);
-  const fields = (dataset && config.data?.datasets[dataset]) || [];
+  const fields = (dataset && config.data?.datasets[dataset]) || [], info = DATASETS[dataset];
   const reset = () => { setPreview(null); setSaved(null); };
   const read = useAction(async (file: File) => {
     reset();
-    if (file.size > MAX_UPLOAD) throw new Error("Choose a file of 512 KiB or less.");
+    setSource(null);
+    if (file.size > MAX_UPLOAD) throw new Error("This file is larger than 512 KB. Split it into smaller files and add them one after another.");
+    if (!/\.(csv|xlsx)$/i.test(file.name)) throw new Error("Choose a CSV file or an Excel file ending in .xlsx.");
     const format = file.name.toLowerCase().endsWith(".xlsx") ? "xlsx" : "csv";
     const parsed = await api<{ headers: string[]; rows: string[][] }>("/setup/file", { method: "POST", body: { format, content: await readBase64(file), dataset }, timeoutMs: 60_000 });
     setSource({ ...parsed, name: file.name });
-    setMapping(Object.fromEntries(fields.map((f) => [f, parsed.headers.includes(f) ? f : parsed.headers[0] ?? ""])));
+    setMapping(Object.fromEntries(fields.map((f) => [f, guess(dataset, f, parsed.headers)])));
   });
   const body = () => ({ restaurant_id: config.data!.restaurant.id, headers: source!.headers, mapping, rows: source!.rows });
-  const check = useAction(async () => { setSaved(null); setPreview(await api<ImportResult>(`/setup/imports/${dataset}/preview`, { method: "POST", body: body(), timeoutMs: 120_000 })); });
+  const check = useAction(async () => { reset(); setPreview(await api<ImportResult>(`/setup/imports/${dataset}/preview`, { method: "POST", body: body(), timeoutMs: 120_000 })); });
   const commit = useAction(async () => { setSaved(await api<ImportResult>(`/setup/imports/${dataset}/commit`, { method: "POST", body: body(), timeoutMs: 120_000 })); setPreview(null); });
   const template = () => {
     const url = URL.createObjectURL(new Blob([fields.join(",") + "\n"], { type: "text/csv" }));
@@ -267,74 +302,77 @@ function Importer() {
     a.click();
     URL.revokeObjectURL(url);
   };
+  const open = fields.filter((f) => !mapping[f]);
   return (
-    <Async res={config} label="Loading the restaurant profile">
+    <Async res={config} label="Loading">
       {(c) => (
         <>
-          <Card title={c.restaurant.name}>
-            <Pairs rows={[["Location", c.restaurant.location ?? "–"], ["Cuisine", c.restaurant.cuisine ?? "–"], ["Opening hours", c.restaurant.operating_hours ?? "–"]]} />
-          </Card>
-          <Card title="Import a dataset">
+          <Step no={1} title="What do you want to add?">
+            <Field label={`Data for ${c.restaurant.name}`}>
+              <select value={dataset} onChange={(e) => { setDataset(e.target.value); setSource(null); reset(); }}>
+                <option value="">Choose</option>{Object.keys(c.datasets).map((d) => <option key={d} value={d}>{DATASETS[d]?.title ?? words(d)}</option>)}
+              </select>
+            </Field>
+            {info && <p style={{ marginBottom: 0 }}>{info.enables}{info.first && <> <span className="muted">Add {info.first} first.</span></>}</p>}
+          </Step>
+          {dataset && <Step no={2} title="Choose your file">
+            <p className="muted" style={{ marginTop: 0 }}>A CSV or Excel (.xlsx) file up to 512 KB, with one line of column names on top and at most {["sales_history", "order_log"].includes(dataset) ? "5,000" : "500"} rows. It needs these columns:</p>
+            <DataTable rows={fields} rowKey={(f) => f} caption="Columns the file needs" columns={[{ key: "name", label: "Column", value: (f) => columnName(dataset, f) }, { key: "field", label: "Name in the template", value: (f) => f }, { key: "example", label: "Example", value: (f) => info?.columns[f]?.[1] || "–" }]} />
+            <div className="row" style={{ marginTop: 12 }}><Button onClick={template}>Download an empty template</Button><input type="file" aria-label="Your file" accept=".csv,.xlsx" style={{ flex: "1 1 240px", width: "auto" }} onChange={(e) => e.target.files?.[0] && void read.go(e.target.files[0])} /></div>
+            {read.busy && <p className="muted" role="status">Reading the file…</p>}
+            {read.error && <Notice tone="bad" title="The file could not be read.">{read.error}</Notice>}
+            {source?.rows.length === 0 && <Notice tone="info">The file has column names but no rows below them.</Notice>}
+          </Step>}
+          {source && source.rows.length > 0 && <Step no={3} title="Match the columns">
+            <p className="muted" style={{ marginTop: 0 }}>{source.name} has {plural(source.rows.length, "row")}. {open.length ? `Choose the column for: ${open.map((f) => columnName(dataset, f)).join(", ")}.` : "Every column was found. Change one if it is wrong."}</p>
             <div className="form">
-              <Field label="Dataset" hint="Add stations before menu items, ingredients before recipes, and suppliers before supplier items. Prices are in paise.">
-                <select value={dataset} onChange={(e) => { setDataset(e.target.value); setSource(null); reset(); }}>
-                  <option value="">Choose</option>{Object.keys(c.datasets).map((d) => <option key={d} value={d}>{words(d)}</option>)}
-                </select>
-              </Field>
-              {dataset && <Field label="CSV or Excel file" hint="Up to 512 KiB, with a header row."><input type="file" accept=".csv,.xlsx" onChange={(e) => e.target.files?.[0] && void read.go(e.target.files[0])} /></Field>}
-              {dataset && <Button type="button" variant="ghost" onClick={template}>Download CSV template</Button>}
+              {fields.map((f) => (
+                <Field key={f} label={columnName(dataset, f)}><select value={mapping[f] ?? ""} onChange={(e) => { setMapping({ ...mapping, [f]: e.target.value }); reset(); }}><option value="" disabled>Choose a column</option>{source.headers.map((h) => <option key={h} value={h}>{h}</option>)}</select></Field>
+              ))}
             </div>
-            {dataset && <p className="muted">Columns: {fields.join(", ")}</p>}
-            {read.busy && <p className="muted">Reading the file…</p>}
-            {read.error && <Notice tone="bad">{read.error}</Notice>}
-            {source && (source.rows.length === 0 ? <Notice tone="info">The file has no rows below the header.</Notice> : (
-              <div className="stack">
-                <strong>{source.name}: {source.rows.length} rows. Match each field to a column in the file.</strong>
-                <div className="form">
-                  {fields.map((f) => (
-                    <Field key={f} label={f}><select value={mapping[f] ?? ""} onChange={(e) => { setMapping({ ...mapping, [f]: e.target.value }); reset(); }}>{source.headers.map((h) => <option key={h} value={h}>{h}</option>)}</select></Field>
-                  ))}
-                </div>
-                <div className="row"><Button variant="primary" busy={check.busy} onClick={() => void check.go()}>Validate and preview</Button></div>
-                {check.error && <Notice tone="bad">{check.error}</Notice>}
-              </div>
-            ))}
-          </Card>
-          {preview && <ImportOutcome result={preview} rows={source?.rows.length ?? 0} commit={() => void commit.go()} busy={commit.busy} />}
-          {commit.error && <Notice tone="bad">{commit.error}</Notice>}
-          {saved && (saved.errors.length ? <ImportOutcome result={saved} rows={source?.rows.length ?? 0} /> : <Notice tone="good">Import {words(saved.status)}. {saved.added} rows added.</Notice>)}
+            <div className="row" style={{ marginTop: 14 }}><Button variant="primary" busy={check.busy} disabled={open.length > 0} onClick={() => void check.go()}>Check the file</Button><span className="muted">Nothing is saved yet.</span></div>
+            {check.error && <Notice tone="bad" title="The file could not be checked.">{check.error}</Notice>}
+          </Step>}
+          {preview && <Step no={4} title={preview.errors.length ? "Correct the file" : "Look it over and save"}><ImportOutcome dataset={dataset} result={preview} rows={source?.rows.length ?? 0} commit={() => void commit.go()} busy={commit.busy} /></Step>}
+          {commit.error && <Notice tone="bad" title="Nothing was saved.">{commit.error}</Notice>}
+          {saved && (saved.errors.length ? <ImportOutcome dataset={dataset} result={saved} rows={source?.rows.length ?? 0} /> : <Notice tone="good" title="Saved.">{saved.status === "already_applied" ? "This file had already been added, so nothing changed." : `${plural(saved.added, "row")} added to ${info?.title ?? words(dataset)}.`} <Button variant="ghost" onClick={() => { setDataset(""); setSource(null); reset(); }}>Add something else</Button></Notice>)}
         </>
       )}
     </Async>
   );
 }
 
-function ImportOutcome({ result, rows, commit, busy }: { result: ImportResult; rows: number; commit?: () => void; busy?: boolean }) {
+function Step({ no, title, children }: { no: number; title: string; children: ReactNode }) {
+  return <section className="card guide-step" aria-label={`Step ${no}: ${title}`}><span className="step-no" aria-hidden="true">{no}</span><div style={{ minWidth: 0 }}><h2>{title}</h2>{children}</div></section>;
+}
+
+function ImportOutcome({ dataset, result, rows, commit, busy }: { dataset: string; result: ImportResult; rows: number; commit?: () => void; busy?: boolean }) {
   if (result.errors.length)
     return (
-      <Card title={`${result.error_count} rows need correcting`}>
-        <Notice tone="bad">Nothing was saved. Correct the file and preview again.</Notice>
-        <DataTable rows={result.errors} rowKey={(e, i) => `${e.row}-${i}`} caption="Rows with errors" columns={[{ key: "row", label: "Row", align: "right" }, { key: "error", label: "Problem" }]} />
-      </Card>
+      <>
+        <Notice tone="bad" title={`${plural(result.error_count, "row")} need correcting.`}>Nothing was saved. Correct them in your file, then choose the file again.</Notice>
+        <DataTable rows={result.errors} rowKey={(e, i) => `${e.row}-${i}`} pageSize={10} caption="Rows with errors" columns={[{ key: "row", label: "Row in your file", align: "right" }, { key: "error", label: "What to correct", value: (e) => explain(dataset, e.error) }]} />
+      </>
     );
-  if (result.status === "already_applied") return <Notice tone="info">This import has already been applied.</Notice>;
+  if (result.status === "already_applied") return <Notice tone="info">This file has already been added. Nothing would change.</Notice>;
   const preview = result.preview ?? [];
   const keys = Object.keys(preview[0] ?? {});
   return (
-    <Card title="Preview" actions={commit && <Button variant="primary" busy={busy} onClick={commit}>Save import</Button>}>
-      <p style={{ marginTop: 0 }}>{rows} rows validated: {result.added} new, {result.unchanged} already stored. Nothing is saved yet. Showing the first rows.</p>
+    <>
+      <p style={{ marginTop: 0 }}>All {plural(rows, "row")} are fine: {result.added} new, {result.unchanged} already stored. Nothing is saved yet. These are the first ones:</p>
       {result.warnings.map((w) => <Notice key={w} tone="warn">{w}</Notice>)}
-      <DataTable rows={preview} rowKey={(_, i) => i} caption="Preview" pageSize={20} columns={keys.map((k) => ({ key: k, label: k, value: (r: Record<string, unknown>) => (r[k] == null ? "" : String(r[k])) }))} />
-    </Card>
+      <DataTable rows={preview} rowKey={(_, i) => i} caption="Preview" pageSize={8} columns={keys.map((k) => ({ key: k, label: columnName(dataset, k), value: (r: Record<string, unknown>) => (r[k] == null ? "" : String(r[k])) }))} />
+      {commit && <div className="row" style={{ marginTop: 14 }}><Button variant="primary" busy={busy} onClick={commit}>Save {plural(result.added, "new row")}</Button></div>}
+    </>
   );
 }
 
 function History() {
   const imports = useResource("imports", () => api<{ id: number; user_id: number; dataset: string; row_count: number; status: string; created_at: string }[]>("/setup/imports"));
   return (
-    <Card title="Import history">
+    <Card title="Past imports">
       <Async res={imports}>{(rows) => <DataTable rows={rows} rowKey={(r) => r.id} caption="Import history" empty="No imports yet." columns={[
-        { key: "created_at", label: "When", render: (r) => dateTime(r.created_at) }, { key: "dataset", label: "Dataset", value: (r) => words(r.dataset) },
+        { key: "created_at", label: "When", render: (r) => dateTime(r.created_at) }, { key: "dataset", label: "What", value: (r) => DATASETS[r.dataset]?.title ?? words(r.dataset) },
         { key: "row_count", label: "Rows", align: "right" }, { key: "status", label: "Status", value: (r) => words(r.status) }, { key: "user_id", label: "By user", align: "right" },
       ]} />}</Async>
     </Card>
@@ -348,28 +386,16 @@ function Quality() {
       {(r) => (
         <>
           {r.synthetic && <Notice tone="warn">This is the demonstration restaurant. Its orders, stock and staff are invented, so they show how this page works but prove nothing about a real kitchen.</Notice>}
-          <Card title="What the records can support">
+          <Card title="Can sales be forecast?">
             <DataTable rows={r.forecasting.flatMap((s) => ([["the next day", s.next_day_ready, s.next_day], ["seven days", s.seven_day_ready, s.seven_day]] as const).map(([name, ready, checks]) => ({ s, name, ready, checks })))}
               rowKey={(x) => x.s.source + x.name} caption="Forecasting readiness" columns={[
                 { key: "use", label: "Use", value: (x) => `Forecast ${x.name} from ${x.s.label.toLowerCase()}` },
                 { key: "ready", label: "Ready", value: (x) => (x.ready ? 1 : 0), render: (x) => <Badge tone={x.ready ? "good" : "warn"}>{x.ready ? "Yes" : "Not yet"}</Badge> },
-                { key: "found", label: "Found", value: (x) => `${x.s.dates} dates${x.s.dates ? `, ${x.s.first_date} to ${x.s.last_date}` : ""}` },
+                { key: "found", label: "Found", value: (x) => x.s.dates ? `${plural(x.s.dates, "day")}, ${day(x.s.first_date)} to ${day(x.s.last_date)}` : "No days" },
                 { key: "missing", label: "Missing", value: (x) => x.checks.filter((c) => !c.met).map((c) => `${c.criterion.toLowerCase()}: ${c.actual}, ${c.required} needed`).join("; ") || "–" },
               ]} />
           </Card>
-          <Card title="Scheduling calibration" actions={<Badge tone={r.calibration.ready ? "good" : "info"}>{r.calibration.ready ? "Ready" : "Not yet"}</Badge>}>
-            <p style={{ marginTop: 0 }}>{r.calibration.summary}</p>
-            <DataTable rows={r.calibration.needs} rowKey={(n) => n.name} caption="Needed for calibration" columns={[
-              { key: "name", label: "Needed" }, { key: "status", label: "Status", value: (n) => words(n.status) }, { key: "found", label: "Found" }, { key: "needed", label: "Needed amount" }, { key: "how", label: "How to get it" },
-            ]} />
-            {r.calibration.durations.some((d) => d.usable) && (
-              <DataTable rows={r.calibration.durations.filter((d) => d.usable)} rowKey={(d) => d.dish} caption="Measured preparation minutes, next to the menu's" columns={[
-                { key: "dish", label: "Dish" }, { key: "recorded_minutes", label: "Menu", align: "right" }, { key: "median_minutes", label: "Median", align: "right" },
-                { key: "p10_minutes", label: "Fastest 10%", align: "right" }, { key: "p90_minutes", label: "Slowest 10%", align: "right" }, { key: "timed_orders", label: "Timed orders", align: "right" },
-              ]} />
-            )}
-          </Card>
-          <Card title="Problems in the records">
+          <Card title="Problems found in your records">
             {r.issues.length === 0 ? <Notice tone="good">None of the {r.checks_run} checks found a problem.</Notice> : (
               <>
                 <p style={{ marginTop: 0 }}>{r.issues.length} of {r.checks_run} checks found something. Records are never corrected automatically.</p>
@@ -380,12 +406,24 @@ function Quality() {
               </>
             )}
           </Card>
-          <Card title="What is recorded">
+          <div className="card"><Advanced title="How close is the simulator to your real kitchen?">
+            <p style={{ marginTop: 0 }}><Badge tone={r.calibration.ready ? "good" : "info"}>{r.calibration.ready ? "Can be compared" : "Not known yet"}</Badge> {r.calibration.summary}</p>
+            <DataTable rows={r.calibration.needs} rowKey={(n) => n.name} caption="Needed for calibration" columns={[
+              { key: "name", label: "Needed" }, { key: "status", label: "Status", value: (n) => words(n.status) }, { key: "found", label: "Found" }, { key: "needed", label: "Needed amount" }, { key: "how", label: "How to get it" },
+            ]} />
+            {r.calibration.durations.some((d) => d.usable) && (
+              <DataTable rows={r.calibration.durations.filter((d) => d.usable)} rowKey={(d) => d.dish} caption="Measured preparation minutes, next to the menu's" columns={[
+                { key: "dish", label: "Dish" }, { key: "recorded_minutes", label: "Menu", align: "right" }, { key: "median_minutes", label: "Median", align: "right" },
+                { key: "p10_minutes", label: "Fastest 10%", align: "right" }, { key: "p90_minutes", label: "Slowest 10%", align: "right" }, { key: "timed_orders", label: "Timed orders", align: "right" },
+              ]} />
+            )}
+          </Advanced>
+          <Advanced title="Everything that is recorded, field by field">
             <DataTable rows={r.fields} rowKey={(f) => f.field} caption="Recorded fields" columns={[
               { key: "field", label: "Field" }, { key: "status", label: "Status", value: (f) => words(f.status) }, { key: "records", label: "Records", align: "right" },
               { key: "expected", label: "Expected", align: "right" }, { key: "needed_for", label: "Needed for", value: (f) => f.needed_for.join(", ") }, { key: "note", label: "Meaning and limits" },
             ]} />
-          </Card>
+          </Advanced></div>
         </>
       )}
     </Async>
@@ -410,7 +448,7 @@ function Account() {
         <Pairs rows={[["Username", me.username], ["User number", me.id], ["Restaurant", current?.name ?? "None selected"], ["Role", role ? words(role) : me.platform_admin ? "Platform administrator" : "–"]]} />
         <p className="muted">Give your user number to a restaurant owner who wants to add you.</p>
       </Card>
-      <Card title="Change password">
+      <div className="card"><Advanced title="Change your password" open={change.error || done ? true : undefined}>
         <form className="form" onSubmit={(e) => { e.preventDefault(); setDone(null); void change.go(e.currentTarget); }}>
           <Field label="Current password"><input name="current" type="password" autoComplete="current-password" required maxLength={256} /></Field>
           <Field label="New password" hint="At least 12 characters."><input name="new" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></Field>
@@ -419,7 +457,7 @@ function Account() {
         </form>
         {change.error && <Notice tone="bad">{change.error}</Notice>}
         {done && <Notice tone="good">{done}</Notice>}
-      </Card>
+      </Advanced></div>
       {role === "owner" && <Access />}
       {isManager(role) && role !== "owner" && <Notice tone="info">Only the owner can give or remove access to this restaurant.</Notice>}
     </Page>
@@ -448,14 +486,15 @@ function Access() {
       ]} />}</Async>
       {revoke.error && <Notice tone="bad">{revoke.error}</Notice>}
       <Invitations />
-      <h3 style={{ marginTop: 16 }}>Give access to an existing account</h3>
+      <Advanced title="Give access to someone who already has an account">
       <p className="muted">If the person already has an account, enter the user number shown under their Account & Access.</p>
       <form className="form" onSubmit={(e) => { e.preventDefault(); void grant.go(e.currentTarget); }}>
         <Field label="User number"><input name="user" type="number" min={1} required /></Field>
-        <Field label="Role"><select name="role" defaultValue="service_staff"><option value="service_staff">Service staff</option><option value="kitchen_staff">Kitchen staff</option><option value="manager">Manager</option></select></Field>
+        <Field label="Role"><select name="role" defaultValue="service_staff"><option value="service_staff">Waiter: orders</option><option value="kitchen_staff">Kitchen staff: orders, kitchen and stock</option><option value="manager">Manager: all restaurant pages, but not who has access</option></select></Field>
         <Button variant="primary" type="submit" busy={grant.busy}>Give access</Button>
       </form>
       {grant.error && <Notice tone="bad">{grant.error}</Notice>}
+      </Advanced>
     </Card>
   );
 }
@@ -477,7 +516,7 @@ function Invitations() {
       <p className="muted">They receive a link, choose their own password and join with the role you pick. The link works once, for 7 days.</p>
       <form className="form" onSubmit={(e) => { e.preventDefault(); setMade(null); void send.go(e.currentTarget); }}>
         <Field label="Username for them"><input name="username" required maxLength={100} pattern="[a-zA-Z0-9_.@\-]+" /></Field>
-        <Field label="Role"><select name="role" defaultValue="service_staff"><option value="service_staff">Service staff</option><option value="kitchen_staff">Kitchen staff</option><option value="manager">Manager</option></select></Field>
+        <Field label="Role"><select name="role" defaultValue="service_staff"><option value="service_staff">Waiter: orders</option><option value="kitchen_staff">Kitchen staff: orders, kitchen and stock</option><option value="manager">Manager: all restaurant pages, but not who has access</option></select></Field>
         <Button variant="primary" type="submit" busy={send.busy}>Create invitation</Button>
       </form>
       {send.error && <Notice tone="bad">{send.error}</Notice>}
@@ -535,7 +574,7 @@ function NewRestaurant() {
           <Button variant="primary" type="submit" busy={make.busy}>Send request</Button>
         </form>
         {make.error && <Notice tone="bad">{make.error}</Notice>}
-        <List items={["After approval, add the menu, stations, stock, recipes and staff under Data & Documents → Restaurant Data."]} />
+        <List items={["After approval, add the menu, stations, stock, recipes and staff under Settings → Restaurant Data."]} />
       </Card>}
     </Page>
   );

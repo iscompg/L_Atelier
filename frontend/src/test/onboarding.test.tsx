@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { clearMemo } from "../lib/memo";
 
 type Route = (url: string, init: RequestInit) => [number, unknown];
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -11,6 +12,7 @@ function server(route: Route) {
 }
 
 afterEach(() => {
+  clearMemo();  // conversations are kept while signed in
   vi.unstubAllGlobals();
   window.location.hash = "";
 });
@@ -70,8 +72,9 @@ describe("platform administration and onboarding", () => {
       return [404, { detail: "Not found" }];
     });
     render(<App />);
-    expect(await screen.findByText("Not ready yet")).toBeTruthy();
-    expect(screen.getByText("Menu, Recipes.")).toBeTruthy();
+    expect(await screen.findByText("Getting your restaurant ready")).toBeTruthy();
+    expect(screen.getByText("1 of 2 needed parts done")).toBeTruthy();
+    expect(screen.getByText("Menu", { selector: "p strong" })).toBeTruthy();  // the next step is named
     expect(screen.getByText("Import the dishes you sell.")).toBeTruthy();
     expect(await screen.findByDisplayValue("Pune")).toBeTruthy();
   });

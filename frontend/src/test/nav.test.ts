@@ -26,10 +26,10 @@ describe("role navigation", () => {
     expect(ids(null, true)).toEqual(["account", "platform"]);
     expect(home(null, true)).toBe("platform");
   });
-  it("uses the everyday names, grouped into the twelve sections", () => {
+  it("uses the everyday names, grouped into six sections", () => {
     const labels = NAV.map((i) => i.label);
     for (const name of ["Ask L'Atelier", "Smart Planning", "Restaurant Documents", "Saved Preferences", "Restaurant Simulator", "Try a Scenario", "Expected Sales"]) expect(labels).toContain(name);
     for (const old of ["AI Manager", "Digital twin", "Knowledge base", "Agent memory", "What-if analysis", "Demand forecasting"]) expect(labels).not.toContain(old);
-    expect([...new Set(NAV.map((i) => i.group))]).toEqual(["Overview", "Orders", "Kitchen", "Inventory", "Menu", "Team", "Reports", "Ask L'Atelier", "Smart Planning", "Data & Documents", "Alerts & Approvals", "Settings"]);
+    expect([...new Set(NAV.map((i) => i.group))]).toEqual(["Overview", "Business Assistant", "Daily Operations", "Smart Planning", "Business Insights", "Settings"]);
   });
 });

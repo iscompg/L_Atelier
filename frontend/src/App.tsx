@@ -10,21 +10,25 @@ import { words } from "./lib/format";
 import { allowed, home } from "./nav";
 import { SessionContext, type Session } from "./session";
 
+const Overview = lazy(() => import("./pages/overview"));
 const Operations = lazy(() => import("./pages/operations"));
 const Insight = lazy(() => import("./pages/insight"));
 const Assistant = lazy(() => import("./pages/assistant"));
+const Plan = lazy(() => import("./pages/plan"));
 const Knowledge = lazy(() => import("./pages/knowledge"));
-const Planning = lazy(() => import("./pages/planning"));
+const Scenario = lazy(() => import("./pages/scenario"));
+const Simulator = lazy(() => import("./pages/simulator"));
+const Schedule = lazy(() => import("./pages/schedule"));
 const Admin = lazy(() => import("./pages/admin"));
 const Platform = lazy(() => import("./pages/platform"));
 const Activate = lazy(() => import("./pages/platform").then((m) => ({ default: m.Activate })));
 
 const MODULE: Record<string, React.ComponentType<{ route: string }>> = {
-  overview: Operations, orders: Operations, kitchen: Operations, inventory: Operations, menu: Operations, staff: Operations,
+  overview: Overview, orders: Operations, kitchen: Operations, inventory: Operations, menu: Operations, staff: Operations,
   sales: Insight, forecasting: Insight,
-  assistant: Assistant, agents: Assistant,
+  assistant: Assistant, agents: Plan,
   knowledge: Knowledge, memory: Knowledge,
-  scheduling: Planning, "what-if": Planning, twin: Planning,
+  scheduling: Schedule, "what-if": Scenario, twin: Simulator,
   operations: Admin, setup: Admin, account: Admin, "new-restaurant": Admin, platform: Platform,
 };
 
@@ -81,7 +85,7 @@ function Brand() {
   return (
     <div className="brand">
       <span className="brand-mark" aria-hidden="true">L</span>
-      <span className="brand-text">L'Atelier <small>Kitchen operations</small></span>
+      <span className="brand-text">L'Atelier <small>Restaurant operations</small></span>
     </div>
   );
 }
@@ -119,6 +123,7 @@ function SignIn({ notice, done }: { notice?: string; done: () => Promise<void> }
       <form className="card" onSubmit={submit} aria-labelledby="auth-title">
         <Brand />
         <h1 id="auth-title">{mode === "in" ? "Sign in" : "Create an account"}</h1>
+        {mode === "in" && !notice && <p className="muted" style={{ margin: 0 }}>Orders, kitchen, stock, team and planning in one place.</p>}
         {info && <Notice tone="info">{info}</Notice>}
         {error && <Notice tone="bad">{error}</Notice>}
         <Field label="Username"><input name="username" autoComplete="username" required maxLength={100} pattern="[a-zA-Z0-9_.@\-]+" autoFocus /></Field>
@@ -132,7 +137,7 @@ function SignIn({ notice, done }: { notice?: string; done: () => Promise<void> }
             {mode === "in" ? "New here? Create an account" : "I already have an account"}
           </Button>
         )}
-        <p className="muted" style={{ margin: 0, fontSize: ".82rem" }}>Sessions last up to 8 hours and are kept in a secure cookie that page scripts cannot read.</p>
+        <p className="muted" style={{ margin: 0, fontSize: ".82rem" }}>You stay signed in for up to 8 hours. Sign out on a shared device.</p>
       </form>
     </div>
   );
@@ -145,7 +150,9 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   setMemoScope(current?.id ?? null);
   const admin = me.platform_admin === true;
   const items = useMemo(() => allowed(role, admin), [role, admin]);
-  const [route, go] = useRoute();
+  const [address, go] = useRoute();
+  const [route, query = ""] = address.split("?");
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [switching, setSwitching] = useState<string | null>(null);
@@ -180,6 +187,15 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   const groups = [...new Set(items.map((i) => i.group))];
   const Module = MODULE[page];
   const here = items.find((i) => i.id === page);
+  // A long menu folds the sections used least; the section of the open page always stays open.
+  const foldable = groups.length > 2 && items.length > 10;
+  const isOpen = (group: string) => !foldable || group === here?.group || !(folded[group] ?? (group === "Business Insights" || group === "Settings"));
+  useEffect(() => {
+    if (!drawer) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setDrawer(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [drawer]);
   return (
     <SessionContext.Provider value={session}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("page-title")?.focus(); }}>Skip to content</a>
@@ -188,6 +204,7 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
         <Button aria-expanded={drawer} aria-controls="sidebar" onClick={() => setDrawer(!drawer)}><Icon name="menuIcon" />Menu</Button>
       </div>
       <div className={"shell" + (collapsed ? " collapsed" : "")}>
+        {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
         <nav id="sidebar" className={"sidebar" + (drawer ? " open" : "")} aria-label="Main">
           <Brand />
           {me.memberships.length > 0 && (
@@ -205,9 +222,11 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
             // A section with one page of the same name is a single link; the others list their pages under the section's name.
             const single = pages.length === 1 && pages[0].label === group;
             return (
-              <div className={"nav-group" + (single ? " single" : "")} key={group} role={single ? undefined : "group"} aria-labelledby={single ? undefined : `nav-${group}`}>
-                {!single && <h2 id={`nav-${group}`}>{group}</h2>}
-                {pages.map((i) => (
+              <div className={"nav-group" + (single ? " single" : "")} key={group} role={single ? undefined : "group"} aria-label={single ? undefined : group}>
+                {!single && (foldable
+                  ? <button type="button" className="nav-head" aria-expanded={isOpen(group)} disabled={group === here?.group} onClick={() => setFolded({ ...folded, [group]: isOpen(group) })}>{group}<Icon name="expand" /></button>
+                  : <span className="nav-head">{group}</span>)}
+                {(isOpen(group) || collapsed) && pages.map((i) => (
                   <a key={i.id} className="nav-link" href={"#/" + i.id} title={collapsed ? i.label : undefined} aria-current={i.id === page ? "page" : undefined}
                     onClick={() => { go(i.id); setDrawer(false); }}><Icon name={i.id} /><span className="nav-label">{i.label}</span></a>
                 ))}
@@ -237,7 +256,7 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
             {!current && me.memberships.length > 0 && <Notice tone="info">Choose a restaurant in the menu to see its records.</Notice>}
             <Suspense fallback={<Loading />}>
               {/* Remount every page when the restaurant changes, so nothing from the previous restaurant stays on screen. */}
-              <Module key={`${current?.id ?? 0}:${page}`} route={page} />
+              <Module key={`${current?.id ?? 0}:${page}:${query}`} route={page} />
             </Suspense>
           </div>
         </main>

@@ -65,6 +65,11 @@ export function useRoute(): [string, (to: string) => void] {
   return [route, (to: string) => (window.location.hash = "/" + to)];
 }
 
+/** A value handed over in the address, such as #/assistant?ask=…, so one page can open another on the same subject. */
+export function routeParam(name: string): string {
+  return new URLSearchParams(window.location.hash.split("?")[1] ?? "").get(name)?.slice(0, 500) ?? "";
+}
+
 /** A file read as base64, for the upload endpoints. */
 export function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -73,4 +78,22 @@ export function readBase64(file: File): Promise<string> {
     reader.onerror = () => reject(new Error("The file could not be read."));
     reader.readAsDataURL(file);
   });
+}
+
+/** The current time, refreshed while the page is visible, for "12 min ago" labels. `each` runs at the same moment, for example to reload. */
+export function useNow(ms = 60_000, each?: () => void) {
+  const [now, setNow] = useState(() => Date.now());
+  const run = useRef(each);
+  useEffect(() => {
+    run.current = each;
+  });
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      setNow(Date.now());
+      run.current?.();
+    }, ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+  return now;
 }
