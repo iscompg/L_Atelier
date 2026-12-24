@@ -199,7 +199,7 @@ REGISTRY = {s.name: s for s in (
          "Use inventory for shortages, stock balances and reorder quantities.", ("inventory",),
          ("owner", "manager", "monitor"), r"\b(?:inventory|stock|shortages?|ingredients?|reorder\w*|replenish\w*|run(?:ning)? (?:low|out))\b",
          inventory_findings, ("Replenishment amounts only restore the reorder level; supplier lead times are not modelled.",),
-         ("Only ingredients below reorder level are reported.",), reports=("stock", "suppliers", "recipes")),
+         ("Only ingredients below reorder level are reported.",), reports=("stock", "suppliers", "recipes", "waste")),
     spec("kitchen", "Kitchen Agent", "Assess station capacity and pending orders blocked by stock, capacity or setup.",
          "Use kitchen for station load, free slots and blocked orders.", ("kitchen", "orders"), ("owner", "manager", "monitor"),
          r"\b(?:kitchen|stations?|slots?|capacity|bottlenecks?|blocked|grill|tandoor|line)\b|" + ORDER_STATUS.pattern,
@@ -218,7 +218,7 @@ REGISTRY = {s.name: s for s in (
          demand_findings, ("Trends and totals are historical. Forecasts cover units for at most seven days after the last record.",),
          ("No forecast is included unless one is listed; trends describe past periods only.",
           "The most recent period bucket may be partial."), demand_refine, ("forecast",),
-         ("period_sales", "sales_trend", "product_ranking", "sales_outlook")),
+         ("period_sales", "sales_trend", "product_ranking", "sales_outlook", "today_sales")),
 )}
 
 

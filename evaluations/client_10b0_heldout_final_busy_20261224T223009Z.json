@@ -1,0 +1,84 @@
+[
+ {
+  "id": "h07",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "why is food taking so long"
+  ],
+  "topics": [
+   "delay"
+  ],
+  "want": [
+   "[Oo]rder|kitchen"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "3 things are holding orders up:\n- **Order 10**: not enough Chicken.\n- **Order 11**: Dal range is full.\n- **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.\n\nOrder 3 has been open since 6:20 pm on 5 December 2026. If it is no longer needed, close it on the Orders page.\n\nHow fast each station works is not recorded, so a slow station would not show here.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 244,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 69,
+  "ok": true
+ },
+ {
+  "id": "h16",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "what if two waiters don't show up"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "waiter|staff"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Being one person below the minimum for 45 minutes would cost you about 3 finished orders. With 10 new orders an hour, about 14 of 23 orders would be finished in 2 hours, with an average wait of about 43 minutes. With the minimum staff present, about 17 of 23 orders would be finished in 2 hours, with an average wait of about 22 minutes. About 5 orders would still be stuck at the end for lack of stock or staff. Reorder Paneer, Chicken and Rice: they would end below the reorder level.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 436,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 123,
+  "ok": true
+ },
+ {
+  "id": "v03",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "what_if",
+  "turns": [
+   "short of one cook this evening"
+  ],
+  "topics": [
+   "staffing_shortage"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Being one person below the minimum for 45 minutes would cost you about 3 finished orders. With 10 new orders an hour, about 14 of 23 orders would be finished in 2 hours, with an average wait of about 43 minutes. With the minimum staff present, about 17 of 23 orders would be finished in 2 hours, with an average wait of about 22 minutes. About 5 orders would still be stuck at the end for lack of stock or staff. Reorder Paneer, Chicken and Rice: they would end below the reorder level. | Scenario read from the wording: staffing shortage.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 394,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 100,
+  "ok": true
+ }
+]

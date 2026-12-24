@@ -75,6 +75,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Goals */
+        get: operations["goals_agents_goals_get"];
+        put?: never;
+        /** Plan */
+        post: operations["plan_agents_goals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/manager": {
         parameters: {
             query?: never;
@@ -1726,12 +1744,15 @@ export interface components {
             limitations: string[];
             question: components["schemas"]["Question-Output"];
             recommendation: components["schemas"]["app__what_if__Recommendation"];
+            reference: components["schemas"]["Reference"] | null;
             /** Simulations */
             simulations: number;
             /** Skipped */
             skipped: components["schemas"]["Skipped"][];
             /** Snapshot Fingerprint */
             snapshot_fingerprint: string;
+            /** Stock */
+            stock: components["schemas"]["StockLine"][];
             /** Synthetic */
             synthetic: boolean;
         };
@@ -1800,7 +1821,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "improve" | "delay" | "overview" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized";
+            topic: "sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized";
             when: components["schemas"]["When"] | null;
         };
         /** AssistantAnswer */
@@ -2209,6 +2230,13 @@ export interface components {
              */
             status: "ok" | "degraded" | "unavailable" | "off";
         };
+        /** Concern */
+        Concern: {
+            /** Text */
+            text: string;
+            /** Urgent */
+            urgent: boolean;
+        };
         /** Conflict */
         Conflict: {
             /** Available */
@@ -2262,7 +2290,7 @@ export interface components {
             /** Scope */
             scope: string;
             /** Topics */
-            topics?: ("sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "improve" | "delay" | "overview" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized")[];
+            topics?: ("sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized")[];
             when?: components["schemas"]["When"] | null;
         };
         /** Credentials */
@@ -2547,6 +2575,65 @@ export interface components {
             training_ms: number | null;
             /** Validation */
             validation: components["schemas"]["app__forecasting__Metrics"][];
+        };
+        /** GoalCard */
+        GoalCard: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "tonight" | "tomorrow" | "delays" | "low_stock" | "weekend" | "staff" | "business" | "waste";
+            /** Question */
+            question: string;
+            /** Title */
+            title: string;
+        };
+        /** GoalPlan */
+        GoalPlan: {
+            /** Agent Trace */
+            agent_trace: components["schemas"]["TimedEvent"][];
+            /** Choices */
+            choices: components["schemas"]["GoalCard"][];
+            /** Concerns */
+            concerns: components["schemas"]["Concern"][];
+            /** Departments */
+            departments: string[];
+            /** Evidence */
+            evidence: components["schemas"]["Evidence"][];
+            /** Goal */
+            goal: ("tonight" | "tomorrow" | "delays" | "low_stock" | "weekend" | "staff" | "business" | "waste") | null;
+            /** Limitations */
+            limitations: string[];
+            /**
+             * Orders
+             * @default false
+             */
+            orders: boolean;
+            /** Reply */
+            reply: string;
+            /** Situation */
+            situation: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "clarify" | "unauthorized";
+            /** Steps */
+            steps: components["schemas"]["Step"][];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Unknown */
+            unknown: string[];
+        };
+        /** GoalRequest */
+        GoalRequest: {
+            /** Goal */
+            goal?: ("tonight" | "tomorrow" | "delays" | "low_stock" | "weekend" | "staff" | "business" | "waste") | null;
+            /** Message */
+            message?: string | null;
         };
         /** Grant */
         Grant: {
@@ -2974,7 +3061,7 @@ export interface components {
              * @default current
              * @enum {string}
              */
-            preset: "current" | "normal" | "peak_demand" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
+            preset: "current" | "normal" | "low_demand" | "peak_demand" | "ingredient_out" | "supplier_delay" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
             /**
              * Priority
              * @default completed
@@ -3023,7 +3110,7 @@ export interface components {
              * @default current
              * @enum {string}
              */
-            preset: "current" | "normal" | "peak_demand" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
+            preset: "current" | "normal" | "low_demand" | "peak_demand" | "ingredient_out" | "supplier_delay" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
             /**
              * Priority
              * @default completed
@@ -3072,6 +3159,22 @@ export interface components {
             roles?: string[];
             /** Stations */
             stations?: string[];
+        };
+        /**
+         * Reference
+         * @description What the scenario is compared with: an ordinary period, or the same orders without the change.
+         */
+        Reference: {
+            /** Description */
+            description: string;
+            /** Differences */
+            differences: components["schemas"]["Difference"][];
+            /** Summary */
+            summary: {
+                [key: string]: components["schemas"]["Spread"] | null;
+            };
+            /** Title */
+            title: string;
         };
         /** Replay */
         Replay: {
@@ -3238,11 +3341,8 @@ export interface components {
         "Scenario-Input": {
             /** Arrivals */
             arrivals?: components["schemas"]["Arrival"][];
-            /**
-             * Arrivals Per Hour
-             * @default 0
-             */
-            arrivals_per_hour: number;
+            /** Arrivals Per Hour */
+            arrivals_per_hour?: number | null;
             /** Capacity */
             capacity?: {
                 [key: string]: number;
@@ -3300,11 +3400,8 @@ export interface components {
         "Scenario-Output": {
             /** Arrivals */
             arrivals: components["schemas"]["Arrival"][];
-            /**
-             * Arrivals Per Hour
-             * @default 0
-             */
-            arrivals_per_hour: number;
+            /** Arrivals Per Hour */
+            arrivals_per_hour: number | null;
             /** Capacity */
             capacity: {
                 [key: string]: number;
@@ -3440,7 +3537,7 @@ export interface components {
              * Preset
              * @enum {string}
              */
-            preset: "current" | "normal" | "peak_demand" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
+            preset: "current" | "normal" | "low_demand" | "peak_demand" | "ingredient_out" | "supplier_delay" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
             /** Results */
             results: components["schemas"]["PolicyResult"][];
             scenario: components["schemas"]["Scenario-Output"];
@@ -3464,7 +3561,7 @@ export interface components {
              * @default current
              * @enum {string}
              */
-            preset: "current" | "normal" | "peak_demand" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
+            preset: "current" | "normal" | "low_demand" | "peak_demand" | "ingredient_out" | "supplier_delay" | "inventory_shortage" | "kitchen_bottleneck" | "staffing_shortage" | "combined";
             scenario?: components["schemas"]["Scenario-Input"];
             /**
              * Seeds
@@ -3701,6 +3798,42 @@ export interface components {
              */
             status: "preparing" | "completed" | "cancelled";
         };
+        /** Step */
+        Step: {
+            /** Action */
+            action: string;
+            /**
+             * Approval
+             * @default You decide and do this yourself; nothing is carried out for you.
+             */
+            approval: string;
+            /** Benefit */
+            benefit: string | null;
+            /** Page */
+            page: string | null;
+            /** Why */
+            why: string;
+        };
+        /**
+         * StockLine
+         * @description Average over the simulated runs with no change in working practice.
+         */
+        StockLine: {
+            /** Below Reorder Level */
+            below_reorder_level: boolean;
+            /** End */
+            end: number;
+            /** Ingredient */
+            ingredient: string;
+            /** Reorder Level */
+            reorder_level: number;
+            /** Unit */
+            unit: string;
+            /** Used */
+            used: number;
+            /** Used Reference */
+            used_reference: number | null;
+        };
         /** StockUse */
         StockUse: {
             /** Below Reorder Level */
@@ -3820,6 +3953,8 @@ export interface components {
         /** WhatIfAnswer */
         WhatIfAnswer: {
             analysis: components["schemas"]["Analysis"] | null;
+            /** Choices */
+            choices: string[];
             /** Interpretation */
             interpretation: string[];
             /** Reply */
@@ -3828,7 +3963,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "analysed" | "unauthorized";
+            status: "analysed" | "clarify" | "unauthorized";
         };
         /** WhatIfRequest */
         WhatIfRequest: {
@@ -4324,6 +4459,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CollaborationAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    goals_agents_goals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalCard"][];
+                };
+            };
+        };
+    };
+    plan_agents_goals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalPlan"];
                 };
             };
             /** @description Validation Error */

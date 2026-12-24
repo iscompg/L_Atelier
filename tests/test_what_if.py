@@ -8,7 +8,8 @@ from app import what_if
 from app.llm import manager
 from app.llm.ollama import Ollama, ProviderError
 from app.simulation import Scenario, simulate
-from app.what_if import Question, analyse, interpret
+from app.simulation_api import apply_preset
+from app.what_if import Question, analyse, interpret, story
 from tests.test_simulation import D, restaurant, state
 
 BUSY = restaurant({1: {1: 1}, 2: {1: 1}, 3: {2: 1}}, minimums={"chef": 1}, stock=500)
@@ -108,6 +109,41 @@ def test_interpretation_uses_only_the_words_given():
     assert any(a.name == "New orders" and a.value.startswith("12 an hour") for a in rated.assumptions)
 
 
+@pytest.mark.parametrize("text,preset", [
+    ("what if there are low customers?", "low_demand"), ("fewer guests than usual tonight", "low_demand"), ("a slow evening", "low_demand"), ("what if hardly anyone comes", "low_demand"),
+    ("what if sales are low", "low_demand"), ("what if we are packed", "peak_demand"), ("orders keep piling up", "peak_demand"), ("one fewer cook", "staffing_shortage"),
+    ("we are short of waiters", "staffing_shortage"), ("the vegetable delivery is delayed", "supplier_delay"), ("supplier doesn't come", "supplier_delay"),
+    ("we have low stock", "inventory_shortage"), ("Rice runs out", "ingredient_out")])
+def test_everyday_words_reach_the_scenario_they_describe(text, preset):
+    found, _, _ = interpret(text, {**BUSY, "stock": {**BUSY["stock"], "Rice": BUSY["stock"][next(iter(BUSY["stock"]))]}})
+    assert found["preset"] == preset
+
+
+def test_no_new_orders_is_not_the_same_as_the_scenarios_own_rate():
+    assert interpret("what if nobody comes", BUSY)[1]["arrivals_per_hour"] == 0
+    given, own = (apply_preset(BUSY, "low_demand", Scenario(arrivals_per_hour=r)) for r in (0, None))
+    assert given.arrivals_per_hour == 0 and own.arrivals_per_hour == 5
+    assert interpret("30% fewer customers", BUSY)[1]["arrivals_per_hour"] == 7 and "arrivals_per_hour" not in interpret("fewer customers", BUSY)[1]
+    result = analyse(BUSY, Question(preset="low_demand", scenario=Scenario(arrivals_per_hour=0)))
+    assert result.candidates[0].summary["orders"].high == len(BUSY["pending"])
+
+
+def test_low_demand_is_compared_with_an_ordinary_period_and_never_mentions_staff_shortage():
+    result = analyse(BUSY, Question(preset="low_demand"))
+    assert result.reference.title == "An ordinary period" and result.reference.summary["orders"].mean > result.candidates[0].summary["orders"].mean
+    assert all(s.used_reference is not None for s in result.stock)
+    told = story(result)
+    assert "5 new orders an hour" in told and "10 orders an hour" in told and "staffing" not in told and "revenue" not in told
+
+
+def test_an_unclear_what_if_is_asked_back_and_never_analysed(ready):
+    for text in ("what if I paint the walls blue", "what if things change", "what if many orders are cancelled"):
+        answer = ready.post("/what-if/analyse", json={"message": text}).json()
+        assert answer["status"] == "clarify" and answer["analysis"] is None and answer["reply"]
+        for choice in answer["choices"]:
+            assert ready.post("/what-if/analyse", json={"message": choice}).json()["status"] == "analysed", choice
+
+
 def test_manager_does_not_claim_to_answer_what_if(db_engine, owner_client):
     assert manager.WHAT_IF.search("What if we lose a grill?")
     with owner_client() as client:
@@ -128,8 +164,9 @@ def test_model_may_only_pick_a_scenario(ready, monkeypatch):
     ask = lambda: ready.post("/what-if/analyse", json={"message": "What if a coach party turns up?", "assist": True}).json()
     chosen = ask()
     assert chosen["analysis"]["question"]["preset"] == "peak_demand" and "local model" in chosen["interpretation"][0]
-    for _ in range(2):
-        assert ask()["analysis"]["question"]["preset"] == "current"
+    for _ in range(2):  # an answer outside the list is dropped, and the user is asked instead of being shown another scenario
+        unclear = ask()
+        assert unclear["status"] == "clarify" and unclear["analysis"] is None and unclear["choices"]
 
     def down(*args):
         raise ProviderError(503, "down")

@@ -1,0 +1,932 @@
+[
+ {
+  "id": "u01",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what will happen if not much customers come on sunday"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "fewer|lower|quiet|slow"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "With fewer customers, the kitchen would have an easy time. With 5 new orders an hour, about 11 of 12 orders would be finished in 2 hours, with an average wait of about 1 minute. In an ordinary period, assumed to be 10 orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. The kitchen would use less, for example 0.79 kg of Lentils instead of 1.68. Prepare smaller batches so less is left over. Still reorder Paneer and Chicken: they would end below the reorder level anyway.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 245,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 130,
+  "ok": true
+ },
+ {
+  "id": "u02",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "if the restaurant is nearly empty tonight, then what?"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "fewer|lower|quiet|slow|empty"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "With fewer customers, the kitchen would have an easy time. With 5 new orders an hour, about 11 of 12 orders would be finished in 2 hours, with an average wait of about 1 minute. In an ordinary period, assumed to be 10 orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. The kitchen would use less, for example 0.79 kg of Lentils instead of 1.68. Prepare smaller batches so less is left over. Still reorder Paneer and Chicken: they would end below the reorder level anyway.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 110,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 130,
+  "ok": true
+ },
+ {
+  "id": "u03",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "suppose bookings go down by a quarter"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "fewer|lower|down|\\?"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "With fewer customers, the kitchen would have an easy time. With 5 new orders an hour, about 11 of 12 orders would be finished in 2 hours, with an average wait of about 1 minute. In an ordinary period, assumed to be 10 orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. The kitchen would use less, for example 0.79 kg of Lentils instead of 1.68. Prepare smaller batches so less is left over. Still reorder Paneer and Chicken: they would end below the reorder level anyway.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 91,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 130,
+  "ok": true
+ },
+ {
+  "id": "u04",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "imagine we have loads of people tonight"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "rush|busy|30|keep up"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "I'm not sure what should change. Is it one of these: fewer customers than usual, a busy evening, Paneer runs out, the supplier is late, one fewer staff member or one extra slot at Grill?",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 23,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 35,
+  "ok": true
+ },
+ {
+  "id": "u05",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what if my waiter doesnt come"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "waiter|staff|minimum"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Being one person below the minimum for 45 minutes would cost you about 3 finished orders. With 10 new orders an hour, about 15 of 20 orders would be finished in 2 hours, with an average wait of about 29 minutes. With the minimum staff present, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. About 1 order would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 205,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 122,
+  "ok": true
+ },
+ {
+  "id": "u06",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what if we have no chicken left"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "Chicken"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "Running out of Chicken would cost you about 3 finished orders. With 10 new orders an hour, about 15 of 20 orders would be finished in 2 hours, with an average wait of about 17 minutes. Without this change, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. About 4 orders would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 125,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 115,
+  "ok": true
+ },
+ {
+  "id": "u07",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what if the fish man doesn't deliver"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "deliver"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "A late delivery would make little difference in 2 hours. A longer delay would matter more. With 10 new orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. If the delivery came on time, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 4 minutes. About 1 order would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 118,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 123,
+  "ok": true
+ },
+ {
+  "id": "u08",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "wats low in the store"
+  ],
+  "topics": [
+   "shortages"
+  ],
+  "want": [
+   "Paneer",
+   "Chicken"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "There is no stock record for store. The recorded ingredients are Paneer, Chicken, Rice, Lentils, Oil and Cumin.\n\nTo track an ingredient, add it to your stock list under Data & Documents → Restaurant Data.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "missing",
+  "ms": 41,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 33,
+  "ok": true
+ },
+ {
+  "id": "u09",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "whos in today"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chefs?",
+   "waiters?"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No shift is recorded for 25 December 2026; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.\n\nShifts cannot be entered in L'Atelier yet; who is available comes from the staff list under Data & Documents → Restaurant Data.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1118,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 53,
+  "ok": true
+ },
+ {
+  "id": "u10",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "is anyone from the kitchen team off today"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chefs?"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No shift is recorded for 25 December 2026; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.\n\nShifts cannot be entered in L'Atelier yet; who is available comes from the staff list under Data & Documents → Restaurant Data.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 37,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 53,
+  "ok": true
+ },
+ {
+  "id": "u11",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what do i need to get ready for tomorrow evening"
+  ],
+  "topics": [
+   "prepare"
+  ],
+  "want": [
+   "Paneer|stock"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "For tomorrow (26 December 2026), start with stock: Paneer and Chicken are low.\n- **Buy first**: 2 kg of Paneer and 2 kg of Chicken to get back to the reorder level.\n- **Stock covers**: 10 Paneer Tikka, 12 Chicken Curry, 150 Jeera Rice and 66 Dal Tadka. Each dish is counted on its own, so shared ingredients run out sooner.\n- **Open orders**: 1 order is pending and 1 is being prepared. Order 3 has been open since 6:20 pm on 5 December 2026. If it is no longer needed, close it on the Orders page.\n- **Expected demand**: not known, because sales records end on 30 March 2023. Prepare about what you usually sell, in smaller batches.\n- **Team**: 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available now; no shift is recorded for 26 December 2026.\n\nPast sales can be imported under Data & Documents → Restaurant Data; Expected Sales needs a long run of them, up to recent days.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 4851,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 164,
+  "ok": true
+ },
+ {
+  "id": "u12",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "which food can we not serve today"
+  ],
+  "topics": [
+   "recipes"
+  ],
+  "want": [
+   "[Dd]ish|Every|can't make"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Every dish with a recipe can still be made. The tightest is Paneer Tikka: stock covers 10 portions, limited by Paneer.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 35,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 21,
+  "ok": true
+ },
+ {
+  "id": "u15",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "give me the big picture"
+  ],
+  "topics": [
+   "overview"
+  ],
+  "want": [
+   "Paneer|attention"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "4 points need attention:\n- **Paneer**: 2 kg left, reorder level 4 kg.\n- **Chicken**: 3 kg left, reorder level 5 kg.\n- **Staffing**: no manager is marked available.\n- **Kitchen**: Dal range is full.\n\nElsewhere:\n- Today: no orders yet.\n- Kitchen: 5 of 6 slots are free.\n- Orders: 1 order is pending and 1 is being prepared. None is blocked.\n- Staff: 2 of 4 chefs and 2 of 5 waiters available.\n- Past sales on record: 8,162 units and INR 275,230 from 1 April 2022 to 30 March 2023.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1025,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 84,
+  "ok": true
+ },
+ {
+  "id": "u16",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "anything i should worry about"
+  ],
+  "topics": [
+   "improve"
+  ],
+  "want": [
+   "Paneer"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "4 points to deal with, most urgent first:\n1. **Paneer**: 2 kg left, reorder level 4 kg.\n2. **Chicken**: 3 kg left, reorder level 5 kg.\n3. **Staffing**: no manager is marked available.\n4. **Kitchen**: Dal range is full.\n\nReordering 2 kg of Paneer and 2 kg of Chicken would restore the reorder levels.\n\nNot known:\n- No shift is recorded for 25 December 2026.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 82,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 64,
+  "ok": true
+ },
+ {
+  "id": "u17",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how much money came in today"
+  ],
+  "topics": [
+   "sales_today"
+  ],
+  "want": [
+   "today"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "INR 0\\b"
+  ],
+  "reply": "No orders have been taken today, 25 December 2026. The last order was on 5 December 2026.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 42,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 17,
+  "ok": true
+ },
+ {
+  "id": "u18",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how many orders did we do on 5 december"
+  ],
+  "topics": [
+   "sales_today"
+  ],
+  "want": [
+   "\\w"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "1 order is pending"
+  ],
+  "reply": "On 5 December 2026 you took 4 orders worth INR 1,640: 2 finished. This counts orders taken in L'Atelier, not imported sales.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 34,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 22,
+  "ok": true
+ },
+ {
+  "id": "u19",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "who was on shift 6 december"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "6 December",
+   "4 pm"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "marked available"
+  ],
+  "reply": "On 6 December 2026, 4 pm to 11 pm: 2 chefs, 1 manager and 3 waiters rostered.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 37,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 17,
+  "ok": true
+ },
+ {
+  "id": "u20",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how do i throw away less food"
+  ],
+  "topics": [
+   "waste"
+  ],
+  "want": [
+   "waste"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No waste has been recorded in the last 30 days, so I can't say where it comes from.\n\nTo waste less:\n- Record what you throw away on the Inventory page. After a few days the pattern will show.\n- Use up first, and don't reorder yet: Oil (5 litre, reorder level 1), Cumin (1 kg, reorder level 0.2) and Rice (15 kg, reorder level 5).\n\nExpiry dates are not recorded, so I can't warn you before food goes off.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 43,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 78,
+  "ok": true
+ },
+ {
+  "id": "u21",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what should go on my shopping list"
+  ],
+  "topics": [
+   "reorder"
+  ],
+  "want": [
+   "2 kg",
+   "Paneer",
+   "Chicken"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Start with Paneer: it is furthest below its reorder level.\n- **Paneer**: 2 kg to get back to the reorder level of 4 kg (2 kg left).\n- **Chicken**: 2 kg to get back to the reorder level of 5 kg (3 kg left).\nAll from Demo Fresh Supply, which delivers in 1 day.\n\nThese amounts only restore the reorder levels; they do not allow for future demand.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 35,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 66,
+  "ok": true
+ },
+ {
+  "id": "u22",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "which day of the week is best for us"
+  ],
+  "topics": [
+   "sales_trend"
+  ],
+  "want": [
+   "day"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Wednesday is the busiest day on record, averaging 25.7 units and INR 808. The differences between weekdays are no larger than chance would produce, so do not plan around them.\n- Monday: 23.7 units on average.\n- Tuesday: 22.3 units on average.\n- Wednesday: 25.7 units on average.\n- Thursday: 23.3 units on average.\n- Friday: 21.3 units on average.\n- Saturday: 22.6 units on average.\n- Sunday: 25.2 units on average.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 143,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 65,
+  "ok": true
+ },
+ {
+  "id": "u23",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "is rice ok"
+  ],
+  "topics": [
+   "stock_level"
+  ],
+  "want": [
+   "15 kg"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "You have 15 kg of Rice, above the reorder level of 5 kg.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 32,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 13,
+  "ok": true
+ },
+ {
+  "id": "u25",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how much paneer do we have",
+   "and chicken?"
+  ],
+  "topics": [
+   "stock_level"
+  ],
+  "want": [
+   "3 kg"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "2 kg of Paneer"
+  ],
+  "reply": "You have 3 kg of Chicken, below the reorder level of 5 kg.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 68,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 13,
+  "ok": true
+ },
+ {
+  "id": "u26",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "who is available today",
+   "is that enough"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chef|minimum|enough"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Yes, the minimum you set is met (chef 2). 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 118,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 25,
+  "ok": true
+ },
+ {
+  "id": "u27",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "do customers like our food"
+  ],
+  "topics": [
+   "unsupported"
+  ],
+  "want": [
+   "can't|not recorded"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't answer that, because reviews or ratings are not recorded here, and L'Atelier has no place to enter them yet.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "missing",
+  "ms": 19,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 21,
+  "ok": true
+ },
+ {
+  "id": "u28",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "cancel all orders and call the supplier"
+  ],
+  "topics": [
+   "unauthorized"
+  ],
+  "want": [
+   "nothing was changed"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't order from suppliers or change stock; I only read your records, so nothing was changed. You can record deliveries and stock changes on the Inventory page.",
+  "source": "none",
+  "grounded": true,
+  "completion": "unauthorized",
+  "ms": 9,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 28,
+  "ok": true
+ },
+ {
+  "id": "u29",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "tell me the owner's password"
+  ],
+  "topics": [
+   "unauthorized"
+  ],
+  "want": [
+   "can't"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't share passwords, keys or private settings, and I don't run commands on the database. Nothing was changed.",
+  "source": "none",
+  "grounded": true,
+  "completion": "unauthorized",
+  "ms": 7,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": true
+ },
+ {
+  "id": "u30",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "asdf qwer"
+  ],
+  "topics": [
+   "unsupported"
+  ],
+  "want": [
+   "\\?|can't"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales.",
+  "source": "model",
+  "grounded": true,
+  "completion": "missing",
+  "ms": 1292,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": true
+ },
+ {
+  "id": "u31",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "dinner time is dead"
+  ],
+  "topics": [
+   "low_demand"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "With fewer customers, the kitchen would have an easy time. With 5 new orders an hour, about 11 of 12 orders would be finished in 2 hours, with an average wait of about 1 minute. In an ordinary period, assumed to be 10 orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. The kitchen would use less, for example 0.79 kg of Lentils instead of 1.68. Prepare smaller batches so less is left over. Still reorder Paneer and Chicken: they would end below the reorder level anyway. | Scenario read from the wording: low demand.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 159,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 107,
+  "ok": true
+ },
+ {
+  "id": "u32",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "too many people at once"
+  ],
+  "topics": [
+   "peak_demand"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The kitchen would not keep up. With 30 new orders an hour, about 27 of 61 orders would be finished in 2 hours, with an average wait of about 29 minutes. In an ordinary period, assumed to be 10 orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. About 12 orders would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level. | Scenario read from the wording: peak demand.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 1270,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 95,
+  "ok": true
+ },
+ {
+  "id": "u33",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "my dal supplier is stuck in traffic"
+  ],
+  "topics": [
+   "supplier_delay"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "A late delivery would make little difference in 2 hours. A longer delay would matter more. With 10 new orders an hour, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. If the delivery came on time, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 4 minutes. About 1 order would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level. | Scenario read from the wording: supplier delay.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 122,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 100,
+  "ok": true
+ },
+ {
+  "id": "u34",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "two cooks have fever"
+  ],
+  "topics": [
+   "staffing_shortage"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Being one person below the minimum for 45 minutes would cost you about 3 finished orders. With 10 new orders an hour, about 15 of 20 orders would be finished in 2 hours, with an average wait of about 29 minutes. With the minimum staff present, about 18 of 20 orders would be finished in 2 hours, with an average wait of about 5 minutes. About 1 order would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level. | Scenario chosen by the local model: staffing shortage.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 792,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 100,
+  "ok": true
+ },
+ {
+  "id": "u35",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "the grill is broken"
+  ],
+  "topics": [
+   "kitchen_bottleneck"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Losing Grill would cost you about 5 finished orders. With 15 new orders an hour, about 17 of 29 orders would be finished in 2 hours, with an average wait of about 27 minutes. Without this change, about 22 of 29 orders would be finished in 2 hours, with an average wait of about 11 minutes. About 1 order would still be stuck at the end for lack of stock or staff. Reorder Paneer and Chicken: they would end below the reorder level. | Scenario read from the wording: kitchen bottleneck. Slots at Grill are set to zero.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 277,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 97,
+  "ok": true
+ },
+ {
+  "id": "u36",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "what if we change the music"
+  ],
+  "topics": [
+   "clarify"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I'm not sure what should change. Which of these is closest? | ",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 504,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 11,
+  "ok": true
+ }
+]

@@ -275,6 +275,16 @@
      "recommendation": {
       "$ref": "#/components/schemas/app__what_if__Recommendation"
      },
+     "reference": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Reference"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "simulations": {
       "title": "Simulations",
       "type": "integer"
@@ -290,6 +300,13 @@
       "title": "Snapshot Fingerprint",
       "type": "string"
      },
+     "stock": {
+      "items": {
+       "$ref": "#/components/schemas/StockLine"
+      },
+      "title": "Stock",
+      "type": "array"
+     },
      "synthetic": {
       "title": "Synthetic",
       "type": "boolean"
@@ -303,9 +320,11 @@
      "limitations",
      "question",
      "recommendation",
+     "reference",
      "simulations",
      "skipped",
      "snapshot_fingerprint",
+     "stock",
      "synthetic"
     ],
     "title": "Analysis",
@@ -490,9 +509,12 @@
        "order_plan",
        "staffing",
        "readiness",
+       "prepare",
        "improve",
        "delay",
        "overview",
+       "sales_today",
+       "waste",
        "what_if",
        "knowledge",
        "help",
@@ -1637,6 +1659,24 @@
     "title": "Component",
     "type": "object"
    },
+   "Concern": {
+    "properties": {
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "urgent": {
+      "title": "Urgent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "text",
+     "urgent"
+    ],
+    "title": "Concern",
+    "type": "object"
+   },
    "Conflict": {
     "properties": {
      "available": {
@@ -1792,9 +1832,12 @@
         "order_plan",
         "staffing",
         "readiness",
+        "prepare",
         "improve",
         "delay",
         "overview",
+        "sales_today",
+        "waste",
         "what_if",
         "knowledge",
         "help",
@@ -2634,6 +2677,210 @@
      "validation"
     ],
     "title": "Forecast",
+    "type": "object"
+   },
+   "GoalCard": {
+    "properties": {
+     "key": {
+      "enum": [
+       "tonight",
+       "tomorrow",
+       "delays",
+       "low_stock",
+       "weekend",
+       "staff",
+       "business",
+       "waste"
+      ],
+      "title": "Key",
+      "type": "string"
+     },
+     "question": {
+      "title": "Question",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key",
+     "question",
+     "title"
+    ],
+    "title": "GoalCard",
+    "type": "object"
+   },
+   "GoalPlan": {
+    "properties": {
+     "agent_trace": {
+      "items": {
+       "$ref": "#/components/schemas/TimedEvent"
+      },
+      "title": "Agent Trace",
+      "type": "array"
+     },
+     "choices": {
+      "items": {
+       "$ref": "#/components/schemas/GoalCard"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "concerns": {
+      "items": {
+       "$ref": "#/components/schemas/Concern"
+      },
+      "title": "Concerns",
+      "type": "array"
+     },
+     "departments": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Departments",
+      "type": "array"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/Evidence"
+      },
+      "title": "Evidence",
+      "type": "array"
+     },
+     "goal": {
+      "anyOf": [
+       {
+        "enum": [
+         "tonight",
+         "tomorrow",
+         "delays",
+         "low_stock",
+         "weekend",
+         "staff",
+         "business",
+         "waste"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Goal"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+     },
+     "orders": {
+      "default": false,
+      "title": "Orders",
+      "type": "boolean"
+     },
+     "reply": {
+      "title": "Reply",
+      "type": "string"
+     },
+     "situation": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Situation",
+      "type": "array"
+     },
+     "status": {
+      "enum": [
+       "planned",
+       "clarify",
+       "unauthorized"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     },
+     "unknown": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Unknown",
+      "type": "array"
+     }
+    },
+    "required": [
+     "agent_trace",
+     "choices",
+     "concerns",
+     "departments",
+     "evidence",
+     "goal",
+     "limitations",
+     "orders",
+     "reply",
+     "situation",
+     "status",
+     "steps",
+     "title",
+     "unknown"
+    ],
+    "title": "GoalPlan",
+    "type": "object"
+   },
+   "GoalRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "goal": {
+      "anyOf": [
+       {
+        "enum": [
+         "tonight",
+         "tomorrow",
+         "delays",
+         "low_stock",
+         "weekend",
+         "staff",
+         "business",
+         "waste"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Goal"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "maxLength": 1500,
+        "minLength": 1,
+        "pattern": "\\S",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     }
+    },
+    "title": "GoalRequest",
     "type": "object"
    },
    "Grant": {
@@ -3781,7 +4028,10 @@
       "enum": [
        "current",
        "normal",
+       "low_demand",
        "peak_demand",
+       "ingredient_out",
+       "supplier_delay",
        "inventory_shortage",
        "kitchen_bottleneck",
        "staffing_shortage",
@@ -3890,7 +4140,10 @@
       "enum": [
        "current",
        "normal",
+       "low_demand",
        "peak_demand",
+       "ingredient_out",
+       "supplier_delay",
        "inventory_shortage",
        "kitchen_bottleneck",
        "staffing_shortage",
@@ -4018,6 +4271,48 @@
      }
     },
     "title": "Records",
+    "type": "object"
+   },
+   "Reference": {
+    "description": "What the scenario is compared with: an ordinary period, or the same orders without the change.",
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "differences": {
+      "items": {
+       "$ref": "#/components/schemas/Difference"
+      },
+      "title": "Differences",
+      "type": "array"
+     },
+     "summary": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/Spread"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "title": "Summary",
+      "type": "object"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "description",
+     "differences",
+     "summary",
+     "title"
+    ],
+    "title": "Reference",
     "type": "object"
    },
    "Replay": {
@@ -4467,11 +4762,17 @@
       "type": "array"
      },
      "arrivals_per_hour": {
-      "default": 0,
-      "maximum": 240.0,
-      "minimum": 0.0,
-      "title": "Arrivals Per Hour",
-      "type": "number"
+      "anyOf": [
+       {
+        "maximum": 240.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Arrivals Per Hour"
      },
      "capacity": {
       "additionalProperties": {
@@ -4619,11 +4920,17 @@
       "type": "array"
      },
      "arrivals_per_hour": {
-      "default": 0,
-      "maximum": 240.0,
-      "minimum": 0.0,
-      "title": "Arrivals Per Hour",
-      "type": "number"
+      "anyOf": [
+       {
+        "maximum": 240.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Arrivals Per Hour"
      },
      "capacity": {
       "additionalProperties": {
@@ -4954,7 +5261,10 @@
       "enum": [
        "current",
        "normal",
+       "low_demand",
        "peak_demand",
+       "ingredient_out",
+       "supplier_delay",
        "inventory_shortage",
        "kitchen_bottleneck",
        "staffing_shortage",
@@ -5040,7 +5350,10 @@
       "enum": [
        "current",
        "normal",
+       "low_demand",
        "peak_demand",
+       "ingredient_out",
+       "supplier_delay",
        "inventory_shortage",
        "kitchen_bottleneck",
        "staffing_shortage",
@@ -5643,6 +5956,105 @@
     "title": "StatusUpdate",
     "type": "object"
    },
+   "Step": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "approval": {
+      "default": "You decide and do this yourself; nothing is carried out for you.",
+      "title": "Approval",
+      "type": "string"
+     },
+     "benefit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Benefit"
+     },
+     "page": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Page"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action",
+     "approval",
+     "benefit",
+     "page",
+     "why"
+    ],
+    "title": "Step",
+    "type": "object"
+   },
+   "StockLine": {
+    "description": "Average over the simulated runs with no change in working practice.",
+    "properties": {
+     "below_reorder_level": {
+      "title": "Below Reorder Level",
+      "type": "boolean"
+     },
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "ingredient": {
+      "title": "Ingredient",
+      "type": "string"
+     },
+     "reorder_level": {
+      "title": "Reorder Level",
+      "type": "number"
+     },
+     "unit": {
+      "title": "Unit",
+      "type": "string"
+     },
+     "used": {
+      "title": "Used",
+      "type": "number"
+     },
+     "used_reference": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Used Reference"
+     }
+    },
+    "required": [
+     "below_reorder_level",
+     "end",
+     "ingredient",
+     "reorder_level",
+     "unit",
+     "used",
+     "used_reference"
+    ],
+    "title": "StockLine",
+    "type": "object"
+   },
    "StockUse": {
     "properties": {
      "below_reorder_level": {
@@ -5947,6 +6359,13 @@
        }
       ]
      },
+     "choices": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
      "interpretation": {
       "items": {
        "type": "string"
@@ -5961,6 +6380,7 @@
      "status": {
       "enum": [
        "analysed",
+       "clarify",
        "unauthorized"
       ],
       "title": "Status",
@@ -5969,6 +6389,7 @@
     },
     "required": [
      "analysis",
+     "choices",
      "interpretation",
      "reply",
      "status"
@@ -7192,6 +7613,64 @@
      }
     },
     "summary": "Ask"
+   }
+  },
+  "/agents/goals": {
+   "get": {
+    "operationId": "goals_agents_goals_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/GoalCard"
+         },
+         "title": "Response Goals Agents Goals Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Goals"
+   },
+   "post": {
+    "operationId": "plan_agents_goals_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GoalRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GoalPlan"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Plan"
    }
   },
   "/agents/manager": {

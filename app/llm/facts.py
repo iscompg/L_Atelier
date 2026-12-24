@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import analytics_service as reports, forecasting
 from app.llm.answers import Answer, Evidence, Fact, Recommendation, synthesize
+from app.observed import VALID
 from app.llm.planning import allocate, build_plan, number, read_records, work_item
 
 OPS = ("Synthetic demo", "Restaurant operations")
@@ -19,6 +20,7 @@ SALES = ("Historical Balaji sales (all dates)", "Restaurant sales (all dates)")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 TREND_ROWS = 12
 GAP_DAYS = 3
+WASTE_DAYS = 30
 
 
 class Args(BaseModel):
@@ -55,6 +57,19 @@ class Outlook(Args):
 class Cover(Named):
     day: date | None = None  # shifts are checked from this date to `end`
     end: date | None = None
+
+
+def clock(value):
+    """4 pm, 4:30 pm"""
+    return f"{value.hour % 12 or 12}{f':{value:%M}' if value.minute else ''} {'am' if value.hour < 12 else 'pm'}"
+
+
+def named_day(value):
+    return f"{value.day} {value:%B %Y}"
+
+
+class OneDay(Args):
+    day: date | None = None
 
 
 class Report:
@@ -164,6 +179,11 @@ def order_queue(state, args):
         out.add("blocked", str(r["order_id"]), f"Order {r['order_id']} is blocked ({reason}): {r['resource']}.", reason=r["reason"], resource=r["resource"])
     if not blocked:
         out.add("no_blocked", "all", "No pending orders are currently flagged as blocked.")
+    if first := conn.exec_driver_sql(f"""SELECT o.id,o.created_at::timestamptz AT TIME ZONE '{forecasting.TIMEZONE}' AS at,extract(epoch FROM now()-o.created_at::timestamptz)/60 AS minutes
+            FROM orders o WHERE o.status='pending' AND {VALID} ORDER BY o.created_at::timestamptz,o.id LIMIT 1""").first():
+        waited, since = max(int(first.minutes), 0), f"{clock(first.at)} on {named_day(first.at)}"
+        long = f"{waited} minutes" if waited < 120 else f"{waited // 60} hours" if waited < 2880 else f"{waited // 1440} days"
+        out.add("oldest", str(first.id), f"Order {first.id} has waited the longest: it came in at {since}, {long} ago.", since=since, long=long, minutes=waited)
     items = [work_item(records, f"order:{o}", f"Order {o}", lines) for o, lines in sorted(records["pending"].items())]
     if items:
         plan = build_plan(records, items, allocate(records, items, "most_orders"), "queue", "")
@@ -202,8 +222,8 @@ def staff_cover(state, args):
         last = max((x.b for x in shifts), default=None)
         out.add("no_shift", "all", f"No shift is recorded for {day}{'' if end == day else f' to {end}'}." + (f" The last recorded shift ended on {last.date()}." if last and last.date() < day else ""),
                 day=day, end=end, last=last.date() if last else None)
-    for x in on_day or shifts:
-        out.add("shift", x.role, f"On {x.a.date()} from {x.a:%H:%M} to {x.b:%H:%M}: {x.n} {x.role} rostered.", day=x.a.date(), start=f"{x.a:%H:%M}", end=f"{x.b:%H:%M}", count=x.n)
+    for x in on_day:  # only the days asked about: shifts of other days say nothing about who is available then
+        out.add("shift", x.role, f"On {named_day(x.a)} from {clock(x.a)} to {clock(x.b)}: {x.n} {x.role} rostered.", day=x.a.date(), start=clock(x.a), end=clock(x.b), count=x.n)
     return out.answer(bool(rows))
 
 
@@ -327,6 +347,36 @@ def sales_outlook(state, args):
     return out.answer(bool(out.facts))
 
 
+def today_sales(state, args):
+    """Orders taken through the app on one day (today unless given), valued at the prices saved with each order. Cancelled orders are counted apart."""
+    out, today = Report(state, OPS), args.day or forecasting.local_today()
+    local = f"(o.created_at::timestamptz AT TIME ZONE '{forecasting.TIMEZONE}')::date"
+    r = state.conn.exec_driver_sql(f"""SELECT count(DISTINCT o.id) FILTER(WHERE o.status<>'cancelled') AS n,count(DISTINCT o.id) FILTER(WHERE o.status='completed') AS done,
+        count(DISTINCT o.id) FILTER(WHERE o.status='cancelled') AS cancelled,coalesce(sum(i.quantity*i.unit_price_paise) FILTER(WHERE o.status<>'cancelled'),0)/100.0 AS value
+        FROM orders o LEFT JOIN order_items i ON i.order_id=o.id WHERE {VALID} AND {local}=%s""", (today,)).one()
+    last = state.conn.exec_driver_sql(f"SELECT max({local}) FROM orders o WHERE {VALID}").scalar()
+    if r.n or r.cancelled:
+        out.add("today", "all", f"On {named_day(today)}, {r.n} order{'' if r.n == 1 else 's'} came in, worth INR {number(r.value)}; {r.done} finished and {r.cancelled} cancelled.",
+                day=today, orders=r.n, done=r.done, cancelled=r.cancelled, value=r.value)
+    else:
+        out.add("no_today", "all", f"No orders have been taken on {named_day(today)}." + (f" The last order was on {named_day(last)}." if last else ""), day=today, last=last)
+    return out.answer()
+
+
+def waste(state, args):
+    """Stock recorded as thrown away in the last 30 days, and what is held well above its reorder level."""
+    out = Report(state, OPS)
+    rows = state.conn.exec_driver_sql("""SELECT i.ingredient,i.unit,sum(m.quantity) AS total,string_agg(DISTINCT m.reason,', ') AS reasons FROM inventory_movements m JOIN inventory i ON i.id=m.ingredient_id
+        WHERE m.kind='waste' AND m.occurred_at>=now()-interval '30 days' GROUP BY 1,2 ORDER BY 3 DESC,1""").all()
+    for r in rows:
+        why = (r.reasons or "").replace("_", " ")
+        out.add("waste", r.ingredient, f"In the last {WASTE_DAYS} days {number(r.total)} {r.unit} of {r.ingredient} was recorded as thrown away" + (f" ({why})." if why else "."),
+                quantity=r.total, unit=r.unit, reasons=why, days=WASTE_DAYS)
+    if not rows:
+        out.add("no_waste", "all", f"No waste has been recorded in the last {WASTE_DAYS} days.", days=WASTE_DAYS)
+    return out.answer()
+
+
 # tool name: (description, arguments, run); registered in tools.py
 REPORTS = {
     "stock": ("Stock on hand for all or named ingredients.", Named, stock),
@@ -338,5 +388,7 @@ REPORTS = {
     "period_sales": ("Sales totals for a period.", Window, period_sales),
     "sales_trend": ("Sales by day, week, month or weekday.", Trend, sales_trend),
     "product_ranking": ("Best or worst selling products.", Ranking, product_ranking),
+    "today_sales": ("Orders and sales taken today, or on one past day.", OneDay, today_sales),
+    "waste": ("Stock recorded as thrown away in the last 30 days.", Args, waste),
     "sales_outlook": ("Forecast for coming dates, or why there is none.", Outlook, sales_outlook),
 }
