@@ -15,7 +15,7 @@ Sign in with your own account and never send anyone your password. The menu on t
 | Check | Instance | Status | Person, date, result |
 |---|---|---|---|
 | Administrator | live | **passed**, reported by the project owner (Phase 10A.5.1) | |
-| A. Owner of restaurants 1 and 2 (one account: do steps 2 to 5 for each restaurant) | live | **pending** | |
+| A. Owner of restaurants 1 and 2 (one account: do steps 2 to 5 for each restaurant) | live | **passed** | Tester's name not given, 2026-12-24: all steps as expected for both restaurants, including Back after a second page load in the tab (version `e32d102`) |
 | A. Owner of restaurant 3 | live | **pending** | |
 | A. Owners (`demo_owner_a`, `demo_owner_b`) | demo | browser run passed; person **pending** | |
 | B. Managers (`demo_manager_a`, `demo_manager_b`) | demo | browser run passed; person **pending** | |
