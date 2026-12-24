@@ -2369,7 +2369,7 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 - **Secrets:** the six stored database passwords appear in no commit of any branch (`git log --all -S`, counts only). No `.env`, role file, dump or key is tracked, and `.env` is ignored.
 
 **Acceptance**
-- **Live accounts:** one administrator with no membership, and three owners, one per restaurant. Live has no kitchen or service accounts.
+- **Live accounts:** one administrator with no membership, and two owners: one of restaurants 1 and 2, one of restaurant 3 (corrected on 2026-12-24; this said three owners). Live has no kitchen or service accounts.
 - **Administrator browser check:** passed earlier (10A.5.1, reported by the project owner).
 - **Owners' browser checks:** pending. The steps are in [acceptance.md](acceptance.md).
 - **Demo, through the running demo API** with test sessions created and removed by the script: 72 of 72 checks passed. These covered, for every membership and the administrator:
@@ -2421,8 +2421,48 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 - **Acceptance checklist:** [acceptance.md](acceptance.md) now has separate steps per role, taken from the menu rules in `frontend/src/nav.ts`. The earlier version wrongly told kitchen staff to open Menu, and waiters to open Menu and Tables. All manual checks except the live administrator's are still pending.
 - **Documentation:** statements that migrations 0010 and 0011 were not live were corrected in permissions, security, operations and upgrade-0010.
 
+**Resumed on 2026-12-24**
+- **Merged since:** pull request #10 (`cd0ec9b`), with the same content as `c9074e7`. CI passed on it.
+- **State:** live at `c9074e7`, demonstration at `c89eaf4` (they differ only in documentation and the backup launcher). All four services are healthy, PostgreSQL listens on 127.0.0.1 and ::1 only, and both databases are at `0011`. The row counts of all live tables were the same before and after the checks below.
+- **Backups:** all 14 archives in `D:\Backups\latelier-auto` match their SHA-256 files. The latest live and demonstration runs each restored 41 of 41 tables identically. The demonstration backup started at 02:45:05, as scheduled. The computer slept from 02:05 to 02:43, so no live backup ran at 02:30; one ran at 02:49, after it woke. Task Scheduler's history is off, so what started that run is not recorded.
+- **Hidden launcher:** both tasks use it, and their last runs (02:53 and 02:54) ended with result 0. Its first run at the scheduled times is due on 2026-12-25.
+- **Browser run on the demonstration site:** sections A to F of [acceptance.md](acceptance.md) for all 8 accounts, scripted in Chrome. Start page, menu, refused pages, one restaurant per account, order placed, cancelled, started and completed, access rules, sign-out and Back all behaved as expected, except for the defect below. An import added one table to Demo Cafe B, and an invalid file was refused. The run left four more orders in Demo Bistro A; order 8 is pending.
+- **Ask L'Atelier:** 14 questions as the two demonstration owners. Stock figures matched the records, a delete request and a question about the other restaurant were refused, and missing sales, shifts and weather were named as missing. One weak answer: "Which orders got cancelled?" gives the number per status and does not list the orders. No model call was needed, so this did not test the language model.
+- **Defect found and corrected:** when the site had been loaded more than once in a tab, Back after signing out brought back the signed-in page with its data, because Chrome keeps whole pages in memory. The session itself had ended, and the server refused its requests. A restored page is now hidden and loaded again (`frontend/src/lib/restore.ts`). It was reproduced on the running demonstration site and passed with the corrected build on a separate port. Live and demonstration still run the earlier build.
+
 **Before tagging `v0.13.0`**
-1. The three live owners and the demonstration accounts complete the pending browser checks.
-2. The first unattended backups are confirmed with `services.ps1 -Action status`.
-3. A release commit sets the version to 0.13.0 (it is still 0.12.2 in `app/main.py`, `frontend/package.json`, its lock file and `frontend/openapi.json`) and updates the release notes in README, HANDOFF and roadmap. CI must pass on it in `main`.
-4. The tag is approved.
+1. The pull request with this correction is approved and merged, and CI passes on `main`.
+2. Live and demonstration are updated to it (step 2 of the procedure below).
+3. The two live owners complete the pending browser checks; a person checks the demonstration accounts.
+4. The scheduled backups of 2026-12-25 are confirmed with `services.ps1 -Action status`.
+5. The release itself is approved.
+
+**Release procedure** (each merge, and the tag, needs approval)
+1. On a branch from `main`, set the version. Then update README, HANDOFF and roadmap, and merge through a pull request once CI passes:
+
+   ```powershell
+   npm --prefix frontend version 0.13.0 --no-git-tag-version   # package.json and the lock file
+   # app/main.py: version="0.13.0"
+   python frontend/scripts/export_openapi.py                   # frontend/openapi.json
+   ```
+
+2. Update both folders. No migration is involved:
+
+   ```powershell
+   $s = "D:\Projects\L_Atelier\deploy\windows\services.ps1"
+   powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action maintenance
+   git -C D:\Projects\L_Atelier fetch origin
+   foreach ($d in "D:\Projects\L_Atelier", "D:\Projects\L_Atelier_94") { git -C $d checkout --detach origin/main; npm --prefix "$d\frontend" run build }
+   powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action resume
+   powershell -NoProfile -ExecutionPolicy Bypass -File $s -Action status
+   ```
+
+3. Tag the merge commit and publish:
+
+   ```powershell
+   git tag -a v0.13.0 origin/main -m "v0.13.0"
+   git push origin v0.13.0
+   gh release create v0.13.0 --verify-tag --title "v0.13.0" --notes-file NOTES.md
+   ```
+
+**Rollback:** both folders go back to `c9074e7` with the commands of step 2. The schema stays at `0011`.

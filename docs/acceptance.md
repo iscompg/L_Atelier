@@ -8,24 +8,25 @@ Use a private browser window per account, so sessions do not mix.
 
 Sign in with your own account and never send anyone your password. The menu on the left lists the only pages your role may use. Pasting the address of any other page opens your start page instead.
 
-## Status, 2026-12-23
+## Status, 2026-12-24
+
+"Browser run passed" means the development assistant did the section's steps in Chrome, by script, on the demonstration site (2026-12-24, details in [phases.md](phases.md), Phase 10A.8). It does not replace a person's check, which stays pending until someone reports it.
 
 | Check | Instance | Status | Person, date, result |
 |---|---|---|---|
 | Administrator | live | **passed**, reported by the project owner (Phase 10A.5.1) | |
-| A. Owner of restaurant 1 | live | **pending** | |
-| A. Owner of restaurant 2 | live | **pending** | |
+| A. Owner of restaurants 1 and 2 (one account: do steps 2 to 5 for each restaurant) | live | **pending** | |
 | A. Owner of restaurant 3 | live | **pending** | |
-| A. Owners (`demo_owner_a`, `demo_owner_b`) | demo | **pending** | |
-| B. Managers (`demo_manager_a`, `demo_manager_b`) | demo | **pending** | |
-| C. Kitchen staff (`demo_kitchen_a`) | demo | **pending** | |
-| D. Waiter (`demo_waiter_a`) | demo | **pending** | |
-| E. Outsider (`demo_outsider`) | demo | **pending** | |
-| F. Administrator (`demo_admin`) | demo | **pending** | |
+| A. Owners (`demo_owner_a`, `demo_owner_b`) | demo | browser run passed; person **pending** | |
+| B. Managers (`demo_manager_a`, `demo_manager_b`) | demo | browser run passed; person **pending** | |
+| C. Kitchen staff (`demo_kitchen_a`) | demo | browser run passed; person **pending** | |
+| D. Waiter (`demo_waiter_a`) | demo | browser run passed; person **pending** | |
+| E. Outsider (`demo_outsider`) | demo | browser run passed; person **pending** | |
+| F. Administrator (`demo_admin`) | demo | browser run passed; person **pending** | |
 | Role and tenant rules through the API | demo | passed automatically, 72 of 72 (Phase 10A.7) | |
 | Restricted roles and row-level security | live | passed automatically, 36 of 36 (Phase 10A.7) | |
 
-Live has only an administrator and three owners, so sections B to E can be checked only on the demonstration site. A demonstration result is never a live result.
+Live has only an administrator and two owners (one owns restaurants 1 and 2, the other restaurant 3), so sections B to E can be checked only on the demonstration site. A demonstration result is never a live result.
 
 Steps marked **(demo only)** change records. Do not do them on the live site.
 
@@ -38,7 +39,7 @@ Steps marked **(demo only)** change records. Do not do them on the live site.
 5. In **Ask L'Atelier**, ask "What stock is running low?". Expected: an answer about your restaurant only.
 6. Open **Account & Access**. Expected: your team's access and *Invite someone new* are shown. Change nothing.
 7. Check the menu. Expected: **Request a Restaurant** is there; **Platform Administration** is not.
-8. Sign out, then press the browser's Back button. Expected: the sign-in page, with none of your data.
+8. Sign out, then press the browser's Back button. Expected: the sign-in page, with none of your data. If the site was loaded more than once in that tab, versions before the 2026-12-24 correction can show the last page again: report the version if you see it.
 
 ## B. Managers (demonstration)
 
