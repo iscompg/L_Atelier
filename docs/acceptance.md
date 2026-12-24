@@ -8,7 +8,7 @@ Use a private browser window per account, so sessions do not mix.
 
 Sign in with your own account and never send anyone your password. The menu on the left lists the only pages your role may use. Pasting the address of any other page opens your start page instead.
 
-## Status, 2026-12-24
+## Status, 2026-12-25
 
 "Browser run passed" means the development assistant did the section's steps in Chrome, by script, on the demonstration site (2026-12-24, details in [phases.md](phases.md), Phase 10A.8). It does not replace a person's check, which stays pending until someone reports it.
 
@@ -16,8 +16,9 @@ Sign in with your own account and never send anyone your password. The menu on t
 |---|---|---|---|
 | Administrator | live | **passed**, reported by the project owner (Phase 10A.5.1) | |
 | A. Owner of restaurants 1 and 2 (one account: do steps 2 to 5 for each restaurant) | live | **passed** | Tester's name not given, 2026-12-24: all steps as expected for both restaurants, including Back after a second page load in the tab (version `e32d102`) |
-| A. Owner of restaurant 3 | live | **pending** | |
-| A. Owners (`demo_owner_a`, `demo_owner_b`) | demo | browser run passed; person **pending** | |
+| A. Owner of restaurant 3 | live | **pending**, not performed | The owner account's password is unavailable, and no live credential was reset. Required before any external client is onboarded |
+| A. Owner (`demo_owner_a`) | demo | browser run passed; person **passed** | Tester's name not given, 2026-12-25: as expected (version `e32d102`) |
+| A. Owner (`demo_owner_b`) | demo | browser run passed; person **pending** | |
 | B. Managers (`demo_manager_a`, `demo_manager_b`) | demo | browser run passed; person **pending** | |
 | C. Kitchen staff (`demo_kitchen_a`) | demo | browser run passed; person **pending** | |
 | D. Waiter (`demo_waiter_a`) | demo | browser run passed; person **pending** | |
