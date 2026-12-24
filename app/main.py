@@ -50,7 +50,7 @@ def create_app(engine=None):
 
     # In production the interactive documentation and the schema are not published: they map every route for a visitor.
     hidden = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.environment() == "production" else {}
-    app = FastAPI(title="L'Atelier", version="0.12.2", lifespan=lifespan, **hidden,
+    app = FastAPI(title="L'Atelier", version="0.13.0", lifespan=lifespan, **hidden,
                   description="Restaurant operations API with read-only AI agents and human-approved planning.")
 
     limits.middleware(app)

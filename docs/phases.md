@@ -2428,14 +2428,18 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 - **Hidden launcher:** both tasks use it, and their last runs (02:53 and 02:54) ended with result 0. Its first run at the scheduled times is due on 2026-12-25.
 - **Browser run on the demonstration site:** sections A to F of [acceptance.md](acceptance.md) for all 8 accounts, scripted in Chrome. Start page, menu, refused pages, one restaurant per account, order placed, cancelled, started and completed, access rules, sign-out and Back all behaved as expected, except for the defect below. An import added one table to Demo Cafe B, and an invalid file was refused. The run left four more orders in Demo Bistro A; order 8 is pending.
 - **Ask L'Atelier:** 14 questions as the two demonstration owners. Stock figures matched the records, a delete request and a question about the other restaurant were refused, and missing sales, shifts and weather were named as missing. One weak answer: "Which orders got cancelled?" gives the number per status and does not list the orders. No model call was needed, so this did not test the language model.
-- **Defect found and corrected:** when the site had been loaded more than once in a tab, Back after signing out brought back the signed-in page with its data, because Chrome keeps whole pages in memory. The session itself had ended, and the server refused its requests. A restored page is now hidden and loaded again (`frontend/src/lib/restore.ts`). It was reproduced on the running demonstration site and passed with the corrected build on a separate port. Live and demonstration still run the earlier build.
+- **Defect found and corrected:** when the site had been loaded more than once in a tab, Back after signing out brought back the signed-in page with its data, because Chrome keeps whole pages in memory. The session itself had ended, and the server refused its requests. A restored page is now hidden and loaded again (`frontend/src/lib/restore.ts`). It was reproduced on the running demonstration site and passed with the corrected build on a separate port. Live and demonstration have run the corrected build since the update below.
+
+**Merged and updated (2026-12-24, with approval)**
+- **Merge:** pull request #11 is in `main` as `e32d102`. Both CI jobs passed before and after the merge.
+- **Update:** live and demonstration run `e32d102`, after less than a minute of downtime. The contents of all 40 data tables in each database were identical before and after.
+- **Back after signing out:** passed in Chrome on the demonstration site, signed in. On live, the script checked only the sign-in page; the owner of restaurants 1 and 2 then confirmed the signed-in case.
+- **Recovery:** the demonstration web server was stopped on purpose and was back in 13 s. Both backup tasks are enabled for 02:30 and 02:45.
 
 **Before tagging `v0.13.0`**
-1. The pull request with this correction is approved and merged, and CI passes on `main`.
-2. Live and demonstration are updated to it (step 2 of the procedure below).
-3. The two live owners complete the pending browser checks; a person checks the demonstration accounts.
-4. The scheduled backups of 2026-12-25 are confirmed with `services.ps1 -Action status`.
-5. The release itself is approved.
+1. The live owner of restaurant 3 completes the pending browser checks; a person checks the demonstration accounts.
+2. The scheduled backups of 2026-12-25 are confirmed with `services.ps1 -Action status`.
+3. The release itself is approved.
 
 **Release procedure** (each merge, and the tag, needs approval)
 1. On a branch from `main`, set the version. Then update README, HANDOFF and roadmap, and merge through a pull request once CI passes:
@@ -2466,3 +2470,14 @@ No database, schema, backup, restaurant record or credential was deleted or chan
    ```
 
 **Rollback:** both folders go back to `c9074e7` with the commands of step 2. The schema stays at `0011`.
+
+### Release `v0.13.0`, prepared 2026-12-24
+
+Phase 10A since `v0.12.2`. The tag waits for the steps under "Before tagging `v0.13.0`" above.
+
+- **Security:** row-level security on every restaurant table (migration 0011), restricted database roles, narrower grants, connection rules, PostgreSQL on localhost only, request limits, host check, and production start checks.
+- **Operations:** daily backups with restore tests, supervised services that restart by themselves, maintenance mode, and a separate demonstration instance with its own roles.
+- **Corrected:** Back after signing out no longer shows the last signed-in page.
+- **Upgrading from `v0.12.2`:** back up first, then follow [upgrade-0010.md](upgrade-0010.md) and [upgrade-0011.md](upgrade-0011.md). The live and demonstration databases on this machine are already at 0011.
+- **Known limits:** one shared application credential, no second factor, no independent penetration test, unencrypted backups with no copy on another device, services that run only while the Windows account is signed in, and one Pillow advisory without a fix at the last scan (2026-12-23).
+- **Benchmarks:** none was rerun, and no model was retrained.
