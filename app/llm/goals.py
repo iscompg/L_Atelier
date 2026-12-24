@@ -184,7 +184,9 @@ def steps(key, v):
             reason = next((x.split("**: ", 1)[1] for x in compose.waiting(v) if x.startswith(f"**Order {order}**")), "it cannot start yet.")
             out.append(Step(action=f"Order {order}: {what}", why=compose.upper(reason), page="kitchen"))
         if key in ("tonight", "delays") and (s := v.one("startable")) and s.values["count"]:
-            out.append(Step(action=f"Start order{'' if s.values['count'] == 1 else 's'} {s.values['orders']}, oldest first.", why="Recorded stock and free kitchen slots cover them now.",
+            short = any(not f.values["met"] for f in v.all("minimum"))  # below the minimum team, starting is a person's decision
+            which = f"order{'' if s.values['count'] == 1 else 's'} {s.values['orders']}, oldest first."
+            out.append(Step(action=("Once cover is settled, start " if short else "Start ") + which, why="Recorded stock and free kitchen slots cover them now" + (", but the team is below the minimum you set." if short else "."),
                             benefit=f"{count(s.values['count'], 'waiting order')} can move into preparation.", approval="Kitchen staff start each order on the Kitchen page.", page="kitchen"))
         if v.one("no_minimum") and key in ("staff", "tonight"):
             out.append(Step(action="Set how many staff each role needs.", why="No minimum is set, so L'Atelier cannot tell whether cover is enough.", page="operations"))

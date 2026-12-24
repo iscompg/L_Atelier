@@ -286,3 +286,22 @@ def test_what_if_form_keeps_its_settings(ready, owner_credentials, monkeypatch):
     assert not app.exception and not app.error
     assert (app.selectbox[0].value, number("Minutes").value, number("Delivery arrives").value) == ("inventory_shortage", 60, 20)
     assert any(c.value.startswith("Results for: Inventory shortage") and "60 minutes" in c.value for c in app.caption)
+
+
+def test_a_question_about_customers_is_not_answered_by_a_missing_waiter():
+    """With a role below its minimum, a demand question assumes the minimum team and says so; a staff question does not."""
+    records = BUSY
+    role = next(iter(records["minimums"]), None) or next(iter(records["available"]))
+    short = {**records, "minimums": {role: 3}, "available": {**records["available"], role: 2}}
+    found, scenario, _ = what_if.interpret("What if we have fewer customers tonight?", short)
+    assert found["preset"] == "low_demand" and found["minimum_staff"]
+    result = what_if.analyse(short, what_if.Question(**found, scenario=what_if.Scenario(**scenario), seeds=[1, 2, 3]))
+    assert result.assumed_team == [f"3 {role}s instead of the 2 available now"]
+    assert result.candidates[0].feasibility != "infeasible" and result.candidates[0].summary["started"].mean > 0
+    assert result.snapshot_fingerprint == what_if.digest(short)  # the recorded state, not the assumed one
+    told = what_if.story(result)
+    assert told.startswith(("With fewer customers", "Even with fewer customers")) and "This assumes your minimum team is present" in told
+    assert "minimum_staff" not in what_if.interpret("What if one waiter is missing?", short)[0]
+    assert "minimum_staff" not in what_if.interpret("What if we have fewer customers tonight?", {**short, "available": {**short["available"], role: 3}})[0]
+    plain = what_if.analyse(short, what_if.Question(preset="low_demand", seeds=[1, 2, 3]))
+    assert what_if.story(plain).startswith("No order could start, because fewer people are available than the minimum you set.")

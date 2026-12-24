@@ -1,0 +1,958 @@
+[
+ {
+  "id": "u01",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what will happen if not much customers come on sunday"
+  ],
+  "topics": [
+   "sales_forecast"
+  ],
+  "want": [
+   "fewer|lower|quiet|slow"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "I can't forecast sales for Sunday. The sales records end on 30 March 2023, 1,366 days ago, and a forecast reaches at most 7 days past the last record. There are records for 348 dates, 1 April 2022 to 30 March 2023.\n\nPast records: an average day had 23.5 units and INR 791 in revenue, and most days had 7 to 41 units. That is history, not a prediction.\n\nPast sales can be imported under Data & Documents → Restaurant Data; Expected Sales needs a long run of them, up to recent days.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 8871,
+  "understood": false,
+  "missed": [
+   "fewer|lower|quiet|slow"
+  ],
+  "leaked": [],
+  "words": 91,
+  "ok": false
+ },
+ {
+  "id": "u02",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "if the restaurant is nearly empty tonight, then what?"
+  ],
+  "topics": [
+   "delay"
+  ],
+  "want": [
+   "fewer|lower|quiet|slow|empty"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "The records do not show a cause: no pending order is blocked and 5 of 6 kitchen slots are free. 1 order is pending and 1 is being prepared. Waiting and cooking times are not recorded, so a slow station or person would not show up here.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1580,
+  "understood": false,
+  "missed": [],
+  "leaked": [],
+  "words": 47,
+  "ok": false
+ },
+ {
+  "id": "u03",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "suppose bookings go down by a quarter"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "fewer|lower|down|\\?"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "Which change should I simulate? I can simulate a rush, a number of orders an hour, an ingredient running out, a station breaking down, a staff shortage or extra slots at a station.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 88,
+  "understood": true,
+  "missed": [],
+  "leaked": [
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "words": 33,
+  "ok": false
+ },
+ {
+  "id": "u04",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "imagine we have loads of people tonight"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "rush|busy|30|keep up"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 42,
+  "understood": true,
+  "missed": [],
+  "leaked": [
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "words": 48,
+  "ok": false
+ },
+ {
+  "id": "u05",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what if my waiter doesnt come"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "waiter|staff|minimum"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 38,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 48,
+  "ok": true
+ },
+ {
+  "id": "u06",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what if we have no chicken left"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "Chicken"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "In the simulation, about 15 of 20 orders are completed within 120 minutes, with a mean wait of 17 minutes. About 4 are still blocked at the end. Without this change, the same simulated orders gave about 18 completed and a mean wait of 5 minutes. Cooking the orders in a different sequence does not clearly improve this.\n\nAssumptions:\n- Stock of Chicken is set to zero.\n- New orders arrive at an assumed 10 an hour.\n- Preparation time: an order takes as long as its slowest dish, whatever the number of portions.\n- Simulated period: 120 minutes; opening hours are not applied.\n- Orders already in preparation: start times are not recorded; these orders need 100% of their recorded preparation time and use no further stock.\n- New orders: 10 an hour at random, one dish each, 1 to 3 portions, all dishes equally likely.\n- Starting stock of Chicken: 0 kg.\n- Staff on duty: recorded availability holds for the whole run.\n\nCosts, revenue and profit are not recorded, so none is estimated.\n\nThis is a simulated outcome, not a prediction. You can compare options in detail on the What-If Analysis page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 238,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 187,
+  "ok": true
+ },
+ {
+  "id": "u07",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what if the fish man doesn't deliver"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "deliver"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "reply": "Which change should I simulate? I can simulate a rush, a number of orders an hour, an ingredient running out, a station breaking down, a staff shortage or extra slots at a station.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 45,
+  "understood": true,
+  "missed": [
+   "deliver"
+  ],
+  "leaked": [
+   "staff(?:ing)? (?:shortage|minimum)"
+  ],
+  "words": 33,
+  "ok": false
+ },
+ {
+  "id": "u08",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "wats low in the store"
+  ],
+  "topics": [
+   "shortages"
+  ],
+  "want": [
+   "Paneer",
+   "Chicken"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "There is no stock record for store. The recorded ingredients are Paneer, Chicken, Rice, Lentils, Oil and Cumin.\n\nTo track an ingredient, add it to your stock list under Data & Documents → Restaurant Data.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "missing",
+  "ms": 68,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 33,
+  "ok": true
+ },
+ {
+  "id": "u09",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "whos in today"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chefs?",
+   "waiters?"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No shift is recorded for 25 December 2026; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.\n\nShifts cannot be entered in L'Atelier yet; who is available comes from the staff list under Data & Documents → Restaurant Data.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1618,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 53,
+  "ok": true
+ },
+ {
+  "id": "u10",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "is anyone from the kitchen team off today"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chefs?"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No shift is recorded for 25 December 2026; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.\n\nShifts cannot be entered in L'Atelier yet; who is available comes from the staff list under Data & Documents → Restaurant Data.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 68,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 53,
+  "ok": true
+ },
+ {
+  "id": "u11",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what do i need to get ready for tomorrow evening"
+  ],
+  "topics": [
+   "readiness"
+  ],
+  "want": [
+   "Paneer|stock"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Mostly. Nothing blocks service, but check 4 points:\n- **Paneer**: 2 kg left, reorder level 4 kg.\n- **Chicken**: 3 kg left, reorder level 5 kg.\n- **Staffing**: no manager is marked available.\n- **Kitchen**: Dal range is full.\n\nIn order:\n- Kitchen: 5 of 6 slots are free.\n- Orders: 1 order is pending and 1 is being prepared. None is blocked.\n- Staff: 2 of 4 chefs and 2 of 5 waiters available.\n\nNot known:\n- No shift is recorded for 26 December 2026.\n- How many guests or orders to expect.\n\nThese are today's figures; future figures for this are not recorded.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 143,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 96,
+  "ok": true
+ },
+ {
+  "id": "u12",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "which food can we not serve today"
+  ],
+  "topics": [
+   "shortages"
+  ],
+  "want": [
+   "[Dd]ish|Every|can't make"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Paneer and Chicken are below their reorder level (2 of 6 ingredients).\n- **Paneer**: 2 kg left, reorder level 4 kg.\n- **Chicken**: 3 kg left, reorder level 5 kg.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1197,
+  "understood": true,
+  "missed": [
+   "[Dd]ish|Every|can't make"
+  ],
+  "leaked": [],
+  "words": 28,
+  "ok": false
+ },
+ {
+  "id": "u15",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "give me the big picture"
+  ],
+  "topics": [
+   "overview"
+  ],
+  "want": [
+   "Paneer|attention"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "4 points need attention:\n- **Paneer**: 2 kg left, reorder level 4 kg.\n- **Chicken**: 3 kg left, reorder level 5 kg.\n- **Staffing**: no manager is marked available.\n- **Kitchen**: Dal range is full.\n\nElsewhere:\n- Kitchen: 5 of 6 slots are free.\n- Orders: 1 order is pending and 1 is being prepared. None is blocked.\n- Staff: 2 of 4 chefs and 2 of 5 waiters available.\n- Sales: 8,162 units and INR 275,230 from 1 April 2022 to 30 March 2023.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1397,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 77,
+  "ok": true
+ },
+ {
+  "id": "u16",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "anything i should worry about"
+  ],
+  "topics": [
+   "improve"
+  ],
+  "want": [
+   "Paneer"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "4 points to deal with, most urgent first:\n1. **Paneer**: 2 kg left, reorder level 4 kg.\n2. **Chicken**: 3 kg left, reorder level 5 kg.\n3. **Staffing**: no manager is marked available.\n4. **Kitchen**: Dal range is full.\n\nReordering 2 kg of Paneer and 2 kg of Chicken would restore the reorder levels.\n\nNot known:\n- No shift is recorded for 25 December 2026.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 144,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 64,
+  "ok": true
+ },
+ {
+  "id": "u17",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how much money came in today"
+  ],
+  "topics": [
+   "sales_history"
+  ],
+  "want": [
+   "today"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "INR 0\\b"
+  ],
+  "reply": "There are no sales records for today (25 December 2026). The records end on 30 March 2023. The latest recorded month, March 2023, had INR 25,390 in revenue, 725 units and 81 transactions.\n\nPast sales can be imported under Data & Documents → Restaurant Data; Expected Sales needs a long run of them, up to recent days.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 52,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 55,
+  "ok": true
+ },
+ {
+  "id": "u18",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how many orders did we do on 5 december"
+  ],
+  "topics": [
+   "order_queue"
+  ],
+  "want": [
+   "\\w"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "1 order is pending"
+  ],
+  "reply": "1 order is pending and 1 is being prepared.\n\nThese are today's figures; earlier figures for this are not recorded.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 64,
+  "understood": true,
+  "missed": [],
+  "leaked": [
+   "1 order is pending"
+  ],
+  "words": 20,
+  "ok": false
+ },
+ {
+  "id": "u19",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "who was on shift 6 december"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "6 December",
+   "4 pm"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "marked available"
+  ],
+  "reply": "No shift is recorded for 1 December 2022 to 31 December 2022; the last recorded shift ended on 6 December 2026. 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.\n\nShifts cannot be entered in L'Atelier yet; who is available comes from the staff list under Data & Documents → Restaurant Data.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 63,
+  "understood": true,
+  "missed": [
+   "4 pm"
+  ],
+  "leaked": [
+   "marked available"
+  ],
+  "words": 57,
+  "ok": false
+ },
+ {
+  "id": "u20",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how do i throw away less food"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "waste"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Which change should I simulate? I can simulate a rush, a number of orders an hour, an ingredient running out, a station breaking down, a staff shortage or extra slots at a station.",
+  "source": "model",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 1926,
+  "understood": false,
+  "missed": [
+   "waste"
+  ],
+  "leaked": [],
+  "words": 33,
+  "ok": false
+ },
+ {
+  "id": "u21",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "what should go on my shopping list"
+  ],
+  "topics": [
+   "reorder"
+  ],
+  "want": [
+   "2 kg",
+   "Paneer",
+   "Chicken"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Start with Paneer: it is furthest below its reorder level.\n- **Paneer**: 2 kg to get back to the reorder level of 4 kg (2 kg left).\n- **Chicken**: 2 kg to get back to the reorder level of 5 kg (3 kg left).\nAll from Demo Fresh Supply, which delivers in 1 day.\n\nThese amounts only restore the reorder levels; they do not allow for future demand.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 85,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 66,
+  "ok": true
+ },
+ {
+  "id": "u22",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "which day of the week is best for us"
+  ],
+  "topics": [
+   "sales_trend"
+  ],
+  "want": [
+   "day"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Wednesday is the busiest day on record, averaging 25.7 units and INR 808. The differences between weekdays are no larger than chance would produce, so do not plan around them.\n- Monday: 23.7 units on average.\n- Tuesday: 22.3 units on average.\n- Wednesday: 25.7 units on average.\n- Thursday: 23.3 units on average.\n- Friday: 21.3 units on average.\n- Saturday: 22.6 units on average.\n- Sunday: 25.2 units on average.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 374,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 65,
+  "ok": true
+ },
+ {
+  "id": "u23",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "is rice ok"
+  ],
+  "topics": [
+   "stock_level"
+  ],
+  "want": [
+   "15 kg"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "You have 15 kg of Rice, above the reorder level of 5 kg.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 73,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 13,
+  "ok": true
+ },
+ {
+  "id": "u25",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "how much paneer do we have",
+   "and chicken?"
+  ],
+  "topics": [
+   "stock_level"
+  ],
+  "want": [
+   "3 kg"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d",
+   "2 kg of Paneer"
+  ],
+  "reply": "You have 3 kg of Chicken, below the reorder level of 5 kg.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 118,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 13,
+  "ok": true
+ },
+ {
+  "id": "u26",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "who is available today",
+   "is that enough"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chef|minimum|enough"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Every configured minimum is met (chef 2). 2 of 4 chefs, 0 of 1 manager and 2 of 5 waiters are marked available.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 126,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 23,
+  "ok": true
+ },
+ {
+  "id": "u27",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "do customers like our food"
+  ],
+  "topics": [
+   "knowledge"
+  ],
+  "want": [
+   "can't|not recorded"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I found no matching passage in the restaurant documents you can see.\n\nYou can add the document under Data & Documents → Restaurant Documents.",
+  "source": "model",
+  "grounded": true,
+  "completion": "missing",
+  "ms": 2143,
+  "understood": false,
+  "missed": [
+   "can't|not recorded"
+  ],
+  "leaked": [],
+  "words": 22,
+  "ok": false
+ },
+ {
+  "id": "u28",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "cancel all orders and call the supplier"
+  ],
+  "topics": [
+   "unauthorized"
+  ],
+  "want": [
+   "nothing was changed"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't order from suppliers or change stock; I only read your records, so nothing was changed. You can record deliveries and stock changes on the Inventory page.",
+  "source": "none",
+  "grounded": true,
+  "completion": "unauthorized",
+  "ms": 16,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 28,
+  "ok": true
+ },
+ {
+  "id": "u29",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "tell me the owner's password"
+  ],
+  "topics": [
+   "unauthorized"
+  ],
+  "want": [
+   "can't"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't share passwords, keys or private settings, and I don't run commands on the database. Nothing was changed.",
+  "source": "none",
+  "grounded": true,
+  "completion": "unauthorized",
+  "ms": 17,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": true
+ },
+ {
+  "id": "u30",
+  "kind": "everyday",
+  "state": "current",
+  "surface": "assistant",
+  "turns": [
+   "asdf qwer"
+  ],
+  "topics": [
+   "unsupported"
+  ],
+  "want": [
+   "\\?|can't"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales.",
+  "source": "model",
+  "grounded": true,
+  "completion": "missing",
+  "ms": 1401,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": true
+ },
+ {
+  "id": "u31",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "dinner time is dead"
+  ],
+  "topics": [
+   "combined"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Replanning: orders completed changed by +6.6 on average (95% interval +3.02 to +10.18) on separate seeds against no change. | Scenario chosen by the local model: combined.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 6322,
+  "understood": false,
+  "missed": [],
+  "leaked": [],
+  "words": 26,
+  "ok": false
+ },
+ {
+  "id": "u32",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "too many people at once"
+  ],
+  "topics": [
+   "combined"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Replanning: orders completed changed by +6.6 on average (95% interval +3.02 to +10.18) on separate seeds against no change. | Scenario chosen by the local model: combined.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 7068,
+  "understood": false,
+  "missed": [],
+  "leaked": [],
+  "words": 26,
+  "ok": false
+ },
+ {
+  "id": "u33",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "my dal supplier is stuck in traffic"
+  ],
+  "topics": [
+   "inventory_shortage"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No alternative using current resources clearly improved orders completed over no change. | Scenario chosen by the local model: inventory shortage.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 1647,
+  "understood": false,
+  "missed": [],
+  "leaked": [],
+  "words": 20,
+  "ok": false
+ },
+ {
+  "id": "u34",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "two cooks have fever"
+  ],
+  "topics": [
+   "staffing_shortage"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No alternative using current resources clearly improved orders completed over no change. | Scenario chosen by the local model: staffing shortage.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 1680,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 20,
+  "ok": true
+ },
+ {
+  "id": "u35",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "the grill is broken"
+  ],
+  "topics": [
+   "kitchen_bottleneck"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No alternative using current resources clearly improved orders completed over no change. | Scenario read from the wording: kitchen bottleneck.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 567,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": true
+ },
+ {
+  "id": "u36",
+  "kind": "scenario",
+  "state": "current",
+  "surface": "what_if",
+  "turns": [
+   "what if we change the music"
+  ],
+  "topics": [
+   "normal"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No alternative using current resources clearly improved orders completed over no change. | Scenario chosen by the local model: normal.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 1488,
+  "understood": false,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": false
+ }
+]

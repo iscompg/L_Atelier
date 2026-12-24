@@ -33,6 +33,7 @@ MEASURES = {"completed": ("Completed orders", 1), "throughput_per_hour": ("Compl
             "p90_wait": ("90th percentile wait (min)", -1), "max_wait": ("Longest wait (min)", -1), "blocked_at_end": ("Blocked orders at end", -1),
             "shortage_ingredients": ("Ingredients that ran short", -1), "below_reorder": ("Ingredients below reorder level", -1),
             "kitchen_utilization": ("Kitchen use %", 0)}
+STAFF_PRESETS = ("staffing_shortage", "combined")
 OBJECTIVES = ("completed", "mean_wait", "p90_wait", "below_reorder")
 
 
@@ -46,6 +47,7 @@ class Question(BaseModel):
     delivery_minutes: float | None = Field(default=None, ge=0, le=MAX_MINUTES)  # assumed; None uses the recorded lead time
     extra_slots: dict[Annotated[str, Field(max_length=200)], Annotated[int, Field(ge=1, le=20)]] = Field(default_factory=dict, max_length=20)
     cover_minutes: float | None = Field(default=None, ge=0, le=MAX_MINUTES)  # assumed arrival of staff cover up to the minimum
+    minimum_staff: bool = False  # assume the configured minimum team is present, for questions that are not about staff
     seeds: Seeds = list(range(1, 11))
 
 
@@ -117,6 +119,7 @@ class Analysis(BaseModel):
     recommendation: Recommendation
     reference: Reference | None = None
     stock: list[StockLine] = Field(default_factory=list)
+    assumed_team: list[str] = Field(default_factory=list)  # roles raised to their minimum for this run, with what is available now
     simulations: int
     elapsed_ms: float = 0
 
@@ -294,11 +297,20 @@ def average_stock(runs, others):
             for i, s in enumerate(runs[0].stock)]
 
 
+def below_minimum(snapshot):
+    """Roles with fewer people available than the minimum the restaurant set."""
+    return {r: m for r, m in snapshot["minimums"].items() if snapshot["available"].get(r, m) < m}
+
+
 def analyse(snapshot, q, deadline=None):
     """Simulate, filter, compare and recommend. The same snapshot and question always give the same analysis."""
     began, count = perf_counter(), 0
     if q.scenario.follow_shifts and q.scenario.start_at is None:
         q = q.model_copy(update={"scenario": q.scenario.model_copy(update={"start_at": datetime.now(timezone.utc).replace(microsecond=0)})})
+    recorded, team = digest(snapshot), []
+    if q.minimum_staff and q.preset not in STAFF_PRESETS and q.cover_minutes is None and (short := below_minimum(snapshot)):
+        team = [f"{m} {r}{'' if m == 1 else 's'} instead of the {snapshot['available'][r]} available now" for r, m in short.items()]
+        snapshot = {**snapshot, "available": {**snapshot["available"], **short}}
     scenario = apply_preset(snapshot, q.preset, q.scenario)
     options, skipped = generate(snapshot, scenario, q)
     seeds, random = plan_seeds(scenario, q.seeds), bool(scenario.arrivals_per_hour)
@@ -334,8 +346,8 @@ def analyse(snapshot, q, deadline=None):
               "Costs, revenue and profit are not recorded, so none is estimated.", *unsupported(snapshot)]
     if random:
         limits.insert(1, "Order arrivals are assumed. Sales forecasts are not used, because the sales history is not linked to this menu.")
-    body = dict(question=q, snapshot_fingerprint=digest(snapshot), synthetic=scenario != Scenario(minutes=scenario.minutes),
-                assumptions=assumptions(snapshot, scenario), limitations=limits, candidates=candidates, skipped=skipped,
+    body = dict(question=q, snapshot_fingerprint=recorded, synthetic=scenario != Scenario(minutes=scenario.minutes) or bool(team),
+                assumptions=[*assumptions(snapshot, scenario), *(Assumption(name="Team at the minimum you set", value=t, origin="assumed") for t in team)], assumed_team=team, limitations=limits, candidates=candidates, skipped=skipped,
                 recommendation=recommendation, reference=beside, stock=average_stock(results["no_change"], usual), simulations=count)
     mark = digest(Analysis(**body, fingerprint="").model_dump(mode="json"))
     return Analysis(**body, fingerprint=mark, elapsed_ms=round((perf_counter() - began) * 1000, 1))
@@ -463,6 +475,9 @@ def interpret(message, snapshot):
     priority = [p for p, pattern in PRIORITY_WORDS.items() if re.search(pattern, message, re.I)]
     if len(priority) == 1:
         found["priority"] = priority[0]
+    # A question about customers or stock is answered for a full team, or a missing waiter would be the whole answer. The assumption is stated.
+    if (found or scenario) and found.get("preset") not in STAFF_PRESETS and "cover_minutes" not in found and below_minimum(snapshot):
+        found["minimum_staff"] = True
     return found, scenario, notes
 
 
@@ -507,6 +522,8 @@ def story(result):
         return f"about {done} of {total} orders would be finished in {period}" + (f", with an average wait of {minutes_text(wait.mean)}" if wait and total else "")
     if not base["orders"].high:
         return f"With {pace} there would be nothing for the kitchen to cook in this period."
+    if any("staffing minimum is never met" in r for r in result.candidates[0].reasons):
+        return "No order could start, because fewer people are available than the minimum you set. Find cover first, or ask about customers or stock to see the rest."
     gone = [g for g, amount in q.scenario.stock.items() if not amount]
     if not gone and q.preset == "ingredient_out":
         gone = [a.name.removeprefix("Starting stock of ") for a in result.assumptions if a.name.startswith("Starting stock of ")]
@@ -530,7 +547,7 @@ def story(result):
         out.append(f"{title}, {outcome(ref.summary)}.")
     blocked = round(base["blocked_at_end"].mean) if base["blocked_at_end"] else 0
     if blocked:
-        out.append(f"About {blocked} order{' would' if blocked == 1 else 's would'} still be stuck at the end for lack of stock or staff.")
+        out.append(f"About {blocked} order{' would' if blocked == 1 else 's would'} still be stuck at the end for lack of stock" + (" or staff." if q.preset in STAFF_PRESETS else "."))
     empty = [s.ingredient for s in result.stock if s.below_reorder_level]
     if quiet:
         less = [s for s in result.stock if s.used_reference and s.used < s.used_reference]
@@ -539,6 +556,8 @@ def story(result):
         out.append("Prepare smaller batches so less is left over." + (f" Still reorder {listed(empty)}: {'it' if len(empty) == 1 else 'they'} would end below the reorder level anyway." if empty else ""))
     elif empty:
         out.append(f"Reorder {listed(empty)}: {'it' if len(empty) == 1 else 'they'} would end below the reorder level.")
+    if result.assumed_team:
+        out.append(f"This assumes your minimum team is present: {listed(result.assumed_team)}.")
     return " ".join(out)
 
 

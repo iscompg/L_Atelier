@@ -1729,6 +1729,8 @@ export interface components {
         };
         /** Analysis */
         Analysis: {
+            /** Assumed Team */
+            assumed_team: string[];
             /** Assumptions */
             assumptions: components["schemas"]["Assumption"][];
             /** Candidates */
@@ -3057,6 +3059,11 @@ export interface components {
                 [key: string]: number;
             };
             /**
+             * Minimum Staff
+             * @default false
+             */
+            minimum_staff: boolean;
+            /**
              * Preset
              * @default current
              * @enum {string}
@@ -3105,6 +3112,11 @@ export interface components {
             extra_slots: {
                 [key: string]: number;
             };
+            /**
+             * Minimum Staff
+             * @default false
+             */
+            minimum_staff: boolean;
             /**
              * Preset
              * @default current

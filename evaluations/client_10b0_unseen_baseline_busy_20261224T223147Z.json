@@ -1,0 +1,87 @@
+[
+ {
+  "id": "u13",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "why is the food taking so long"
+  ],
+  "topics": [
+   "delay"
+  ],
+  "want": [
+   "[Oo]rder|kitchen"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The records show 3 causes:\n- **Order 10**: insufficient stock (Chicken).\n- **Order 11**: station full (Dal range).\n- **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.\n\nHow long orders have waited is not recorded.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 358,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 35,
+  "ok": true
+ },
+ {
+  "id": "u14",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "customers are complaining about waiting, whats wrong"
+  ],
+  "topics": [
+   "improve"
+  ],
+  "want": [
+   "[Oo]rder|kitchen"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "7 points to deal with, most urgent first:\n1. **Chicken**: 0 kg left, reorder level 5 kg. Pending orders need 0.5 kg.\n2. **Order 10**: insufficient stock (Chicken).\n3. **Order 11**: station full (Dal range).\n4. **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.\n5. **Paneer**: 2 kg left, reorder level 4 kg.\n6. **Rice**: 4 kg left, reorder level 5 kg.\n7. **Staffing**: no manager is marked available.\n\nReordering 5 kg of Chicken, 2 kg of Paneer and 1 kg of Rice would restore the reorder levels.\n\nNot known:\n- No shift is recorded for 25 December 2026.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 196,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 101,
+  "ok": true
+ },
+ {
+  "id": "u24",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "Are any orders stuck?",
+   "what can i do about it"
+  ],
+  "topics": [
+   "blocked_orders"
+  ],
+  "want": [
+   "[Oo]rder"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Here is what you could do, most urgent first:\n- **Order 10**: restock Chicken, or offer the guest a dish that does not need it.\n- **Order 11**: start it when the Dal range is free, and meanwhile start orders that use other stations.\n\nThese are suggestions; nothing has been changed.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 143,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 49,
+  "ok": true
+ }
+]

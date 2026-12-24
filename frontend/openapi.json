@@ -239,6 +239,13 @@
    },
    "Analysis": {
     "properties": {
+     "assumed_team": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Assumed Team",
+      "type": "array"
+     },
      "assumptions": {
       "items": {
        "$ref": "#/components/schemas/Assumption"
@@ -313,6 +320,7 @@
      }
     },
     "required": [
+     "assumed_team",
      "assumptions",
      "candidates",
      "elapsed_ms",
@@ -4023,6 +4031,11 @@
       "title": "Extra Slots",
       "type": "object"
      },
+     "minimum_staff": {
+      "default": false,
+      "title": "Minimum Staff",
+      "type": "boolean"
+     },
      "preset": {
       "default": "current",
       "enum": [
@@ -4135,6 +4148,11 @@
       "title": "Extra Slots",
       "type": "object"
      },
+     "minimum_staff": {
+      "default": false,
+      "title": "Minimum Staff",
+      "type": "boolean"
+     },
      "preset": {
       "default": "current",
       "enum": [
@@ -4194,6 +4212,7 @@
      "current_policy",
      "delivery_minutes",
      "extra_slots",
+     "minimum_staff",
      "preset",
      "priority",
      "scenario",
