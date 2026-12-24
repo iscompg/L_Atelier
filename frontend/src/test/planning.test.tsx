@@ -49,6 +49,7 @@ describe("minimum team", () => {
     fireEvent.change(screen.getByLabelText("Chef"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(sent.some((s) => s.url.endsWith("/monitor/config"))).toBe(true));
+    expect(await screen.findByText("Settings saved.")).toBeTruthy();
     expect(sent.find((s) => s.url.endsWith("/monitor/config"))!.body).toEqual(
       { enabled: false, interval_seconds: 300, cooldown_seconds: 900, expiry_minutes: 60, kitchen_percent: 100, staffing: { chef: 3 }, include_context: false });
   });

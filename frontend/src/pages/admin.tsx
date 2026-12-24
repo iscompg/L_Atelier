@@ -26,6 +26,8 @@ function OperationsCenter() {
   const monitor = useResource("monitor", () => api<Monitor>("/monitor"));
   const [tab, setTab] = useState<"proposals" | "alerts" | "audit" | "status">("proposals");
   const [scan, setScan] = useState<string | null>(null);
+  // Kept here because saving reloads the settings form with the stored values.
+  const [stored, setStored] = useState(false);
   const run = useAction(async () => {
     const s = await api<{ signals: number; proposals: number; failed: number }>("/monitor/run", { method: "POST", timeoutMs: 60_000 });
     setScan(`Checked. ${plural(s.signals, "thing")} ${s.signals === 1 ? "needs" : "need"} attention, ${plural(s.proposals, "new suggestion")}.${s.failed ? ` ${plural(s.failed, "check")} could not be finished.` : ""}`);
@@ -56,8 +58,8 @@ function OperationsCenter() {
                   {tab === "proposals" && (m.proposals.length === 0 ? <p className="empty">No suggestions yet. Choose Check now to look for something that needs attention.</p> :
                     <>
                       {pending.length === 0 && <p className="empty">No suggestion is waiting for a decision.</p>}
-                      {pending.map((p) => <ProposalCard key={p.id} p={p} alert={m.alerts.find((a) => a.id === p.alert_id)} reviewed={monitor.reload} />)}
-                      {m.proposals.length > pending.length && <Advanced title={`Decided or expired (${m.proposals.length - pending.length})`}>{m.proposals.filter((p) => p.effective_status !== "pending").slice(0, 20).map((p) => <ProposalCard key={p.id} p={p} alert={m.alerts.find((a) => a.id === p.alert_id)} reviewed={monitor.reload} />)}</Advanced>}
+                      {pending.map((p) => <ProposalCard key={p.id} p={p} alert={m.alerts.find((a) => a.id === p.alert_id)} reviewed={(d) => { setScan(d === "approved" ? "Approved. Your decision is recorded; nothing in the restaurant was changed." : "Rejected. Your decision is recorded."); monitor.reload(); }} />)}
+                      {m.proposals.length > pending.length && <Advanced title={`Decided or expired (${m.proposals.length - pending.length})`}>{m.proposals.filter((p) => p.effective_status !== "pending").slice(0, 20).map((p) => <ProposalCard key={p.id} p={p} alert={m.alerts.find((a) => a.id === p.alert_id)} reviewed={(d) => { setScan(d === "approved" ? "Approved. Your decision is recorded; nothing in the restaurant was changed." : "Rejected. Your decision is recorded."); monitor.reload(); }} />)}</Advanced>}
                     </>)}
                   {tab === "alerts" && (
                     <DataTable rows={m.alerts} rowKey={(a) => a.id} caption="Alerts" empty="No alerts recorded." search={(a) => `${a.kind} ${a.resource}`} columns={[
@@ -81,7 +83,8 @@ function OperationsCenter() {
           );
         }}
       </Async>
-      {monitor.data && <MonitorSettings key={JSON.stringify(monitor.data.config)} config={monitor.data.config} saved={monitor.reload} />}
+      {monitor.data && <MonitorSettings key={JSON.stringify(monitor.data.config)} config={monitor.data.config} edited={() => setStored(false)} saved={() => { setStored(true); monitor.reload(); }} />}
+      {stored && <Notice tone="good">Settings saved.</Notice>}
     </Page>
   );
 }
@@ -90,11 +93,11 @@ const ABOUT: Record<string, string> = { inventory: "Stock is running low", kitch
 /** The monitor's fixed phrase, in everyday words. Its figures are left as recorded. */
 const everyday = (text: string) => tidy(text).replace("Review replenishment for the reported shortfall.", "Decide what to order.").replace(" on hand,", " in stock,");
 
-function ProposalCard({ p, alert, reviewed }: { p: Proposal; alert?: Alert; reviewed: () => void }) {
+function ProposalCard({ p, alert, reviewed }: { p: Proposal; alert?: Alert; reviewed: (decision: "approved" | "rejected") => void }) {
   const [feedback, setFeedback] = useState("");
   const review = useAction(async (decision: "approved" | "rejected") => {
     await api(`/monitor/proposals/${p.id}/review`, { method: "POST", body: { decision, feedback } });
-    reviewed();
+    reviewed(decision);
   });
   return (
     <Card title={(alert && ABOUT[alert.kind]) ?? `Suggestion ${p.id}`} actions={<Badge tone={PROPOSAL[p.effective_status] ?? "neutral"}>{p.effective_status === "pending" ? "Waiting for you" : words(p.effective_status)}</Badge>}>
@@ -131,9 +134,8 @@ function Every({ name, value, choices }: { name: string; value: number; choices:
   return <select name={name} defaultValue={value}>{[...new Set([...choices, value])].sort((a, b) => a - b).map((s) => <option key={s} value={s}>{gap(s)}</option>)}</select>;
 }
 
-function MonitorSettings({ config: c, saved }: { config: MonitorConfig | null; saved: () => void }) {
+function MonitorSettings({ config: c, edited, saved }: { config: MonitorConfig | null; edited: () => void; saved: () => void }) {
   const team = useResource("staff", () => api<StaffMember[]>("/staff"));
-  const [done, setDone] = useState(false);
   const roles = [...new Set([...(team.data ?? []).map((s) => s.role), ...Object.keys(c?.staffing ?? {})])];
   const save = useAction(async (form: FormData) => {
     const n = (k: string) => Number(form.get(k));
@@ -143,12 +145,11 @@ function MonitorSettings({ config: c, saved }: { config: MonitorConfig | null; s
       enabled: form.get("enabled") === "on", interval_seconds: n("interval"), cooldown_seconds: n("cooldown"), expiry_minutes: n("expiry") / 60,
       kitchen_percent: n("kitchen"), staffing, include_context: form.get("context") === "on",
     } });
-    setDone(true);
     saved();
   });
   return (
     <Card title="Your minimum team and automatic checks">
-      <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); setDone(false); void save.go(new FormData(e.currentTarget)); }}>
+      <form onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); edited(); void save.go(new FormData(e.currentTarget)); }}>
         <fieldset><legend>How many people do you need at least?</legend>
           <p className="muted" style={{ marginTop: 0 }}>Used by alerts, Smart Planning and the simulator. Leave a role empty if it has no minimum.</p>
           {team.error ? <Notice tone="bad">The team could not be read. {team.error}</Notice> : roles.length === 0 ? <p className="muted">No team is recorded yet. <a href="#/setup">Add your team</a> first.</p> : (
@@ -172,7 +173,6 @@ function MonitorSettings({ config: c, saved }: { config: MonitorConfig | null; s
         <Button variant="primary" type="submit" busy={save.busy} disabled={!team.data}>Save settings</Button>
       </form>
       {save.error && <Notice tone="bad">{save.error}</Notice>}
-      {done && <Notice tone="good">Settings saved.</Notice>}
     </Card>
   );
 }
