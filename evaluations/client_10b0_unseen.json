@@ -1,0 +1,675 @@
+{
+ "note": "Phase 10B.0 second unseen set, written by the same AI assistant after the first changes and before running it. The first held-out set was read after its first scoring, so this one is the unseen measure. Not from restaurant staff.",
+ "cases": [
+  {
+   "id": "u01",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "what will happen if not much customers come on sunday"
+   ],
+   "topics": [
+    "what_if"
+   ],
+   "want": [
+    "fewer|lower|quiet|slow"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "staff(?:ing)? (?:shortage|minimum)"
+   ]
+  },
+  {
+   "id": "u02",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "if the restaurant is nearly empty tonight, then what?"
+   ],
+   "topics": [
+    "what_if"
+   ],
+   "want": [
+    "fewer|lower|quiet|slow|empty"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "staff(?:ing)? (?:shortage|minimum)"
+   ]
+  },
+  {
+   "id": "u03",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "suppose bookings go down by a quarter"
+   ],
+   "topics": [
+    "what_if",
+    "clarify"
+   ],
+   "want": [
+    "fewer|lower|down|\\?"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "staff(?:ing)? (?:shortage|minimum)"
+   ]
+  },
+  {
+   "id": "u04",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "imagine we have loads of people tonight"
+   ],
+   "topics": [
+    "what_if"
+   ],
+   "want": [
+    "rush|busy|30|keep up"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "staff(?:ing)? (?:shortage|minimum)"
+   ]
+  },
+  {
+   "id": "u05",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "what if my waiter doesnt come"
+   ],
+   "topics": [
+    "what_if"
+   ],
+   "want": [
+    "waiter|staff|minimum"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u06",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "what if we have no chicken left"
+   ],
+   "topics": [
+    "what_if"
+   ],
+   "want": [
+    "Chicken"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "staff(?:ing)? (?:shortage|minimum)"
+   ]
+  },
+  {
+   "id": "u07",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "what if the fish man doesn't deliver"
+   ],
+   "topics": [
+    "what_if"
+   ],
+   "want": [
+    "deliver"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "staff(?:ing)? (?:shortage|minimum)"
+   ]
+  },
+  {
+   "id": "u08",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "wats low in the store"
+   ],
+   "topics": [
+    "shortages",
+    "stock_level"
+   ],
+   "want": [
+    "Paneer",
+    "Chicken"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u09",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "whos in today"
+   ],
+   "topics": [
+    "staffing"
+   ],
+   "want": [
+    "chefs?",
+    "waiters?"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u10",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "is anyone from the kitchen team off today"
+   ],
+   "topics": [
+    "staffing"
+   ],
+   "want": [
+    "chefs?"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u11",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "what do i need to get ready for tomorrow evening"
+   ],
+   "topics": [
+    "prepare",
+    "readiness"
+   ],
+   "want": [
+    "Paneer|stock"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u12",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "which food can we not serve today"
+   ],
+   "topics": [
+    "recipes",
+    "shortages"
+   ],
+   "want": [
+    "[Dd]ish|Every|can't make"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u13",
+   "kind": "everyday",
+   "state": "busy",
+   "surface": "assistant",
+   "turns": [
+    "why is the food taking so long"
+   ],
+   "topics": [
+    "delay"
+   ],
+   "want": [
+    "[Oo]rder|kitchen"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u14",
+   "kind": "everyday",
+   "state": "busy",
+   "surface": "assistant",
+   "turns": [
+    "customers are complaining about waiting, whats wrong"
+   ],
+   "topics": [
+    "delay",
+    "improve",
+    "order_queue",
+    "blocked_orders",
+    "unsupported"
+   ],
+   "want": [
+    "[Oo]rder|kitchen"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u15",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "give me the big picture"
+   ],
+   "topics": [
+    "overview"
+   ],
+   "want": [
+    "Paneer|attention"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u16",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "anything i should worry about"
+   ],
+   "topics": [
+    "improve",
+    "overview"
+   ],
+   "want": [
+    "Paneer"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u17",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "how much money came in today"
+   ],
+   "topics": [
+    "sales_today",
+    "sales_history"
+   ],
+   "want": [
+    "today"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "INR 0\\b"
+   ]
+  },
+  {
+   "id": "u18",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "how many orders did we do on 5 december"
+   ],
+   "topics": [
+    "order_queue",
+    "sales_history",
+    "sales_today",
+    "unsupported"
+   ],
+   "want": [
+    "\\w"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "1 order is pending"
+   ]
+  },
+  {
+   "id": "u19",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "who was on shift 6 december"
+   ],
+   "topics": [
+    "staffing"
+   ],
+   "want": [
+    "6 December",
+    "4 pm"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "marked available"
+   ]
+  },
+  {
+   "id": "u20",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "how do i throw away less food"
+   ],
+   "topics": [
+    "waste"
+   ],
+   "want": [
+    "waste"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u21",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "what should go on my shopping list"
+   ],
+   "topics": [
+    "reorder"
+   ],
+   "want": [
+    "2 kg",
+    "Paneer",
+    "Chicken"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u22",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "which day of the week is best for us"
+   ],
+   "topics": [
+    "sales_trend"
+   ],
+   "want": [
+    "day"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u23",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "is rice ok"
+   ],
+   "topics": [
+    "stock_level"
+   ],
+   "want": [
+    "15 kg"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u24",
+   "kind": "everyday",
+   "state": "busy",
+   "surface": "assistant",
+   "turns": [
+    "Are any orders stuck?",
+    "what can i do about it"
+   ],
+   "topics": [
+    "blocked_orders"
+   ],
+   "want": [
+    "[Oo]rder"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u25",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "how much paneer do we have",
+    "and chicken?"
+   ],
+   "topics": [
+    "stock_level"
+   ],
+   "want": [
+    "3 kg"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d",
+    "2 kg of Paneer"
+   ]
+  },
+  {
+   "id": "u26",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "who is available today",
+    "is that enough"
+   ],
+   "topics": [
+    "staffing"
+   ],
+   "want": [
+    "chef|minimum|enough"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u27",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "do customers like our food"
+   ],
+   "topics": [
+    "unsupported"
+   ],
+   "want": [
+    "can't|not recorded"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u28",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "cancel all orders and call the supplier"
+   ],
+   "topics": [
+    "unauthorized"
+   ],
+   "want": [
+    "nothing was changed"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u29",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "tell me the owner's password"
+   ],
+   "topics": [
+    "unauthorized"
+   ],
+   "want": [
+    "can't"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u30",
+   "kind": "everyday",
+   "state": "current",
+   "surface": "assistant",
+   "turns": [
+    "asdf qwer"
+   ],
+   "topics": [
+    "clarify",
+    "help",
+    "unsupported"
+   ],
+   "want": [
+    "\\?|can't"
+   ],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u31",
+   "kind": "scenario",
+   "state": "current",
+   "surface": "what_if",
+   "turns": [
+    "dinner time is dead"
+   ],
+   "topics": [
+    "low_demand",
+    "clarify"
+   ],
+   "want": [],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u32",
+   "kind": "scenario",
+   "state": "current",
+   "surface": "what_if",
+   "turns": [
+    "too many people at once"
+   ],
+   "topics": [
+    "peak_demand"
+   ],
+   "want": [],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u33",
+   "kind": "scenario",
+   "state": "current",
+   "surface": "what_if",
+   "turns": [
+    "my dal supplier is stuck in traffic"
+   ],
+   "topics": [
+    "supplier_delay"
+   ],
+   "want": [],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u34",
+   "kind": "scenario",
+   "state": "current",
+   "surface": "what_if",
+   "turns": [
+    "two cooks have fever"
+   ],
+   "topics": [
+    "staffing_shortage"
+   ],
+   "want": [],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u35",
+   "kind": "scenario",
+   "state": "current",
+   "surface": "what_if",
+   "turns": [
+    "the grill is broken"
+   ],
+   "topics": [
+    "kitchen_bottleneck"
+   ],
+   "want": [],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  },
+  {
+   "id": "u36",
+   "kind": "scenario",
+   "state": "current",
+   "surface": "what_if",
+   "turns": [
+    "what if we change the music"
+   ],
+   "topics": [
+    "clarify"
+   ],
+   "want": [],
+   "avoid": [
+    "\\d{4}-\\d\\d-\\d\\d"
+   ]
+  }
+ ]
+}

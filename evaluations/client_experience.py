@@ -49,7 +49,7 @@ def what_if(client, turns):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--split", choices=("development", "heldout"), required=True)
+    parser.add_argument("--split", choices=("development", "heldout", "unseen"), required=True)
     parser.add_argument("--label", required=True)
     parser.add_argument("--state", choices=("current", "busy"), default="current")
     args = parser.parse_args()
