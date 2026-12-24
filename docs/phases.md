@@ -2470,3 +2470,14 @@ No database, schema, backup, restaurant record or credential was deleted or chan
    ```
 
 **Rollback:** both folders go back to `c9074e7` with the commands of step 2. The schema stays at `0011`.
+
+### Release `v0.13.0`, prepared 2026-12-24
+
+Phase 10A since `v0.12.2`. The tag waits for the steps under "Before tagging `v0.13.0`" above.
+
+- **Security:** row-level security on every restaurant table (migration 0011), restricted database roles, narrower grants, connection rules, PostgreSQL on localhost only, request limits, host check, and production start checks.
+- **Operations:** daily backups with restore tests, supervised services that restart by themselves, maintenance mode, and a separate demonstration instance with its own roles.
+- **Corrected:** Back after signing out no longer shows the last signed-in page.
+- **Upgrading from `v0.12.2`:** back up first, then follow [upgrade-0010.md](upgrade-0010.md) and [upgrade-0011.md](upgrade-0011.md). The live and demonstration databases on this machine are already at 0011.
+- **Known limits:** one shared application credential, no second factor, no independent penetration test, unencrypted backups with no copy on another device, services that run only while the Windows account is signed in, and one Pillow advisory without a fix at the last scan (2026-12-23).
+- **Benchmarks:** none was rerun, and no model was retrained.
