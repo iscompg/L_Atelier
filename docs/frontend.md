@@ -2,7 +2,7 @@
 
 A React and TypeScript single-page app in [`frontend/`](../frontend). It replaces the Streamlit dashboard for daily use. Streamlit stays as a working fallback until the gaps listed below are closed.
 
-**Phase 10B.0** (branch, not released) rebuilt the pages around everyday questions: six menu sections ([navigation.md](navigation.md)), plans by goal, guided scenarios, a five-step simulator, guided data setup, and one design system ([design-system.md](design-system.md), [client-experience.md](client-experience.md)). The page descriptions and names further down are those of Phase 9.
+**Phase 10B.0** (merged, not released) rebuilt the pages around everyday questions: six menu sections ([navigation.md](navigation.md)), plans by goal, guided scenarios, a five-step simulator, guided data setup, and one design system ([design-system.md](design-system.md), [client-experience.md](client-experience.md)). The page descriptions and names further down are those of Phase 9.
 
 **Phase 9.4** regrouped the pages into twelve sections with everyday names ([navigation.md](navigation.md)), put answers summary first with the technical detail collapsed, and added the Platform Administration console, the activation page (`#/activate?token=…`), restaurant requests, the readiness checklist with the owner's details, and staff invitations ([permissions.md](permissions.md)). The tables below keep the Phase 9 page names; route ids did not change.
 

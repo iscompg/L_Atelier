@@ -10,6 +10,8 @@ Sign in with your own account and never send anyone your password. The menu on t
 
 ## Status, 2026-12-25
 
+`v0.13.0` was published on 2026-12-25 from commit `5946664`, and both sites run it. It differs from `e32d102`, the version most checks below were done on, only in the version number and documents. The checks marked pending were still open at the release, so manual acceptance is **not complete**.
+
 "Browser run passed" means the development assistant did the section's steps in Chrome, by script, on the demonstration site (2026-12-24, details in [phases.md](phases.md), Phase 10A.8). It does not replace a person's check, which stays pending until someone reports it.
 
 | Check | Instance | Status | Person, date, result |
@@ -82,7 +84,7 @@ Steps marked **(demo only)** change records. Do not do them on the live site.
 2. Check the menu. Expected: only **Platform Administration** and **Account & Access**. Register nothing.
 3. Sign out and press Back, as in step 8 of section A.
 
-## G. Phase 10B.0 on its preview (not live, not the demonstration)
+## G. Phases 10B.0 and 10B.0.1 on their preview (not live, not the demonstration)
 
 Preview: http://127.0.0.1:5190, with invented data and its own accounts. Sections A to F stay as they are and still apply to the live and demonstration sites.
 
@@ -93,6 +95,7 @@ Preview: http://127.0.0.1:5190, with invented data and its own accounts. Section
 | Owner or manager: make a plan for tonight, and try "Fewer customers than usual" with no new orders | person **pending** |
 | Kitchen, on a tablet or phone: start and complete an order | person **pending** |
 | Waiter, on a phone: take an order and cancel it | person **pending** |
+| Owner: compare the amounts to order on Inventory, in Smart Planning ("Manage low stock") and in the answer to "What should I reorder?". Are they the same? | person **pending** (automatic: passed) |
 | Owner: add a small file under Restaurant Data | person **pending** |
 
 ## Reporting

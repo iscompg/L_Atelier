@@ -1,0 +1,196 @@
+[
+ {
+  "id": "d05",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "why are orders delayed?"
+  ],
+  "topics": [
+   "delay"
+  ],
+  "want": [
+   "[Oo]rder|kitchen"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "3 things are holding orders up:\n- **Order 10**: not enough Chicken.\n- **Order 11**: Dal range is full.\n- **Team**: only 1 of the 2 chefs you need is available.\n\nOrder 3 has been open for 19 days, since 6:20 pm on 5 December 2026. If it is no longer needed, close it on the Orders page.\n\nHow fast each station works is not recorded, so a slow station would not show here.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 152,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 72,
+  "ok": true
+ },
+ {
+  "id": "d08",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "what if one of my cooks calls in sick"
+  ],
+  "topics": [
+   "what_if"
+  ],
+  "want": [
+   "chef|staff|cook"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Being one person below the minimum for 45 minutes would cost you about 3 finished orders. With 10 new orders an hour, about 14 of 23 orders would be finished in 2 hours, with an average wait of about 43 minutes. With the minimum staff present, about 17 of 23 orders would be finished in 2 hours, with an average wait of about 22 minutes. About 5 orders would still be stuck at the end for lack of stock or staff. Reorder Paneer, Chicken and Rice: they would end below the reorder level.\n\nCooking the orders in a different sequence does not clearly improve this.\n\nThis is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 220,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 123,
+  "ok": true
+ },
+ {
+  "id": "d19",
+  "kind": "multi",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "any dishes we cant make right now?"
+  ],
+  "topics": [
+   "recipes"
+  ],
+  "want": [
+   "Chicken Curry"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "You can't make Chicken Curry (not enough Chicken) right now. Next to run out is Paneer Tikka: stock covers 10 portions, limited by Paneer.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 23,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 24,
+  "ok": true
+ },
+ {
+  "id": "d34",
+  "kind": "model",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "Which bits of the shop floor feel a squeeze at the minute?"
+  ],
+  "topics": [
+   "station_load"
+  ],
+  "want": [
+   "\\w"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "5 of 6 slots are free, but Dal range is full. 2 pending orders cannot start yet.\n- Grill: 0 of 2 in use.\n- Curry range: 0 of 2 in use.\n- Rice cooker: 0 of 1 in use.\n- Dal range: 1 of 1 in use.\n- **Order 10**: not enough Chicken.\n- **Order 11**: Dal range is full.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 927,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 55,
+  "ok": true
+ },
+ {
+  "id": "d35",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "are we short of cooks"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chef"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Yes. Only 1 of the 2 chefs you need is available. 1 of 4 chefs is marked available.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 21,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 18,
+  "ok": true
+ },
+ {
+  "id": "d36",
+  "kind": "backlog",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "orders are piling up, what do i do"
+  ],
+  "topics": [
+   "order_queue"
+  ],
+  "want": [
+   "[Oo]rder"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "4 orders are pending and 1 is being prepared. 2 of the pending orders cannot start yet:\n- **Order 10**: not enough Chicken.\n- **Order 11**: Dal range is full.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 509,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 28,
+  "ok": true
+ },
+ {
+  "id": "w04",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "what_if",
+  "turns": [
+   "one chef is absent"
+  ],
+  "topics": [
+   "staffing_shortage"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Being one person below the minimum for 45 minutes would cost you about 3 finished orders. With 10 new orders an hour, about 14 of 23 orders would be finished in 2 hours, with an average wait of about 43 minutes. With the minimum staff present, about 17 of 23 orders would be finished in 2 hours, with an average wait of about 22 minutes. About 5 orders would still be stuck at the end for lack of stock or staff. Reorder Paneer, Chicken and Rice: they would end below the reorder level. | Scenario read from the wording: staffing shortage.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 205,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 100,
+  "ok": true
+ }
+]
