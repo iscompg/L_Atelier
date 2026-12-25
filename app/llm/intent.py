@@ -16,28 +16,32 @@ from app.llm.manager import BROAD, FILLER, NOT_INGREDIENTS, PER, SHORT_OF, stems
 from app.llm.ollama import Ollama, ProviderError, model_window
 from app.llm.routing import BOUNDARY, DOC, ORDER_STATUS, RANKING
 from app.llm import specialists
+from app import what_if
 
 Topic = Literal["sales_history", "sales_trend", "top_items", "sales_forecast", "stock_level", "shortages", "reorder", "suppliers", "recipes",
-                "station_load", "order_queue", "blocked_orders", "order_plan", "staffing", "readiness", "improve", "delay", "overview",
-                "what_if", "knowledge", "help", "unsupported", "unauthorized"]
+                "station_load", "order_queue", "blocked_orders", "order_plan", "staffing", "readiness", "prepare", "improve", "delay", "overview",
+                "sales_today", "waste", "what_if", "knowledge", "help", "unsupported", "unauthorized"]
 # What each topic means, shown to the model when the rules cannot place a question.
 TOPICS = {
     "sales_history": "past sales, revenue, units or transactions in total or for a past period",
+    "sales_today": "sales or orders taken today, or orders on one past day",
     "sales_trend": "how past sales changed over time, best or worst month, week or weekday",
     "top_items": "best or worst selling products in past sales",
     "sales_forecast": "future sales, demand or how busy a coming day or week will be",
     "stock_level": "how much of an ingredient is on hand", "shortages": "ingredients that are low or out",
     "reorder": "what to buy and how much", "suppliers": "who supplies an ingredient and delivery lead time",
-    "recipes": "what a dish uses, its preparation time, or how many portions stock allows",
+    "recipes": "what a dish uses, its preparation time, how many portions stock allows, or which dishes cannot be made",
+    "waste": "food thrown away, or how to waste less",
     "station_load": "how full the kitchen stations are and whether they can take more orders",
     "order_queue": "how many orders are waiting or being prepared", "blocked_orders": "orders that cannot start, and why",
     "order_plan": "which waiting orders to start now or next", "staffing": "who is available, shifts and staffing minimums",
-    "readiness": "whether the restaurant is ready for service", "improve": "what to fix, improve or worry about first",
+    "readiness": "whether the restaurant is ready for service", "prepare": "what to get ready or prepare for a coming day or service",
+    "improve": "what to fix, improve or worry about first",
     "delay": "why service or orders are slow", "overview": "a general summary of the whole restaurant",
     "what_if": "a hypothetical change or scenario to simulate", "knowledge": "what restaurant documents, policies or procedures say",
     "unsupported": "anything else, including profit, pay, prices, customers, reviews, weather or general knowledge"}
-AGENTS = {"sales_history": ["demand"], "sales_trend": ["demand"], "top_items": ["demand"], "sales_forecast": ["demand"],
-          "stock_level": ["inventory"], "shortages": ["inventory"], "reorder": ["inventory"], "suppliers": ["inventory"], "recipes": ["inventory"],
+AGENTS = {"sales_history": ["demand"], "sales_trend": ["demand"], "top_items": ["demand"], "sales_forecast": ["demand"], "sales_today": ["demand"],
+          "waste": ["inventory"], "prepare": ["inventory", "kitchen", "staff", "demand"], "stock_level": ["inventory"], "shortages": ["inventory"], "reorder": ["inventory"], "suppliers": ["inventory"], "recipes": ["inventory"],
           "station_load": ["kitchen"], "order_queue": ["kitchen"], "blocked_orders": ["kitchen"], "order_plan": ["kitchen"], "staffing": ["staff"],
           "readiness": ["inventory", "kitchen", "staff"], "improve": ["inventory", "kitchen", "staff"], "delay": ["kitchen", "staff"],
           "overview": ["inventory", "kitchen", "staff", "demand"]}
@@ -127,9 +131,15 @@ PAST = re.compile(r"\b(?:was|were|did|had|last|past|previous(?:ly)?|yesterday|hi
 SALES = re.compile(r"\b(?:sales?|revenue|turnover|takings|income|earn\w*|money|trade|trading|business|demand|units?|sell(?:s|ing)?|sold|shift(?=.{0,30}\b(?:days?|week)\b)|"
                    r"transactions?|bring in|brought in|ma[dk]e(?=.{0,20}\b(?:week|month|day|tomorrow|today)\b))\b", re.I)
 BUSY = re.compile(r"\b(?:bus(?:y|ier|iest)|quiet\w*|hectic|slow|packed|rush|rammed|slammed|footfall|crowd\w*)\b", re.I)
-WHAT_IF = re.compile(r"\b(?:what (?:if|would happen|happens (?:if|when))|simulat\w*|suppos(?:e|ing)|imagine|assum(?:e|ing)|hypothetical\w*|scenario)\b|"
+WHAT_IF = re.compile(r"\bif\b.{3,80}\b(?:then what|what then|what happens|what should (?:we|i) do|what do (?:we|i) do)\b|\b(?:what (?:if|(?:would|will) happen|happens (?:if|when))|simulat\w*|suppos(?:e|ing)|imagine|assum(?:e|ing)|hypothetical\w*|scenario)\b|"
                      r"\b(?:better|faster|best)\b.{0,40}\b(?:rush|first come|feasible|fifo)\b", re.I)
+_SOON = r"(?:tomorrow|tonight|today|this (?:evening|weekend|week)|the (?:weekend|evening|week|day after tomorrow)|(?:the )?next (?:day|service|week)|(?:the )?(?:dinner|lunch|breakfast|evening) (?:service|rush|shift)|(?:next |on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)"
+WASTE = re.compile(r"\b(?:wast(?:e|ed|age|ing|eful)|spoil\w*|leftovers?|thr(?:ow|ew|own|owing) (?:\w+ )?(?:away|out))\b(?! (?:of )?(?:time|money))", re.I)
+CANNOT_MAKE = re.compile(r"\b(?:which|what|any) (?:food|dish(?:es)?|items?)\b.{0,15}\bcan (?:we|i) not\b|\b(?:food|dish(?:es)?|menu|items?|what|anything|something|which)\b.{0,30}\b(?:can(?:no|')?t|cannot|unable to|not (?:be )?able to)\b.{0,12}\b(?:make|cook|serve|sell|prepare|offer|do)\b|"
+                         r"\b(?:off the menu|sold out|unavailable dishes|dishes? (?:are |is )?(?:not available|unavailable))\b", re.I)
 TOPIC_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
+    ("prepare", rf"\b(?:what|how much|how many|anything|which)\b.{{0,40}}\b(?:prepare|prep|get ready|cook|need|do)\b.{{0,20}}\bfor {_SOON}\b|\bwhat (?:should|do|must|can) (?:i|we) (?:need to |have to )?(?:prepare|prep|get ready)\b(?!.{{0,20}}\b(?:first|next|now)\b)|"
+                rf"\bprep(?:aration)? (?:list|plan)\b|\b(?:help (?:me|us) )?(?:prepare|prep|plan|get ready)\b (?:\w+ ){{0,2}}(?:for )?{_SOON}\b|\bplan {_SOON}(?:'?s)? prep\w*"),
     ("order_plan", r"\b(?:which|what)\b.{0,40}\b(?:start|cook|make|prepare|prep|do(?! (?:you|we|i) (?:expect|think|predict|forecast|anticipate|foresee))|fire)\b.{0,25}\b(?:next|first|now)\b|\b(?:which|what)\b.{0,30}\borders?\b.{0,30}\b(?:start|cook|begin)\b|"
                    r"\bplan\b.{0,40}\b(?:orders?|tickets?|queue)\b|\b(?:sequence|prioriti[sz]e|schedule)\b.{0,20}\b(?:orders|tickets|queue)\b"),
     ("delay", r"\b(?:delay\w*|hold ?up|holding (?:us|things|everything|orders?) up|behind schedule|backed up|taking (?:so|too) long|wait\w* (?:so|too) long|"
@@ -141,11 +151,11 @@ TOPIC_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
                 r"needs? (?:my |our )?attention|fix|focus on|priorit\w+|urgent|what should (?:i|we) do|tackle|risks?)\b"),
 )]
 DEPARTMENT_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
-    ("suppliers", r"\b(?:suppl(?:ier|iers|ies|y us|ied)|vendors?|lead times?|deliver(?:y|ies|ed)|(?:arrive|get here|come in))\b"),
+    ("suppliers", r"\b(?:suppl(?:ier|iers|ies|y us|ied)|vendors?|lead times?|deliver(?:y|ies|ed)|(?:arrive|get here|come in)|(?:who|can|could) .{0,20}\bdeliver)\b"),
     ("recipes", r"\b(?:recipes?|portions?|servings?|goes into|made (?:of|from|with)|(?:ingredients?|what(?:'s| is)) (?:are )?(?:in|for) (?:a|an|the)|prep(?:aration)? times?|"
                 r"how long (?:does|do|is|to).{0,40}(?:cook|prepare|make|prep|take to))\b"),
     ("reorder", r"\b(?:re-?order|replenish\w*|re-?stock\w*|buy(?:ing)?|purchas(?:e|ing)|top up|stock up|order in|need to (?:get|order)|should (?:i|we) (?:order|get)|shopping list)\b"),
-    ("shortages", r"\b(?:shortages?|shortfalls?|run(?:ning)? (?:low|out|short)|low|short of|short on|almost (?:out|gone|finished)|nearly (?:out|gone|finished)|out of|finished|below|missing ingredients?)\b"),
+    ("shortages", r"\b(?:shortages?|shortfalls?|run(?:ning)? (?:low|out|short)|low|short of|short on|almost (?:out|gone|finished)|nearly (?:out|gone|finished)|out of|finish(?:ed|ing)|below|missing ingredients?)\b"),
     ("stock_level", r"\b(?:stock(?:s|ed|room)?|inventory|ingredients?|pantry|store ?room|on hand|left)\b"),
     ("order_queue", r"\b(?:queue|backlog|(?:orders?|tickets?)\b.{0,30}\b(?:waiting|pending|open|outstanding|in progress|being (?:made|prepared))|(?:waiting|pending|open|outstanding|active) (?:orders?|tickets?)|how many (?:orders|tickets))\b|"
                     + ORDER_STATUS.pattern),
@@ -153,7 +163,8 @@ DEPARTMENT_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
     ("staffing", r"\b(?:staff\w*|team|crew|rosters?|rota|shifts?|headcount|on duty|employees?|personnel|who(?:'s| is| are| was| were)? (?:on|work(?:ing|ed|s)|in|here|available|around)|short[- ]?(?:staffed|handed)|understaffed|cover|(?:more|extra|enough|many) (?:people|hands|help))\b"),
 )]
 IMPORT_HOW = re.compile(r"\bhow (?:do|can|should|could) (?:i|we)\b.{0,30}\b(?:add|import|upload|load|enter|bring in|put in)\b|\bwhere (?:do|can) (?:i|we) (?:add|import|upload)\b", re.I)
-HELP = re.compile(r"^\W*(?:hi|hello|hey|thanks?(?: you)?|good (?:morning|afternoon|evening)|help|what can you do|what can i ask|who are you)\b.{0,25}$", re.I)
+SUMMARY = re.compile(r"\b(?:summary|summari[sz]e|recap|catch me up|what(?:'s| is) (?:going on|happening|new|up)|how(?:'?s| is| are) (?:it|things|my \w+|our \w+|the (?:place|restaurant|business)) (?:going|doing|looking|running))\b", re.I)
+HELP = re.compile(r"^\W*(?:hi|hello|hey|thanks?(?: you)?|good (?:morning|afternoon|evening)|help|what can you do|what can i ask|who are you|.{0,12}not sure what to ask)\b.{0,25}$", re.I)
 TRENDS = re.compile(r"\b(?:trends?|growing|grow|growth|shrinking|declin\w+|improving|over time|month by month|monthly|weekly|daily|by (?:day|week|month)|per (?:day|week|month)|"
                     r"(?:best|worst|which|what|busiest|quietest|slowest|highest|lowest)\b.{0,15}\b(?:days?|weeks?|months?)|recent(?:ly)?|lately|how(?:'?s| is| are| has| have)\b.{0,15}\b(?:business|trade|sales))\b", re.I)
 LOWEST = re.compile(r"\b(?:least|worst|lowest|slowest|fewest|poorest|bottom|quietest|weakest)\b", re.I)
@@ -164,9 +175,9 @@ UNRECORDED = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("profit, costs or margins", r"\b(?:profit\w*|margins?|los(?:e|es|ing|t) money|expenses?|overheads?|food costs?|costs?|break.?even)\b"),
     ("pay and payroll", r"\b(?:pay(?:roll|check|ing)?(?= |$)|paid|wages?|salar(?:y|ies)|overtime|bonus(?:es)?)\b(?! for)"),
     ("customer numbers or details", r"\b(?:how many|number of|which|who).{0,20}\b(?:customers?|guests?|diners?|covers|people (?:came|visit\w*))\b|\bcustomer (?:names?|emails?|phone|details?)\b|\bfootfall\b"),
-    ("reviews or ratings", r"\b(?:reviews?|ratings?|complaints?|feedback)\b"), ("weather", r"\b(?:weather|rain\w*|temperature|sunny|snow)\b"),
+    ("reviews or ratings", r"\b(?:reviews?|ratings?|complaints?|feedback)\b|\b(?:customers?|guests?|people)\b.{0,12}\b(?:like|love|hate|enjoy|happy|satisfied|think of)\b"), ("weather", r"\b(?:weather|rain\w*|temperature|sunny|snow)\b"),
     ("reservations", r"\b(?:reservations?|bookings?|booked|reserved (?:for|tables?)|tables? (?:are |is )?reserved)\b"), ("allergens or nutrition", r"\b(?:allergens?|allerg\w+|calories|nutrition\w*|gluten|vegan)\b"),
-    ("waste and expiry dates", r"\b(?:wast(?:e|age)|go(?:ing|es|ne)? (?:bad|off)|spoil\w*|expir\w*|use.by|best before)\b"), ("prices", r"\b(?:pric(?:e|es|ing)|cheap\w*|expensive)\b"),
+    ("expiry dates", r"\b(?:go(?:ing|es|ne)? (?:bad|off)|expir\w*|use.by|best before)\b"), ("prices", r"\b(?:pric(?:e|es|ing)|cheap\w*|expensive)\b"),
     ("opening hours", r"\b(?:opening (?:hours|times?)|(?:what time|when) (?:do|does|are|is|will) (?:we|the \w+|it) (?:open|clos)\w*)\b"),
     ("utilities, rent or insurance", r"\b(?:electricity|utilit\w+|rent|insurance|premiums?|tax(?:es)?|invoices?)\b"), ("competitors", r"\b(?:competitors?|other restaurants?|rivals?)\b"))]
 ROLE_WORDS = {"chef": ("cook", "cooks", "chefs"), "waiter": ("server", "servers", "waitress", "waitresses", "waitstaff")}
@@ -184,9 +195,15 @@ URGENT = re.compile(r"\b(?:most (?:urgent|important|pressing)|first|priorit\w+|w
 OPENER = re.compile(r"^\W*(?:and|what about|how about|also|then|so)\b", re.I)
 
 VOCABULARY = set("""forecast demand sales revenue inventory ingredient ingredients station stations kitchen orders pending waiting blocked supplier suppliers delivery
-    reorder replenish shortage shortages available availability staffing tomorrow yesterday tonight business transactions busiest popular selling expected expect
+    staff waiter waiters customers customer stock menu inventory prepare weekend reorder replenish shortage shortages available availability staffing tomorrow yesterday tonight business transactions busiest popular selling expected expect
     expectations prediction improve operations recipe portions capacity shifts waiters weekend simulate""".split())
-COMMON = set("""record records recorded recording recorder border whether where there their these those which while would could should think thing things other under order other older offer after about below being selling
+# Everyday misspellings and text-message forms that are too short or too far off for the closeness check.
+SPELLING = {w: right for right, wrong in {"staff": "staf stafs staffs stff satff", "stock": "stok stocks'", "waiters": "waitors waters'", "waiter": "waitor", "tomorrow": "tomorow tommorow tommorrow tmrw tmw tmr 2moro",
+            "today": "2day tody", "tonight": "tonite 2nite tonigt", "orders": "oders ordrs orderz", "order": "oder ordr", "chefs": "shefs cheffs cooks'", "customers": "custmers custumers costumers customrs",
+            "supplier": "suplier supplyer", "suppliers": "supliers", "inventory": "inventry invntory", "ingredients": "ingrediants ingridients", "ingredient": "ingrediant ingridient",
+            "available": "avilable availble avalable availabe", "kitchen": "kichen kitchn", "sales": "sels saels", "what": "wat wht", "should": "shud shuld", "prepare": "prepair prepar", "buy": "bye'",
+            "delayed": "dilayed delaid", "busy": "bizy buzy"}.items() for w in wrong.split() if not w.endswith("'")}
+COMMON = set("""custom customs costume customary stuff stack stocky menus record records recorded recording recorder border whether where there their these those which while would could should think thing things other under order other older offer after about below being selling
     station stations sale deliver delivers delivered available shift short shorts recipes portion supplies supplied supply expects tomorrows operation improved improves
     forecasts forecasted forecasting predictions predict predicted popularity sells seller sellers kitchens waiter ordered ordering blocks block waits wait demands demanding
     simulated simulation simulating capacities weekends businesses transaction reorders inventories staffed staff pendings expecting expectation expectancy spending sending
@@ -210,6 +227,9 @@ def correct(text, known):
     def fix(match):
         word = match.group()
         low = word.lower()
+        if low in SPELLING and low not in named:
+            changed[word] = SPELLING[low]
+            return SPELLING[low]
         if len(low) < 5 or low in words or low in COMMON or low.rstrip("s") in words or low + "s" in words:
             return word
         near = [w for w in get_close_matches(low, words, n=3, cutoff=0.83) if w[0] == low[0]]
@@ -217,7 +237,7 @@ def correct(text, known):
             return word
         changed[word] = near[0]
         return near[0]
-    return re.sub(r"[A-Za-z]+", fix, text), changed
+    return re.sub(r"\b2(?:day|moro|nite)\b|[A-Za-z]+", fix, text), changed
 
 
 def named(text, known):
@@ -259,6 +279,24 @@ def times(text, today, last_record=None):
             out.append(When(label=label, direction=direction, start=start, end=end))
     day = timedelta(days=1)
     low = text.lower()
+    # A full date, such as "5 December", "Dec 5th" or 2026-12-05. It is taken out, so its month is not read a second time.
+    month_name = "|".join(f"{m}|{m[:3]}" for m in _MONTHS) + "|sept"
+    for m in [*re.finditer(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?(?: of)? ({month_name})\b\.?,?(?: (20\d\d))?", low), *re.finditer(rf"\b({month_name})\.? (\d{{1,2}})(?:st|nd|rd|th)?\b(?!\d)(?:,? (20\d\d))?", low),
+              *re.finditer(r"\b(20\d\d)-(\d\d)-(\d\d)\b", low)]:
+        a, b, c = m.groups()
+        try:
+            if a.isdigit() and b.isdigit():
+                named_day = date(int(a), int(b), int(c))
+            else:
+                number, word = (a, b) if a.isdigit() else (b, a)
+                month = next(i for i, name in enumerate(_MONTHS, 1) if name.startswith(word[:3]))
+                named_day = date(int(c) if c else today.year, month, int(number))
+                if not c and (named_day - today).days > 183:  # "5 December" in January is last month, not eleven months ahead
+                    named_day = named_day.replace(year=today.year - 1)
+        except ValueError:
+            continue
+        add(f"{named_day.day} {_MONTHS[named_day.month - 1].capitalize()} {named_day.year}", "past" if named_day < today else "future" if named_day > today else "now", named_day, named_day)
+        low = low[:m.start()] + " " * (m.end() - m.start()) + low[m.end():]
     if re.search(r"\bday after tomorrow\b", low):
         add("the day after tomorrow", "future", today + 2 * day, today + 2 * day)
     elif re.search(r"\btomorrow", low):
@@ -378,13 +416,24 @@ def topics_of(text, when, records):
         return ["knowledge"]
     if WHAT_IF.search(text):
         return ["what_if"]
+    if WASTE.search(text):
+        return ["waste"]
+    if CANNOT_MAKE.search(text) and not re.search(r"\borders?\b", text, re.I):
+        return ["recipes"]
+    if [w.label for w in when] == ["today"] and not future and not TOP.search(text) and not records.products and not records.ingredients and (
+            re.search(r"\b(?:sales?|revenue|turnover|takings|income|earn\w*|money|business|trade|sold)\b|\bma[dk]e\b(?=.{0,15}\btoday\b)|\b(?:how many|number of) orders\b(?!.*\b(?:wait|pending|open|stuck|prepar))", text, re.I)
+            and not any(p.search(text) for _, p in UNRECORDED)):
+        return ["sales_today"]
+    if len(when) == 1 and when[0].direction == "past" and when[0].start and when[0].start == when[0].end and re.search(r"\borders?\b", text, re.I) and not re.search(
+            r"\b(?:wait\w*|pending|open|stuck|blocked|delay\w*|why)\b", text, re.I) and not records.products:
+        return ["sales_today"]  # orders taken through the app on one past day
     if any(p.search(text) for _, p in UNRECORDED) and not (future and (sales or BUSY.search(text)) and not UNRECORDED[0][1].search(text)):
         return ["unsupported"]
     if re.search(r"\b(?:poem|joke|story|capital of|translate|president|football|news)\b", text, re.I):
         return ["unsupported"]
     for topic, pattern in TOPIC_RULES:
         if pattern.search(text):
-            if topic in ("readiness", "station_load", "improve") and sales and future and not re.search(r"\borders?\b", text, re.I):
+            if topic in ("readiness", "station_load", "improve", "prepare") and sales and future and not re.search(r"\borders?\b", text, re.I):
                 continue
             if topic == "improve" and (records.ingredients or re.search(r"\b(?:which|what) (?:ingredients?|stock)\b", text, re.I)):
                 return ["reorder"]
@@ -433,7 +482,7 @@ def topics_of(text, when, records):
     found += [t for t in stock if t not in found]
     if not found and MADE.search(text) and not any(getattr(records, f) for f in Records.model_fields):
         return ["sales_history"]
-    if not found and BROAD.search(text):
+    if not found and (BROAD.search(text) or SUMMARY.search(text)):
         return ["overview"]
     if not found and not re.search(r"\bwho\b", text, re.I) and any(w.direction == "past" and w.start for w in when) and not any(getattr(records, f) for f in Records.model_fields):
         return ["sales_history"]  # only sales are recorded by date, so "how did we do in March" can mean nothing else
@@ -457,6 +506,8 @@ def clauses(text):
 
 def details(text, topic):
     out = {}
+    if topic == "recipes" and CANNOT_MAKE.search(text):
+        out["cannot"] = 1
     if topic == "top_items":
         out["order"] = "bottom" if LOWEST.search(text) else "top"
         out["by"] = "revenue" if re.search(r"\b(?:revenue|money|value|earn\w*|takings)\b", text, re.I) else "units"
@@ -482,8 +533,8 @@ def read(text, known, today, last_record=None):
     whole_when, whole_records = times(text, today, last_record), named(text, known)
     first = topics_of(text, whole_when, whole_records)
     # A cross-department, hypothetical or document question is one request, however many clauses it has.
-    if first and first[0] in ("what_if", "knowledge", "readiness", "improve", "delay", "order_plan", "overview", "sales_forecast", "top_items") and (
-            len(clauses(text)) == 1 or first[0] in ("what_if", "readiness", "improve", "delay", "order_plan")):
+    if first and first[0] in ("what_if", "knowledge", "readiness", "prepare", "waste", "sales_today", "improve", "delay", "order_plan", "overview", "sales_forecast", "top_items") and (
+            len(clauses(text)) == 1 or first[0] in ("what_if", "readiness", "prepare", "improve", "delay", "order_plan")):
         return [_build(text, first[0], whole_when, whole_records, known)]
     asks, pending = [], ""
     for fragment in clauses(text):
@@ -553,7 +604,8 @@ def follow_up(text, asks, context, known, today, last_record):
     if short and before in (*STOCK_TOPICS, "order_queue", "blocked_orders") and not when and not own and URGENT.search(text):
         return inherit("reorder" if before in STOCK_TOPICS else "order_plan", detail={"rank": 1}, gaps=[])
     if before == "what_if" and len(text.split()) <= 10 and not WHAT_IF.search(text) and re.search(
-            r"\b(?:orders? (?:an|per|each|every) hour|rush|shortage|slots?|breaks?|broken|runs? out|minutes?)\b", text, re.I):
+            r"\b(?:orders? (?:an|per|each|every) hour|rush|shortage|slots?|breaks?|broken|runs? out|minutes?)\b|" + "|".join([what_if.LOW_DEMAND, *what_if.WORDING.values()]), text, re.I) and not re.match(
+            r"\W*(?:who|which|how (?:many|much|do|can|should)|do we|are (?:we|there)|is there|what (?!if|about))\b", text, re.I):
         return [Ask(text="What if: " + text, topic="what_if")]  # answers the question the simulation asked back
     if sales_before and when and context.when and context.when.direction == when[0].direction == "past" and re.search(r"\b(?:compar\w*|versus|vs|against|than|better|worse)\b", text, re.I):
         return inherit("sales_history", compare=[context.when, *when], when=context.when)

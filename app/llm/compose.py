@@ -112,6 +112,10 @@ def span(start, end):
     return day(start) if start == end else f"{day(start)} to {day(end)}"
 
 
+def month(value):
+    return f"{date.fromisoformat(value):%B %Y}"
+
+
 def num(value):
     return f"{value:,.10g}"
 
@@ -227,6 +231,8 @@ def suppliers(ask, v):
 
 
 def recipes(ask, v):
+    if ask.detail.get("cannot"):
+        return cannot_make(v)
     lines = []
     time = re.search(r"\b(?:how long|time|minutes|quick\w*)\b", ask.text, re.I)
     portions = re.search(r"\b(?:how many|portions?|servings?|enough|can (?:we|i))\b", ask.text, re.I)
@@ -241,13 +247,40 @@ def recipes(ask, v):
     return lines[0] if len(lines) == 1 else bullets(lines)
 
 
+def cannot_make(v):
+    """Dishes that recorded stock cannot make at all, and the tightest of the rest."""
+    rows = v.all("portions")
+    if not rows:
+        return ""
+    none, left = [f for f in rows if not f.values["portions"]], sorted((f for f in rows if f.values["portions"]), key=lambda f: f.values["portions"])
+    if none:
+        head = "You can't make " + join(f"{f.subject} (not enough {f.values['limit']})" for f in none) + " right now."
+    else:
+        head = "Every dish with a recipe can still be made."
+    return head + (f" {'Next to run out is' if none else 'The tightest is'} {left[0].subject}: stock covers {count(left[0].values['portions'], 'portion')}, limited by {left[0].values['limit']}." if left else "")
+
+
+def waste(ask, v):
+    rows, days = v.all("waste"), next((f.values["days"] for f in v.all("waste") + v.all("no_waste")), 30)
+    if rows:
+        head = f"In the last {num(days)} days, this was recorded as thrown away:\n" + bullets(
+            f"**{f.subject}**: {num(f.values['quantity'])} {f.values['unit']}{' (' + f.values['reasons'] + ')' if f.values['reasons'] else ''}." for f in rows)
+        tips = [f"Start with {rows[0].subject}: order or prepare it in smaller amounts."]
+    else:
+        head = f"No waste has been recorded in the last {num(days)} days, so I can't say where it comes from."
+        tips = ["Record what you throw away on the Inventory page. After a few days the pattern will show."]
+    if plenty := sorted((f for f in v.all("stock") if f.values["level"] and f.values["quantity"] >= 2 * f.values["level"]), key=lambda f: -f.values["quantity"] / f.values["level"])[:3]:
+        tips.append("Use up first, and don't reorder yet: " + join(f"{f.subject} ({have(f)}, reorder level {num(f.values['level'])})" for f in plenty) + ".")
+    return head + "\n\nTo waste less:\n" + bullets(tips) + "\n\nExpiry dates are not recorded, so I can't warn you before food goes off."
+
+
 # Kitchen
 
 def waiting(v):
     """Why pending orders cannot start, one line per order."""
     held = {}
     for f in v.all("blocked"):
-        held.setdefault(f.subject, []).append(f"{f.values['reason'].replace('_', ' ')} ({f.values['resource']})")
+        held.setdefault(f.subject, []).append({"insufficient_stock": "not enough {}", "station_full": "{} is full"}.get(f.values["reason"], "{} has no recipe or station set up").format(f.values["resource"]))
     for f in v.all("deferred"):
         if f.subject not in held:
             held[f.subject] = ["waiting for " + f.values["waiting_for"]]
@@ -287,6 +320,15 @@ def order_queue(ask, v):
     if re.search(r"\b(?:completed?|done|finished|cancel\w*|status|all)\b", ask.text, re.I):
         text += f" {num(o['completed'])} completed, {num(o['cancelled'])} cancelled."
     return text + (f" {num(len(held))} of the pending orders cannot start yet:\n" + bullets(held) if held else "")
+
+
+def longest(v):
+    f = v.one("oldest")
+    if not f:
+        return ""
+    if f.values["minutes"] >= 1440:  # an order open for a day or more is usually one that nobody closed
+        return f"Order {f.subject} has been open since {f.values['since']}. If it is no longer needed, close it on the Orders page."
+    return f"Order {f.subject} has waited the longest: {f.values['long']}, since {f.values['since']}."
 
 
 def fixes(v):
@@ -337,25 +379,35 @@ def wants_shift(ask):
     return bool(ask.when or re.search(r"\b(?:shifts?|rota|rosters?|rostered|schedul\w*|working)\b", ask.text, re.I))
 
 
+def rostered(shifts):
+    """One sentence per shift: "On 5 December 2026, 4 pm to 11 pm: 2 chefs and 2 waiters were rostered." Shifts are never added together."""
+    slots = {}
+    for f in shifts:
+        slots.setdefault((f.values["day"], f.values["start"], f.values["end"]), []).append(count(f.values["count"], f.subject))
+    return " ".join(f"On {day(d)}, {a} to {b}: {join(people)} rostered." for (d, a, b), people in slots.items())
+
+
 def staffing(ask, v):
     roles = v.all("role", ask.records.roles)
     if not roles:
         return ""
     short, minimums = gaps_in_cover(v), v.all("minimum", ask.records.roles)
+    if ask.when and ask.when.direction == "past" and ask.when.start and (past := rostered(v.all("shift", ask.records.roles))):
+        return past  # who is available now says nothing about a past day
     cover = join(f"{num(f.values['available'])} of {count(f.values['total'], f.subject)}" for f in roles)
     cover += f" {'is' if len(roles) == 1 and roles[0].values['available'] == 1 else 'are'} marked available."
     if re.search(r"\b(?:enough|sufficient|short\w*|under\w*|cover\w*|gaps?|minimum|need)\b", ask.text, re.I):
         met = join(f"{f.subject} {num(f.values['minimum'])}" for f in minimums)
-        text = (f"Cover is short. {upper('; '.join(short))}. " if short else f"Every configured minimum is met ({met}). " if minimums
-                else "I can't say whether that is enough, because no staffing minimum is configured. You can set one in Operations Center. ") + cover
+        text = (f"No. {upper('; '.join(short))}. " if short else f"Yes, the minimum you set is met ({met}). " if minimums
+                else "I can't say whether that is enough, because no staffing minimum is configured. You can set one on the Alerts & Approvals page. ") + cover
     else:
         text = cover + (f" That is below the configured minimum ({'; '.join(short)})." if short else "")
     shifts, none = v.all("shift", ask.records.roles), v.one("no_shift")
     if none and wants_shift(ask):
         last = f"; the last recorded shift ended on {day(none.values['last'])}" if none.values["last"] else ""
-        return f"No shift is recorded for {span(none.values['day'], none.values['end'])}{last}. {text}"
+        return (f"{text} " if re.match(r"(?:Yes|No|I can't)\b", text) else "") + f"No shift is recorded for {span(none.values['day'], none.values['end'])}{last}." + ("" if re.match(r"(?:Yes|No|I can't)\b", text) else f" {upper(text)}")
     if shifts and not none and wants_shift(ask):
-        return bullets(f"{day(f.values['day'])}, {f.values['start']} to {f.values['end']}: {count(f.values['count'], f.subject)}." for f in shifts) + "\n\n" + text
+        return rostered(shifts) + " Marked available now: " + text
     return text
 
 
@@ -423,24 +475,78 @@ def improve(ask, v):
 def delay(ask, v):
     lines, slots = [*waiting(v), *(f"**Staffing** is below the configured minimum. {upper(x)}." for x in gaps_in_cover(v))], v.one("slots")
     if lines:
-        return f"The records show {count(len(lines), 'cause')}:\n" + bullets(lines) + "\n\nHow long orders have waited is not recorded."
+        since = longest(v)
+        return (f"{count(len(lines), 'thing')} {'is' if len(lines) == 1 else 'are'} holding orders up:\n" + bullets(lines) + (f"\n\n{since}" if since else "")
+                + "\n\nHow fast each station works is not recorded, so a slow station would not show here.")
     text = "The records do not show a cause: no pending order is blocked" + (
         f" and {num(slots.values['free'])} of {num(slots.values['total'])} kitchen slots are free." if slots else ".")
     return (text + (" " + pending(v) if v.one("orders") else "")
-            + " Waiting and cooking times are not recorded, so a slow station or person would not show up here.")
+            + (" " + longest(v) if v.one("oldest") else "") + " Cooking speed is not recorded, so a slow station or person would not show up here.")
 
 
 def overview(ask, v):
     stop, check = concerns(v)
     points, good = [*stop, *check], good_news(v)
+    if t := v.one("today"):
+        good.insert(0, "Today: " + taken(t))
+    elif t := v.one("no_today"):
+        good.insert(0, "Today: no orders yet.")
     if p := v.one("period"):
-        good.append(f"Sales: {num(p.values['units'])} units and INR {num(p.values['revenue'])} from {span(p.values['start'], p.values['end'])}.")
+        good.append(f"Past sales on record: {num(p.values['units'])} units and INR {num(p.values['revenue'])} from {span(p.values['start'], p.values['end'])}.")
     head = (f"{count(len(points), 'point')} {'needs' if len(points) == 1 else 'need'} attention:\n" + bullets(points) if points
             else "Nothing needs attention in the current records.")
     return head + (more("\n\nElsewhere:\n" + bullets(good), brief_only=True) if good else "")
 
 
+def prepare(ask, v):
+    """What to get ready: stock to buy, what stock covers, open orders, demand and the team, each only as far as it is recorded."""
+    if not v.all("stock"):
+        return ""
+    target, low, lines = ask.when, v.low(), []
+    label = f"{target.label}{f' ({day(target.start)})' if target.start and target.start == target.end and target.label in ('tomorrow', 'today', 'the day after tomorrow') or target.label.endswith('day') and target.start else ''}" if target else "the next service"
+    if low:
+        lines.append("**Buy first**: " + join(f"{num(f.values['gap'])} {f.values['unit']} of {f.subject}" for f in low) + " to get back to the reorder level.")
+    if dishes := v.all("portions"):
+        lines.append("**Stock covers**: " + join(f"{num(f.values['portions'])} {f.subject}" for f in dishes) + ". Each dish is counted on its own, so shared ingredients run out sooner.")
+    if v.one("orders") and (v.one("orders").values["pending"] or v.one("orders").values["preparing"]):
+        lines.append("**Open orders**: " + pending(v) + (" " + longest(v) if v.one("oldest") else ""))
+    rows, none = v.all("forecast"), v.one("no_forecast")
+    if rows:
+        lines.append("**Expected demand**: " + join(f"about {num(f.values['units'])} units on {day(f.subject)}" for f in rows) + ", from past sales. That is a total, not a number for each dish.")
+    elif none:
+        why = f"sales records end on {day(none.values['last'])}" if none.values.get("last") else "there are not enough sales records"
+        lines.append(f"**Expected demand**: not known, because {why}. Prepare about what you usually sell, in smaller batches.")
+    shifts, roles = v.all("shift"), v.all("role")
+    if shifts and target:
+        lines.append("**Team**: " + rostered(shifts))
+    elif roles:
+        lines.append("**Team**: " + join(f"{num(f.values['available'])} of {count(f.values['total'], f.subject)}" for f in roles) + " are marked available now"
+                     + (f"; no shift is recorded for {span(target.start, target.end)}." if target and target.start and v.one("no_shift") else "."))
+    head = f"For {label}, start with stock: {join(f.subject for f in low)} {'is' if len(low) == 1 else 'are'} low." if low else f"For {label}, stock is in good shape: nothing is below its reorder level."
+    return head + "\n" + bullets(lines)
+
+
 # Sales
+
+def taken(f):
+    p = f.values
+    return (f"{count(p['orders'], 'order')} worth INR {num(p['value'])} so far, {num(p['done'])} finished" + (f" and {num(p['cancelled'])} cancelled." if p["cancelled"] else "."))
+
+
+def sales_today(ask, v):
+    past = ask.when and ask.when.direction == "past"
+    if past and (t := v.one("today")):
+        p = t.values
+        return (f"On {day(p['day'])} you took {count(p['orders'], 'order')} worth INR {num(p['value'])}: {num(p['done'])} finished" + (f" and {num(p['cancelled'])} cancelled" if p["cancelled"] else "")
+                + ". This counts orders taken in L'Atelier, not imported sales.")
+    if past and (t := v.one("no_today")):
+        return f"No orders were taken in L'Atelier on {day(t.values['day'])}."
+    if t := v.one("today"):
+        return f"Today, {day(t.values['day'])}, you have taken {taken(t)} The value uses the price saved with each order."
+    if t := v.one("no_today"):
+        return f"No orders have been taken today, {day(t.values['day'])}." + (f" The last order was on {day(t.values['last'])}." if t.values["last"] else "")
+    return ""
+
 
 def totals(f, metrics=()):
     v = f.values
@@ -590,27 +696,30 @@ def sales_forecast(ask, v):
 
 # Other
 
+ORDERS = {"feasible_first": "start whatever can be cooked now instead of strictly oldest first", "collaborative": "choose the orders that fit the free stations and stock together",
+          "collaborative_protect_stock": "choose orders that keep stock above its reorder level", "replanning": "re-plan the queue each time something changes"}
+
+
 def what_if(ask, v):
     s = v.one("simulation")
     if not s:
         return v.reason
-    p = s.values
-    text = (f"In the simulation, about {num(p['completed'])} of {num(p['orders'])} orders are completed within {num(p['minutes'])} minutes"
-            + (f", with a mean wait of {num(p['wait'])} minutes." if p["wait"] is not None else "."))
-    text += f" About {num(p['blocked'])} {'is' if p['blocked'] == 1 else 'are'} still blocked at the end." if p["blocked"] else ""
-    if usual := v.one("simulation_usual"):
-        u = usual.values
-        text += (f" Without this change, the same simulated orders gave about {num(u['completed'])} completed"
-                 + (f" and a mean wait of {num(u['wait'])} minutes." if u["wait"] is not None else "."))
+    text = v.one("simulation_story").values["text"]
     for f in v.all("simulation_option"):
         o = f.values
-        text += f" With {o['added']}, about {num(o['completed'])} are completed" + (f" and the mean wait is {num(o['wait'])} minutes." if o["wait"] is not None else ".")
+        text += f" With {o['added']}, about {num(o['completed'])} are finished" + (f" and the average wait is {num(o['wait'])} minutes." if o["wait"] is not None else ".")
     advice = v.one("simulation_advice").values
-    text += " Cooking the orders in a different sequence does not clearly improve this." if advice["status"] == "keep_current" else " Best alternative found: " + advice["text"]
-    parts = [text, "Assumptions:\n" + bullets(f.values["text"] for f in v.all("assumption"))]
+    if advice["status"] == "recommended" and advice["candidate"] in ORDERS:
+        text += f"\n\nOne thing helped in the simulation: {ORDERS[advice['candidate']]}."
+        text += f" The drawback: {advice['worse']}." if advice["worse"] else ""
+    elif advice["status"] == "human_review" and advice["candidate"]:
+        text += "\n\nAnother cooking order did better in the simulation, but a record is missing or a limit is reached, so a person needs to decide."
+    else:
+        text += more("\n\nCooking the orders in a different sequence does not clearly improve this.", brief_only=True)
+    parts = [text + more("\n\nAssumptions:\n" + bullets(f.values["text"] for f in v.all("assumption")) + "\n\n" + advice["text"])]
     if limits := v.all("simulation_limit"):
-        parts.append(" ".join(f.values["text"] for f in limits))
-    return "\n\n".join([*parts, "This is a simulated outcome, not a prediction. You can compare options in detail on the What-If Analysis page."])
+        parts.append(more(" ".join(f.values["text"] for f in limits)))
+    return "\n\n".join([*parts, "This is a simulated outcome, not a prediction. You can compare options on the Try a Scenario page."])
 
 
 def knowledge(ask, v):
@@ -633,10 +742,10 @@ def unsupported(ask, v):
 
 
 WRITERS = {f.__name__: f for f in (shortages, stock_level, reorder, suppliers, recipes, station_load, order_queue, blocked_orders, order_plan, staffing,
-                                   readiness, improve, delay, overview, sales_history, sales_trend, top_items, sales_forecast, what_if, knowledge, unsupported)}
+                                   readiness, prepare, waste, sales_today, improve, delay, overview, sales_history, sales_trend, top_items, sales_forecast, what_if, knowledge, unsupported)}
 TITLES = {"shortages": "Stock shortages", "stock_level": "Stock", "reorder": "Reordering", "suppliers": "Suppliers", "recipes": "Recipes",
           "station_load": "Kitchen capacity", "order_queue": "Orders", "blocked_orders": "Blocked orders", "order_plan": "What to start", "staffing": "Staff",
-          "readiness": "Readiness", "improve": "What to fix first", "delay": "Delays", "overview": "Overview", "sales_history": "Sales",
+          "readiness": "Readiness", "prepare": "What to prepare", "waste": "Waste", "sales_today": "Orders taken", "improve": "What to fix first", "delay": "Delays", "overview": "Overview", "sales_history": "Sales",
           "sales_trend": "Sales trend", "top_items": "Products", "sales_forecast": "Expected sales", "what_if": "Simulation", "knowledge": "Documents",
           "unsupported": "Not available", "help": "Help"}
 # Gaps that the writers above do not explain themselves.
@@ -711,6 +820,12 @@ def suggestions(asks, facts):
         out += ["Are we ready for tonight?", "Can the kitchen take more orders?"]
     if "sales_forecast" in topics:
         out += ["What are our best sellers?", "Which month was strongest?" if v.one("no_forecast") else "Are we ready for tomorrow?"]
+    if "prepare" in topics:
+        out += ["What should I reorder first?", "Do we have enough staff?"]
+    if "sales_today" in topics:
+        out += ["Are any orders blocked?", "What needs my attention right now?"]
+    if "waste" in topics:
+        out += ["What if we have fewer customers?", "Which ingredients are running low?"]
     if topics & {"sales_history", "sales_trend", "top_items"}:
         out += ["Which month was strongest?", "What are our best sellers?", "What sales can we expect this week?"]
     if "what_if" in topics:

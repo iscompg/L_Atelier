@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
+import { clearMemo } from "../lib/memo";
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const answer = (reply: string) => ({
@@ -28,6 +29,7 @@ function backend(asks: (string | number)[], questions: string[] | null = ["How m
 }
 
 afterEach(() => {
+  clearMemo();  // conversations are kept while signed in
   vi.unstubAllGlobals();
   window.location.hash = "";
 });

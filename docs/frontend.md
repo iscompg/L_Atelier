@@ -2,6 +2,8 @@
 
 A React and TypeScript single-page app in [`frontend/`](../frontend). It replaces the Streamlit dashboard for daily use. Streamlit stays as a working fallback until the gaps listed below are closed.
 
+**Phase 10B.0** (branch, not released) rebuilt the pages around everyday questions: six menu sections ([navigation.md](navigation.md)), plans by goal, guided scenarios, a five-step simulator, guided data setup, and one design system ([design-system.md](design-system.md), [client-experience.md](client-experience.md)). The page descriptions and names further down are those of Phase 9.
+
 **Phase 9.4** regrouped the pages into twelve sections with everyday names ([navigation.md](navigation.md)), put answers summary first with the technical detail collapsed, and added the Platform Administration console, the activation page (`#/activate?token=…`), restaurant requests, the readiness checklist with the owner's details, and staff invitations ([permissions.md](permissions.md)). The tables below keep the Phase 9 page names; route ids did not change.
 
 ## Decisions
@@ -89,7 +91,7 @@ After changing the API, regenerate the types from the repository root: `python f
 
 ## Tests
 
-- **Vitest** (`src/test/`, 34 tests):
+- **Vitest** (`src/test/`, 54 tests):
   - the API client: CSRF header, same-origin cookie, ended sessions, server messages, timeouts and unreachable server;
   - formats;
   - the data table: sorting with `aria-sort`, search, pages and labels for the card layout;
@@ -100,6 +102,7 @@ After changing the API, regenerate the types from the repository root: `python f
 - **Browser** (`e2e/`):
   - `stack.py` starts a throwaway API on its own `test_arora_e2e_…` schema and port, with demo data and four users. It refuses to continue if the migrations did not land in that schema.
   - `browser.mjs` drives headless Chrome over the DevTools protocol, using Node's built-in WebSocket and no other package. It records console errors, uncaught exceptions, requests to other origins and any `Authorization` header as failures.
+  - `CDP_PORT` sets the browser's control port, so that parts can run at the same time, each with its own stack. Only one `vite preview` starts per project unless the next one gets `--bypass-lock`.
   - `LATELIER_ONLY=<regex>` runs only the checks whose names match. The model check loads the Ollama model first, from Node, because the assistant waits at most 8 s for it.
   - Results for 2026-12-22 are in [phases.md](phases.md#phase-9-professional-frontend).
 

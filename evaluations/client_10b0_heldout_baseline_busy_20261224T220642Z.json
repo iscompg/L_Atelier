@@ -1,0 +1,85 @@
+[
+ {
+  "id": "h07",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "why is food taking so long"
+  ],
+  "topics": [
+   "delay"
+  ],
+  "want": [
+   "[Oo]rder|kitchen"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The records show 3 causes:\n- **Order 10**: insufficient stock (Chicken).\n- **Order 11**: station full (Dal range).\n- **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.\n\nHow long orders have waited is not recorded.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 337,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 35,
+  "ok": true
+ },
+ {
+  "id": "h16",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "what if two waiters don't show up"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "waiter|staff"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 63,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 48,
+  "ok": true
+ },
+ {
+  "id": "v03",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "what_if",
+  "turns": [
+   "short of one cook this evening"
+  ],
+  "topics": [
+   "kitchen_bottleneck"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No change is infeasible: The staffing minimum is never met, so no order can start. Changing the order of work does not fix it. | Scenario chosen by the local model: kitchen bottleneck.",
+  "source": "model",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 5116,
+  "understood": false,
+  "missed": [],
+  "leaked": [],
+  "words": 32,
+  "ok": false
+ }
+]

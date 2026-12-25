@@ -100,7 +100,10 @@ def test_what_if_and_the_manager_report_trade_offs(db_engine, ready, monkeypatch
         return out.model_copy(update=dict(trade_offs=["Longest wait (min): +4 (95% interval +1 to +7)"]))
     monkeypatch.setattr(what_if, "recommend", told)
     answer = ready.post("/agents/assistant", json={"message": "What if we have a rush?"}).json()
-    assert "Gets worse: Longest wait (min): +4" in answer["reply"]
+    text = answer["details"] or answer["reply"]
+    assert "Gets worse: Longest wait (min): +4" in text  # the full figures stay one tap away
+    if any(f["kind"] == "simulation_advice" and f["values"]["status"] == "recommended" for f in answer["facts"]):
+        assert "The drawback: longest wait (min): +4." in answer["reply"]
 
 
 def test_intelligent_scheduling_page(db_engine, ready, owner_credentials, monkeypatch):  # noqa: F811

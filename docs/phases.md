@@ -2484,3 +2484,40 @@ Phase 10A since `v0.12.2`. The tag waits for the steps under "Before tagging `v0
 - **Upgrading from `v0.12.2`:** back up first, then follow [upgrade-0010.md](upgrade-0010.md) and [upgrade-0011.md](upgrade-0011.md). The live and demonstration databases on this machine are already at 0011.
 - **Known limits:** one shared application credential, no second factor, no independent penetration test, unencrypted backups with no copy on another device, services that run only while the Windows account is signed in, and one Pillow advisory without a fix at the last scan (2026-12-23).
 - **Benchmarks:** none was rerun, and no model was retrained.
+
+## Phase 10B.0: client experience, 2026-12-25
+
+Branch `phase-10b0-client-experience`, from `bcd1c34`. Not merged, not released, and not on the live or demonstration site. Proposed version: `v0.14.0`, after `v0.13.0`. No migration, no new dependency, no model retrained.
+
+**What changed**
+- **Ask L'Atelier** understands more everyday wording, answers first, and shows readable dates. The page suggests questions from the restaurant's records and links to the page where the subject continues.
+- **Smart Planning** starts from eight goals, for example "Prepare for tonight's service" (`/agents/goals`). The plan lists what to do, why, and what is unknown. The order of work of the open orders still comes from collaborative planning and can be sent for approval.
+- **Try a Scenario** offers six situations. "No new orders" is now zero; before, it fell back to the scenario's own rate. Questions that are not about staff assume the minimum team (`minimum_staff`) and say so.
+- **Restaurant Simulator** has five steps and compares the change with today. **Kitchen Order Planning** uses everyday names.
+- **Every page** follows one design system, with six menu sections, larger touch targets and shorter phone pages. Data setup is guided, and the minimum team is a form instead of JSON.
+- What each page is for: [client-experience.md](client-experience.md). Design rules: [design-system.md](design-system.md).
+
+**Defects found and corrected on the way**
+- A scenario with zero new orders ran with the scenario's own rate.
+- A question about fewer customers was answered with "no order finished" because a waiter was missing at that moment.
+- A plan advised starting orders and holding them for staff at the same time.
+- Line charts joined points in the order received, not in time order.
+- "Settings saved" disappeared at once, and approving a suggestion gave no confirmation.
+
+**Checks, all on isolated databases with invented data**
+
+| Check | Result |
+|---|---|
+| Backend suite | 619 passed, 8 skipped, 0 failed |
+| Frontend: types, lint, build | no errors |
+| Frontend tests | 54 passed |
+| Browser suite, on throwaway stacks | 63 of 63 |
+| Everyday questions, first run on unseen sets | 25 of 33 (before: 17) and 30 of 36 (before: 22) |
+
+The browser suite covers the six roles, separation between restaurants, sessions, sign-out, both themes, contrast, keyboard entry, 360 to 1920 px, and one question read by the local model.
+
+**To know before an update**
+- What-if suggestions that wait for approval from before this version can no longer be approved (409, records changed), because the fingerprint covers the new option. Create them again.
+- The goal plan and the detailed order of work can name slightly different amounts to reorder. The first fills up to the reorder level; the second also counts open orders. The page shows the first.
+- Not done: tests with restaurant staff, a screen reader, other browsers than Chrome, and real phones. Phone widths were emulated.
+- Future work that needs a schema change: recording when an order is served, linking past sales to menu dishes, and expected arrivals from the restaurant's own order times.

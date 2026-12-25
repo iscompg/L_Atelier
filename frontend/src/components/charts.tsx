@@ -1,12 +1,14 @@
-/** Small SVG charts with no chart library. Each has a text alternative for screen readers. */
-export function Bars({ rows, format = String, label }: { rows: { label: string; value: number; hint?: string }[]; format?: (n: number) => string; label: string }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+
+/** Small SVG charts with no chart library. Each has a text alternative for screen readers, and every value can be read without the colour. */
+export function Bars({ rows, format = String, label, max: top }: { rows: { label: string; value: number; hint?: string }[]; format?: (n: number) => string; label: string; max?: number }) {
+  const max = top ?? Math.max(1, ...rows.map((r) => r.value));
   return (
     <figure className="bars" aria-label={label}>
       {rows.map((r) => (
-        <div className="bar-row" key={r.label} title={r.hint}>
+        <div className="bar-row" key={r.label} title={r.hint ?? `${r.label}: ${format(r.value)}`}>
           <span className="bar-label">{r.label}</span>
-          <span className="bar-track"><span className="bar-fill" style={{ width: `${(100 * Math.max(0, r.value)) / max}%` }} /></span>
+          <span className="bar-track"><span className="bar-fill" style={{ width: `${Math.min(100, (100 * Math.max(0, r.value)) / max)}%` }} /></span>
           <span className="bar-value">{format(r.value)}</span>
         </div>
       ))}
@@ -14,29 +16,78 @@ export function Bars({ rows, format = String, label }: { rows: { label: string; 
   );
 }
 
+/** One measure per row, before and after. Each row has its own scale, because the measures have different units. */
+export function Versus({ rows, names, label }: { rows: { label: string; a: number | null; b: number | null; format?: (n: number) => string }[]; names: [string, string]; label: string }) {
+  const bar = (v: number | null, max: number, tone: "a" | "b", text: string, name: string) => (
+    <div className="bar-row pair" title={`${name}: ${text}`}>
+      <span className="bar-track"><span className={`bar-fill fill-${tone}`} style={{ width: `${v === null ? 0 : (100 * Math.max(0, v)) / max}%` }} /></span>
+      <span className="bar-value">{text}</span>
+    </div>
+  );
+  return (
+    <figure className="bars versus" aria-label={label}>
+      <figcaption className="legend"><span className="key series-a">{names[0]}</span><span className="key series-b">{names[1]}</span></figcaption>
+      <div className="versus-grid">
+        {rows.map((r) => {
+          const max = Math.max(r.a ?? 0, r.b ?? 0, 1e-9), show = (v: number | null) => (v === null ? "n/a" : (r.format ?? String)(v));
+          return <div key={r.label} className="versus-row"><strong>{r.label}</strong>{bar(r.a, max, "a", show(r.a), names[0])}{bar(r.b, max, "b", show(r.b), names[1])}</div>;
+        })}
+      </div>
+    </figure>
+  );
+}
+
 export interface Point { x: string; y: number | null; low?: number | null; high?: number | null }
-/** Lines over dates or steps. A null value leaves a gap: a day without records is not a zero. */
-export function Lines({ series, label, height = 220, yLabel }: { series: { name: string; points: Point[]; tone: "a" | "b" }[]; label: string; height?: number; yLabel?: string }) {
-  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort();
+const compare = (a: string, b: string) => (a !== "" && b !== "" && !Number.isNaN(Number(a)) && !Number.isNaN(Number(b)) ? Number(a) - Number(b) : a.localeCompare(b));
+const tick = (n: number) => (Math.abs(n) >= 100_000 ? `${+(n / 100_000).toFixed(1)}L` : Math.abs(n) >= 1000 ? `${+(n / 1000).toFixed(1)}k` : String(+n.toFixed(1)));
+/** Round steps, so an axis reads 0, 5, 10 and never 0, 3.2, 6.5. */
+function scale(max: number) {
+  const raw = max / 4 || 1, power = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw)!;
+  return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
+}
+
+/** Lines over dates or steps, with the values under the pointer. A null value leaves a gap: a day without records is not a zero. */
+export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v) => (v.length > 10 ? v.slice(5, 10) : v) }:
+  { series: { name: string; points: Point[]; tone: "a" | "b" }[]; label: string; height?: number; yLabel?: string; xLabel?: (x: string) => string }) {
+  const series = given.map((s) => ({ ...s, points: [...s.points].sort((a, b) => compare(a.x, b.x)) }));
+  const box = useRef<HTMLElement>(null);
+  const [W, setW] = useState(640);
+  const [at, setAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (!box.current || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  const xs = [...new Set(series.flatMap((s) => s.points.map((p) => p.x)))].sort(compare);
   const values = series.flatMap((s) => s.points.flatMap((p) => [p.y, p.low, p.high])).filter((v): v is number => typeof v === "number");
   if (!xs.length || !values.length) return null;
-  const W = 640, H = height, L = 44, B = 24, T = 10;
-  const top = Math.max(...values, 1) * 1.08, bottom = Math.min(0, ...values);
-  const x = (v: string) => L + (xs.length === 1 ? (W - L) / 2 : ((W - L - 8) * xs.indexOf(v)) / (xs.length - 1));
-  const y = (v: number) => T + (H - T - B) * (1 - (v - bottom) / (top - bottom || 1));
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => bottom + f * (top - bottom));
+  const H = height, L = 44, R = 10, B = 24, T = 10;
+  const ticks = scale(Math.max(...values, 1)), top = ticks.at(-1)!;
+  const x = (v: string) => L + (xs.length === 1 ? (W - L - R) / 2 : ((W - L - R) * xs.indexOf(v)) / (xs.length - 1));
+  const y = (v: number) => T + (H - T - B) * (1 - v / top);
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / (r.width || 1)) * W;
+    setAt(Math.max(0, Math.min(xs.length - 1, Math.round(((px - L) / (W - L - R)) * (xs.length - 1)))));
+  };
+  const picked = at === null ? null : xs[at];
   return (
-    <figure className="lines">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} preserveAspectRatio="none">
+    <figure className="lines" ref={box}>
+      {(series.length > 1 || yLabel) && <figcaption className="legend">
+        {series.length > 1 && series.map((s) => <span key={s.name} className={`key series-${s.tone}`}>{s.name}</span>)}
+        {yLabel && <span className="muted">{yLabel}</span>}
+      </figcaption>}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={L} x2={W} y1={y(t)} y2={y(t)} className="grid-line" />
-            <text x={L - 6} y={y(t) + 4} textAnchor="end" className="axis">{Math.round(t)}</text>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="grid-line" />
+            <text x={L - 8} y={y(t) + 4} textAnchor="end" className="axis">{tick(t)}</text>
           </g>
         ))}
-        {[xs[0], xs[Math.floor(xs.length / 2)], xs[xs.length - 1]].map((v, i) => (
-          <text key={i} x={x(v)} y={H - 6} textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"} className="axis">{v.length > 10 ? v.slice(5, 10) : v}</text>
+        {[...new Set([0, Math.floor((xs.length - 1) / 2), xs.length - 1])].map((i, n, all) => (
+          <text key={i} x={x(xs[i])} y={H - 6} textAnchor={n === 0 && all.length > 1 ? "start" : n === all.length - 1 && all.length > 1 ? "end" : "middle"} className="axis">{xLabel(xs[i])}</text>
         ))}
+        {picked !== null && <line x1={x(picked)} x2={x(picked)} y1={T} y2={H - B} className="crosshair" />}
         {series.map((s) => {
           const segments: string[] = [];
           let open = false;
@@ -51,15 +102,20 @@ export function Lines({ series, label, height = 220, yLabel }: { series: { name:
                 <line key={"r" + p.x} x1={x(p.x)} x2={x(p.x)} y1={y(p.low)} y2={y(p.high)} className="band" />
               ))}
               <path d={segments.join(" ")} className="line" />
-              {s.points.length < 40 && s.points.map((p) => p.y !== null && <circle key={p.x} cx={x(p.x)} cy={y(p.y)} r={3} className="dot" />)}
+              {s.points.map((p) => p.y !== null && (s.points.length < 40 || p.x === picked) && <circle key={p.x} cx={x(p.x)} cy={y(p.y)} r={p.x === picked ? 5 : 4} className="dot" />)}
             </g>
           );
         })}
       </svg>
-      <figcaption className="legend">
-        {series.map((s) => <span key={s.name} className={`key series-${s.tone}`}>{s.name}</span>)}
-        {yLabel && <span className="muted"> · {yLabel}</span>}
-      </figcaption>
+      {picked !== null && (
+        <div className="tip" style={x(picked) > W / 2 ? { right: `${100 - (100 * x(picked)) / W + 2}%` } : { left: `${(100 * x(picked)) / W + 2}%` }}>
+          <strong>{xLabel(picked)}</strong>
+          {series.map((s) => {
+            const p = s.points.find((q) => q.x === picked);
+            return p && p.y !== null ? <span key={s.name} className={`key series-${s.tone}`}>{s.name}: {+p.y.toFixed(1)}{typeof p.low === "number" && typeof p.high === "number" ? ` (${+p.low.toFixed(1)}–${+p.high.toFixed(1)})` : ""}</span> : null;
+          })}
+        </div>
+      )}
     </figure>
   );
 }

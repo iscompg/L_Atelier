@@ -23,7 +23,7 @@ export default function Platform() {
   const requests = useResource("platform-requests", () => api<RestaurantRequest[]>("/platform/requests"));
   const pending = requests.data?.filter((r) => r.status === "pending").length ?? 0;
   return (
-    <Page title="Platform Administration" intro="Register restaurants, give each one its owner and decide on restaurant requests. Orders, stock, staff and other restaurant records stay with each restaurant; they are not shown here. Every action on this page is logged.">
+    <Page title="Platform Administration" intro="Register restaurants, give each one its owner and decide on restaurant requests. Orders, stock, team and sales stay with each restaurant and are never shown here. Every action on this page is logged.">
       <Grid min={180}>
         <Stat label="Restaurants" value={restaurants.data?.length ?? "–"} />
         <Stat label="Requests waiting" value={pending} tone={pending ? "info" : "neutral"} />

@@ -11,7 +11,7 @@ import { join } from "node:path";
 const [infoPath, outDir, base = "http://127.0.0.1:4173", chrome = "C:/Program Files/Google/Chrome/Application/chrome.exe"] = process.argv.slice(2);
 const info = JSON.parse(readFileSync(infoPath, "utf8"));
 const python = process.env.LATELIER_PYTHON ?? "python";
-const port = 9333;
+const port = Number(process.env.CDP_PORT ?? 9333);
 mkdirSync(outDir, { recursive: true });
 const results = [];
 const problems = [];
@@ -72,14 +72,17 @@ window.__t = {
   fill: (label, value) => { const el = window.__t.field(label) ?? document.querySelector('[aria-label="' + label + '"]'); if (!el) throw new Error('No field ' + label);
     const proto = el.tagName === 'SELECT' ? HTMLSelectElement.prototype : el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return true; },
-  links: () => [...document.querySelectorAll('nav#sidebar a.nav-link')].map((a) => a.textContent),
+  // Every page the menu offers, with folded sections opened first so that a missing page is really missing.
+  links: async () => { document.querySelectorAll('nav#sidebar .nav-head[aria-expanded=false]').forEach((b) => b.click()); await new Promise((r) => setTimeout(r, 150)); return [...document.querySelectorAll('nav#sidebar a.nav-link')].map((a) => a.textContent); },
+  unfold: (title) => { const d = [...document.querySelectorAll('details')].find((x) => window.__t.visible(x) && x.querySelector('summary').textContent.startsWith(title)); if (!d) throw new Error('No section ' + title); d.open = true; return true; },
   h1: () => document.querySelector('h1')?.textContent,
 };`;
 const page = {
   go: async (hash) => { await js(`location.hash = ${JSON.stringify(hash)}`); await sleep(150); },
   // A real page load every time (a query string defeats same-document hash navigation), so no state carries over.
   load: async (path = "/") => { await send("Page.navigate", { url: `${base}/?load=${++seq}${path.replace(/^\//, "")}` }); await sleep(800); await js(HELPERS); },
-  click: (name) => js(`__t.click(${JSON.stringify(name)})`),
+  // Lists load after their heading, so a button is waited for like a person would.
+  click: async (name) => { for (let i = 0; i < 40 && !(await js(`!!__t.button(${JSON.stringify(name)})`)); i++) await sleep(100); return js(`__t.click(${JSON.stringify(name)})`); },
   fill: (label, value) => js(`__t.fill(${JSON.stringify(label)}, ${JSON.stringify(String(value))})`),
   text: () => js("document.body.innerText"),
   waitText: async (pattern, ms = 15000) => {
@@ -88,7 +91,7 @@ const page = {
     throw new Error(`Timed out waiting for /${pattern}/`);
   },
   // Waits for a success pattern, but stops at once with the message if the page shows an error notice instead.
-  outcome: async (pattern, ms = 180000) => {
+  outcome: async (pattern, ms = 60000) => {
     const re = new RegExp(pattern);
     for (let t = 0; t < ms; t += 200) {
       const text = await js("document.body.innerText");
@@ -133,12 +136,16 @@ async function signIn(who) {
   await page.fill("Username", info.users[who].username);
   await page.fill("Password", info.users[who].password);
   await js(`document.querySelector('form').requestSubmit()`);
-  await page.waitText("Sign out");
+  for (let i = 0; i < 100 && !(await js("!!__t.button('Sign out')")); i++) await sleep(150);
+  if (!(await js("!!__t.button('Sign out')"))) throw new Error("not signed in: " + (await page.text()).slice(0, 200));
 }
 async function signOut() {
   await page.click("Sign out");
   await page.waitText("You have signed out");
 }
+const unfold = (title) => js(`__t.unfold(${JSON.stringify(title)})`);
+// The line above every simulated result that says what it covers.
+const resultsFor = async () => (await page.text()).match(/^Over (?:\d|a whole)[^\n]*/m)?.[0] ?? null;
 const statusOf = (path, init = "{}") => js(`fetch('/api${path}', Object.assign({ credentials: 'same-origin' }, ${init})).then((r) => r.status)`);
 
 await connect();
@@ -151,14 +158,14 @@ await viewport(1440, 900);
 await check("owner signs in; the session is an HttpOnly cookie the page cannot read", async () => {
   await signIn("owner");
   const cookie = await js("document.cookie");
-  const { cookies } = await send("Network.getCookies", { urls: [base] });
+  const { cookies } = await send("Storage.getCookies");
   const session = cookies.find((c) => c.name === "latelier_session");
   if (cookie !== "" || !session?.httpOnly || session.sameSite !== "Strict" || !session.secure) throw new Error(`cookie visible or flags wrong: ${JSON.stringify(session && { httpOnly: session.httpOnly, sameSite: session.sameSite, secure: session.secure })}`);
   const storage = await js("localStorage.length + sessionStorage.length");
   if (storage !== 0) throw new Error("browser storage used");
   return `httpOnly, Secure, SameSite=Strict; ${(await js("__t.links()")).length} pages in navigation`;
 });
-await check("overview shows live order and kitchen figures", async () => { await page.go("/overview"); await page.waitText("Pending orders"); await page.waitText("Free station slots"); await page.shot("desktop-overview"); });
+await check("overview shows live order and kitchen figures", async () => { await page.go("/overview"); await page.waitText("Needs your attention"); await page.waitText("Waiting to start"); await page.waitText("Kitchen now"); await page.shot("desktop-overview"); });
 let orderId;
 await check("owner places an order from the menu", async () => {
   await page.go("/orders");
@@ -173,13 +180,13 @@ await check("owner places an order from the menu", async () => {
 });
 await check("the order moves through the kitchen: start, then complete", async () => {
   await page.go("/kitchen");
-  await page.waitText(`Order #${orderId}\\b`);
-  const ticket = `[...document.querySelectorAll('article.ticket')].find((t) => t.querySelector('strong')?.textContent === 'Order #${orderId}')`;
+  await page.waitText(`Order ${orderId}\\b`);
+  const ticket = `[...document.querySelectorAll('article.ticket')].find((t) => t.querySelector('strong')?.textContent.startsWith('Order ${orderId}'))`;
   await js(`${ticket}.querySelector('button').click()`);
-  for (let i = 0; i < 100 && !(await js(`!!${ticket}?.querySelector('button.btn-primary')`)); i++) await sleep(150);
-  await js(`[...document.querySelectorAll('article.ticket')].find((t) => t.textContent.includes('Order #${orderId}')).querySelector('button.btn-primary').click()`);
-  for (let i = 0; i < 40 && (await page.text()).includes(`Order #${orderId}`); i++) await sleep(150);
-  if ((await page.text()).includes(`Order #${orderId}`)) throw new Error("ticket still open");
+  for (let i = 0; i < 100 && !(await js(`!!${ticket}?.classList.contains('preparing')`)); i++) await sleep(150);
+  await js(`[...document.querySelectorAll('article.ticket')].find((t) => t.textContent.includes('Order ${orderId}')).querySelector('button.btn-primary').click()`);
+  for (let i = 0; i < 40 && (await page.text()).includes(`Order ${orderId}`); i++) await sleep(150);
+  if ((await page.text()).includes(`Order ${orderId}`)) throw new Error("ticket still open");
   await page.shot("desktop-kitchen");
 });
 await check("an illegal status change is refused by the server and explained", async () => {
@@ -195,13 +202,14 @@ await check("a change without the CSRF header is refused", async () => {
 await check("inventory: record a delivery; stock changes in the same step", async () => {
   await page.go("/inventory");
   await page.waitText("Record a delivery or waste");
+  await unfold("Record a delivery or waste");
   const first = await js(`__t.field('Ingredient').options[1].value`);
   await page.fill("Ingredient", first);
   await page.fill("Quantity", "2.5");
   await page.fill("Reference", "E2E-" + Date.now());
   await page.click("Record delivery");
   await page.waitText("Recorded. Stock is now");
-  await page.waitText("Recent movements");
+  await page.waitText("Deliveries and waste");
   return (await page.text()).match(/Recorded\. Stock is now [^\n]+/)?.[0];
 });
 await check("waste needs a reason and is recorded", async () => {
@@ -219,21 +227,21 @@ await check("menu, recipes, stations, suppliers and tables load from the API", a
     await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === '${tab}').click()`);
     await page.waitText(tab === "Tables" ? "Seats" : tab === "Recipes" ? "Per portion" : tab === "Stations" ? "Capacity" : "Lead time");
   }
-  return "synthetic badge shown: " + /Synthetic demo data/.test(await page.text());
+  return "demo data badge shown: " + /Demo data/.test(await page.text());
 });
-await check("staff roster, cover and shifts", async () => { await page.go("/staff"); await page.waitText("Roster"); await page.waitText("Cover by role and shift"); });
+await check("staff roster, cover and shifts", async () => { await page.go("/staff"); await page.waitText("Team members"); await page.waitText("Today's and coming shifts"); await page.waitText("marked available"); });
 await check("sales with no history says so instead of showing zeros as data", async () => {
   await page.go("/sales");
-  await page.waitText("No sales recorded in this range|No sales in this range");
+  await page.waitText("No past sales are recorded yet");
 });
 await check("forecasting with too little history explains what is missing", async () => {
   await page.go("/forecasting");
-  await page.waitText("Not enough data for a forecast|No history recorded", 120000);
+  await page.waitText("Not enough past sales yet", 120000);
   await page.shot("desktop-forecasting-insufficient");
 });
 await check("Ask L'Atelier answers summary first, with evidence, and keeps the recorded steps in a closed advanced section", async () => {
   await page.go("/assistant");
-  await page.waitText("Try one of these");
+  await page.waitText("What would you like to know");
   await page.fill("Question", "Which ingredients should we reorder?");
   await js(`document.querySelector("#question").form.requestSubmit()`); // "Ask" alone would also match the Ask L'Atelier menu link
   await page.waitText("How we found your answer", 180000);
@@ -245,124 +253,126 @@ await check("Ask L'Atelier answers summary first, with evidence, and keeps the r
   await page.shot("desktop-assistant");
   return (t.match(/How we found your answer \([^)]+\)/) ?? [""])[0] + "; evidence shown: " + /Sources and evidence \(\d+\)/.test(t) + "; summary first, advanced closed";
 });
-await check("agent workspace lists the agents from the API", async () => {
-  await page.go("/agents");
-  await page.waitText("Reports it reads");
-  return (await js(`document.querySelectorAll('.card h2').length`)) + " agent cards";
+await check("Ask L'Atelier: one specialist can be asked directly", async () => {
+  await page.go("/assistant");
+  await unfold("Ask one specialist only");
+  await page.waitText("Stock and Purchasing");
+  await page.waitText("Staff and Shifts");
+  return "specialists listed";
 });
-await check("Alerts & Approvals: Smart Alert settings are saved (suggestions need them)", async () => {
+await check("Alerts & Approvals: minimum team and automatic checks are saved (suggestions need them)", async () => {
   await page.go("/operations");
-  await page.waitText("Smart Alert settings");
+  await page.waitText("Your minimum team and automatic checks");
+  await page.waitText("Chef");
+  await page.fill("Chef", "1");
   await page.click("Save settings");
   return await page.outcome("Settings saved");
 });
-await check("collaborative planning: plans, then one sent for human review", async () => {
+await check("Smart Planning: a business goal gives one plan; its order of work is sent for human review", async () => {
   await page.go("/agents");
-  await page.waitText("Reports it reads");
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Collaborative planning').click()`);
-  await page.waitText("Plan the next service period");
-  await page.click("Plan");
-  await page.waitText("Candidate plans|no open|No open|nothing", 180000);
-  if (await js(`!!__t.button('Submit for human review')`)) {
-    await page.click("Submit for human review");
-    return await page.outcome("Proposal \\d+ is waiting under Alerts & Approvals");
-  }
-  return "no feasible plan to submit: " + (await page.text()).slice(0, 120);
+  await page.waitText("Prepare for tonight|Get ready for tonight|tonight");
+  await js(`document.querySelector('[role=group][aria-label=Goals] button').click()`);
+  await page.outcome("What to watch|Right now", 90000);
+  await page.outcome("The open orders: what to start first", 120000);
+  await page.shot("desktop-smart-planning");
+  if (await js(`!!__t.button('Send for approval')`)) { await page.click("Send for approval"); return await page.outcome("(Suggestion|Proposal) \\d+[^\n]*"); }
+  return "plan shown; no order may start, so nothing can be sent";
 });
-await check("scheduling: results carry their scenario, the simulated label and a review step", async () => {
+await check("Kitchen Order Planning: results carry their scenario, the simulated label, the order of work and a review step", async () => {
   await page.go("/scheduling");
-  await page.waitText("Compare strategies");
-  await page.fill("Random seeds", "5");
-  await page.click("Compare strategies");
-  await page.waitText("Results for:", 180000);
-  const t = await page.text();
-  if (!/Simulated/.test(t)) throw new Error("no simulated label");
-  const scenario = t.match(/Results for:\s*([^\n]+)/)?.[1];
+  await page.waitText("What to plan for");
+  await page.click("Compare ways of working");
+  await page.outcome("What the comparison shows", 120000);
+  const t = await page.text(), scenario = await resultsFor();
+  if (!/Simulated/.test(t) || !scenario) throw new Error("no simulated label or scenario");
+  await page.waitText("The order of work");
   await page.shot("desktop-scheduling");
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Order sequence').click()`);
-  await page.waitText("the order in which work started");
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Send for review').click()`);
+  await unfold("Send a suggestion for approval");
   await sleep(200);
-  if (await js(`!!__t.button('Submit for human review')`)) {
-    await page.click("Submit for human review");
-    return `${scenario}; ${await page.outcome("Proposal \\d+ is waiting under Alerts & Approvals")}`;
-  }
+  if (await js(`!!__t.button('Send for approval')`)) { await page.click("Send for approval"); return `${scenario}; ${await page.outcome("Suggestion \\d+ is waiting for a decision")}`; }
   return scenario + "; every alternative breaks a recorded limit, nothing to send";
 });
-await check("scheduling: changing the form does not relabel the shown result", async () => {
-  const before = (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1];
-  await page.fill("Minutes", "240");
-  const after = (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1];
-  if (before !== after || !/120 minutes/.test(after ?? "")) throw new Error(`${before} -> ${after}`);
+await check("Kitchen Order Planning: changing the form does not relabel the shown result", async () => {
+  const before = await resultsFor();
+  await unfold("Advanced settings");
+  await page.fill("For how long?", "240");
+  const after = await resultsFor();
+  if (before !== after || !/2 hours/.test(after ?? "")) throw new Error(`${before} -> ${after}`);
   return after;
 });
-await check("replay of a recorded day explains when timings are missing", async () => { await page.waitText("Review Past Operations"); await page.waitText("Not enough recorded timings|timed orders"); });
-await check("what-if analysis compares alternatives with no change", async () => {
+await check("replay of a recorded day explains when timings are missing", async () => { await unfold("Review Past Operations"); await page.waitText("No day can be reviewed yet|Review this day"); });
+await check("Try a Scenario: no new orders stays zero, and is answered as a quiet service", async () => {
   await page.go("/what-if");
-  await page.waitText("Analyse");
-  await page.fill("Random seeds", "3");
-  await page.click("Analyse");
-  await page.waitText("Results for:", 180000);
-  await page.waitText("Side by side");
-  return (await page.text()).match(/Recommended in simulation[^\n]*|Keep the current practice|A person needs to decide/)?.[0];
+  await page.waitText("Or choose a situation");
+  await page.click("Fewer customers than usual");
+  await page.waitText("How many fewer");
+  await page.fill("How many fewer?", "0");
+  await sleep(100);
+  await page.click("See what happens");
+  await page.outcome("What would happen", 120000);
+  const shown = await resultsFor();
+  if (!/no new orders/.test(shown ?? "")) throw new Error("shown: " + shown);
+  await page.shot("desktop-scenario");
+  return shown;
 });
-await check("digital twin simulates every policy and shows one run inside", async () => {
+await check("Restaurant Simulator: five steps, one change compared with today, and the queue over time", async () => {
   await page.go("/twin");
-  await page.waitText("Simulate");
-  await page.click("Simulate");
-  await page.waitText("Policy comparison", 180000);
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Inside one run').click()`);
-  await page.waitText("Seed \\d+\\.");
-  if (!(await js(`!!document.querySelector('svg[aria-label="Orders waiting and in preparation, by minute"]')`))) throw new Error("queue chart missing");
+  await page.waitText("Run the service");
+  await page.fill("Expected orders", "busy");
+  await page.click("Run the simulation");
+  await page.outcome("5\\. What the simulation shows", 120000);
+  if (!(await js(`!!document.querySelector('svg[aria-label^="Orders waiting and in preparation by minute"]')`))) throw new Error("queue chart missing");
   await page.shot("desktop-twin");
+  return await resultsFor();
 });
 await check("operations center: approve a pending proposal; the audit log records it", async () => {
   await page.go("/operations");
-  await page.waitText("Awaiting review");
+  await page.waitText("Waiting for your decision");
+  await sleep(300);
   if (!(await js(`!!__t.button('Approve')`))) throw new Error("no pending proposal");
   await page.click("Approve");
   await page.outcome("Approved");
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Audit log').click()`);
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'History').click()`);
   await page.waitText("Approved");
   await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'System status').click()`);
-  await page.waitText("Configuration");
+  await page.waitText("API version");
   return (await page.text()).match(/API version [^\s.]+(\.[^\s.]+)*/)?.[0];
 });
 await check("setup: data quality report and an import validated, previewed and saved", async () => {
   await page.go("/setup");
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Data quality').click()`);
-  await page.waitText("What the records can support", 60000);
-  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Import data').click()`);
-  await page.waitText("Import a dataset");
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Check my data').click()`);
+  await page.waitText("Expected Sales|expected sales|the next day", 60000);
+  await js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === 'Add data').click()`);
+  await page.waitText("What do you want to add");
   const fields = await js(`fetch('/api/setup/configuration').then((r) => r.json()).then((c) => c.datasets.tables)`);
   const csv = join(outDir, "tables.csv");
   writeFileSync(csv, fields.join(",") + "\n" + fields.map((f) => (f === "id" ? "77" : "4")).join(",") + "\n");
-  await page.fill("Dataset", "tables");
+  await page.fill("Data for", "tables");
   await sleep(200);
   const { root } = await send("DOM.getDocument", { depth: -1 });
   const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
   await send("DOM.setFileInputFiles", { nodeId, files: [csv] });
   await js(`document.querySelector('input[type=file]').dispatchEvent(new Event('change', { bubbles: true }))`);
-  await page.waitText("Validate and preview");
-  await page.click("Validate and preview");
-  await page.waitText("rows validated");
-  await page.click("Save import");
-  await page.waitText("rows added|already been applied");
-  return (await page.text()).match(/Import [^\n]*rows added\./)?.[0];
+  await page.waitText("Match the columns");
+  await page.click("Check the file");
+  await page.waitText("Look it over and save");
+  await page.click("Save 1 new row");
+  return await page.outcome("1 row added to Tables");
 });
 await check("knowledge base: upload a document, then find a passage with its citation", async () => {
   await page.go("/knowledge");
   await page.waitText("Add a document");
+  await unfold("Add a document");
   const doc = join(outDir, "closing.txt");
   writeFileSync(doc, "Closing checklist\n\nTurn off the tandoor, cover the chutneys and log the fridge temperature before locking the back door.\n");
   const { root } = await send("DOM.getDocument", { depth: -1 });
   const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
   await send("DOM.setFileInputFiles", { nodeId, files: [doc] });
-  await page.click("Upload and index");
-  await page.waitText("is indexed in", 180000);
+  await page.click("Add document");
+  await page.waitText("was added and can be searched", 180000);
   await page.fill("Search the documents", "fridge temperature before locking");
   await page.click("Search");
-  await page.waitText("Passages for", 120000);
+  await page.waitText("Found for", 120000);
   return /closing\.txt/.test(await page.text()) ? "cited closing.txt" : "no citation shown";
 });
 await check("agent memory: a draft waits for approval, then is approved", async () => {
@@ -373,7 +383,7 @@ await check("agent memory: a draft waits for approval, then is approved", async 
   await page.click("Create draft");
   await page.waitText("Draft created");
   await page.click("Approve");
-  await page.waitText("Approved. Agents may now use it.");
+  await page.waitText("Approved. L'Atelier may now use it.");
 });
 await check("owner sees who has access", async () => { await page.go("/account"); await page.waitText("Who can use this restaurant"); await page.waitText(info.users.kitchen.username); });
 await check("keyboard: the first Tab reaches the skip link, and tabs move with arrow keys", async () => {
@@ -435,7 +445,7 @@ await check("kitchen staff: kitchen pages only; no order taking; pages outside t
 });
 await check("kitchen staff can start an order but not cancel one", async () => {
   await page.go("/kitchen");
-  await page.waitText("Tickets");
+  await page.waitText("Being prepared");
   const hasCancel = await js(`!!__t.button('Cancel…')`);
   if (hasCancel) throw new Error("cancel offered to kitchen");
   await signOut();
@@ -574,8 +584,8 @@ await check("9.4 the invited owner activates from the link, completes the detail
   await page.click("Open L'Atelier");
   await page.waitText("Sign out");
   await page.go("/setup");
-  await page.waitText("Not ready yet");
-  await page.waitText("Still missing");
+  await page.waitText("Getting your restaurant ready");
+  await page.waitText("needed parts done");
   await page.shot("v94-owner-readiness");
   await page.fill("Opening hours", "09:00-21:00");
   await page.click("Save details");
@@ -628,7 +638,7 @@ await check("9.4 restaurant B owner and manager: their own restaurant only; no a
   expect("owner_b", "orders visible from A", 0, (await js(`fetch('/api/orders').then((r) => r.json())`)).length);
   expect("owner_b", "GET /platform/requests", 403, await statusOf("/platform/requests"));
   await page.go("/setup");
-  await page.waitText("Not ready yet");
+  await page.waitText("Getting your restaurant ready");
   await signOut();
   await signIn("manager_b");
   const managerLinks = await js("__t.links()");
@@ -643,7 +653,6 @@ await check("9.4 restaurant B owner and manager: their own restaurant only; no a
 // Phase 9.1: dish lines on tickets, page state kept across navigation and forgotten on restaurant change or sign-out, a model-read question.
 const tab = (name) => js(`[...document.querySelectorAll('[role=tab]')].find((t) => t.textContent === ${JSON.stringify(name)}).click()`);
 const fieldValue = (label) => js(`__t.field(${JSON.stringify(label)}).value`);
-const resultsFor = async () => (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1] ?? null;
 let ticketId;
 await check("9.1 kitchen tickets list each dish and quantity from the order", async () => {
   await signIn("owner");
@@ -659,7 +668,7 @@ await check("9.1 kitchen tickets list each dish and quantity from the order", as
   const row = await js(`[...document.querySelectorAll('tr')].find((r) => r.textContent.includes('#${ticketId}'))?.textContent ?? ''`);
   if (!row.includes("2 × Paneer Tikka, 1 × Jeera Rice")) throw new Error("orders table: " + row);
   await page.go("/kitchen");
-  await page.waitText(`Order #${ticketId}\\b`);
+  await page.waitText(`Order ${ticketId}\\b`);
   const lines = await js(`[...document.querySelectorAll('ul[aria-label="Dishes in order ${ticketId}"] li')].map((li) => li.textContent)`);
   const want = fromApi.map((i) => `${i.quantity} × ${i.name}`);
   if (JSON.stringify(lines) !== JSON.stringify(want) || lines.length !== 2) throw new Error(`ticket ${JSON.stringify(lines)} vs API ${JSON.stringify(want)}`);
@@ -669,60 +678,67 @@ await check("9.1 kitchen tickets list each dish and quantity from the order", as
 await check("9.1 phone 390px: ticket dish lines readable, no sideways scrolling", async () => {
   await viewport(390, 844, true);
   await page.load("/#/kitchen");
-  await page.waitText(`Order #${ticketId}\\b`);
+  await page.waitText(`Order ${ticketId}\\b`);
   const r = await js(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, lines: [...document.querySelectorAll('ul[aria-label="Dishes in order ${ticketId}"] li')].map((li) => [li.textContent, li.getBoundingClientRect().width > 100]) })`);
   await page.shot("v91-phone-kitchen-dishes");
   await viewport(1440, 900);
   if (r.overflow > 0 || r.lines.length !== 2 || r.lines.some(([, wide]) => !wide)) throw new Error(JSON.stringify(r));
   return JSON.stringify(r);
 });
+const simulate = async (minutes, runs) => {
+  await page.waitText("Run the service");
+  await unfold("Advanced settings");
+  await page.fill("For how long?", minutes);
+  await page.fill("Number of simulated runs", runs);
+  await page.click("Run the simulation");
+  await page.outcome("5\\. What the simulation shows", 120000);
+};
 await check("9.1 Restaurant Simulator keeps its parameters and result after leaving the page", async () => {
   await page.load("/#/twin");
-  await page.waitText("Simulate");
-  await page.fill("Minutes", "90");
-  await page.fill("Random seeds", "3");
-  await page.click("Simulate");
-  await page.waitText("Policy comparison", 180000);
+  await simulate("60", "3");
   const before = await resultsFor();
-  await tab("Inside one run");
   await page.go("/overview");
-  await page.waitText("Pending orders");
+  await page.waitText("Waiting to start");
   await page.go("/twin");
-  await page.waitText("Seed \\d+\\.");
-  const after = { minutes: await fieldValue("Minutes"), seeds: await fieldValue("Random seeds"), scenario: await resultsFor() };
-  if (after.minutes !== "90" || after.seeds !== "3" || after.scenario !== before || !/90 minutes/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
-  return `form 90 min / 3 seeds and "${before}" (with its open tab) back after visiting Overview`;
+  await page.waitText("5\\. What the simulation shows");
+  const after = { minutes: await fieldValue("For how long?"), runs: await fieldValue("Number of simulated runs"), scenario: await resultsFor() };
+  if (after.minutes !== "60" || after.runs !== "3" || after.scenario !== before || !/1 hour/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
+  return `form and "${before}" back after visiting Overview`;
 });
 await check("9.1 Try a Scenario keeps its question and answer after leaving the page", async () => {
   await page.go("/what-if");
-  await page.waitText("Analyse");
-  await page.fill("Random seeds", "3");
-  await page.click("Analyse");
-  await page.waitText("Side by side", 180000);
+  await page.waitText("Or choose a situation");
+  await page.click("A busy evening");
+  await page.waitText("How busy");
+  await page.fill("How busy?", "20");
+  await page.click("See what happens");
+  await page.outcome("What would happen", 120000);
   const before = await resultsFor();
   await page.go("/kitchen");
-  await page.waitText("Tickets");
+  await page.waitText("Being prepared");
   await page.go("/what-if");
-  await page.waitText("Side by side");
-  const after = { seeds: await fieldValue("Random seeds"), scenario: await resultsFor() };
-  if (after.seeds !== "3" || after.scenario !== before) throw new Error(JSON.stringify({ before, after }));
-  return `"${before}" still shown with 3 seeds`;
+  await page.waitText("What would happen");
+  const after = { busy: await fieldValue("How busy?"), scenario: await resultsFor() };
+  if (after.busy !== "20" || after.scenario !== before || !/20 new orders/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
+  return `"${before}" still shown`;
 });
-await check("9.1 scheduling keeps its comparison; an edited form still does not relabel it", async () => {
+await check("9.1 Kitchen Order Planning keeps its comparison; an edited form still does not relabel it", async () => {
   await page.go("/scheduling");
-  await page.waitText("Compare strategies");
-  await page.fill("Random seeds", "6");
-  await page.click("Compare strategies");
-  await page.waitText("Results for:", 180000);
+  await page.waitText("What to plan for");
+  await unfold("Advanced settings");
+  await page.fill("For how long?", "120");
+  await page.fill("Number of simulated runs", "6");
+  await page.click("Compare ways of working");
+  await page.outcome("What the comparison shows", 120000);
   const before = await resultsFor();
-  await page.fill("Minutes", "210");
+  await page.fill("For how long?", "180");
   await page.go("/orders");
   await page.waitText("New order");
   await page.go("/scheduling");
-  await page.waitText("Results for:");
-  const after = { minutes: await fieldValue("Minutes"), seeds: await fieldValue("Random seeds"), scenario: await resultsFor() };
-  if (after.minutes !== "210" || after.seeds !== "6" || after.scenario !== before || !/120 minutes/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
-  return `edited form (210 min) kept; result still labelled "${before}"`;
+  await page.waitText("What the comparison shows");
+  const after = { minutes: await fieldValue("For how long?"), runs: await fieldValue("Number of simulated runs"), scenario: await resultsFor() };
+  if (after.minutes !== "180" || after.runs !== "6" || after.scenario !== before || !/2 hours/.test(before ?? "")) throw new Error(JSON.stringify({ before, after }));
+  return `edited form kept; result still labelled "${before}"`;
 });
 await check("9.1 switching restaurant forgets the other restaurant's results", async () => {
   // The platform administrator gave this owner a second restaurant (9.4 check above); switch to it.
@@ -730,35 +746,32 @@ await check("9.1 switching restaurant forgets the other restaurant's results", a
   await js(`(() => { const s = document.querySelector('select[aria-label="Restaurant"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(second)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   for (let i = 0; i < 60 && (await js(`document.querySelector('select[aria-label="Restaurant"]').value`)) !== second; i++) await sleep(150);
   await page.go("/twin");
-  await page.waitText("Simulate");
-  await sleep(300);
-  const there = { minutes: await fieldValue("Minutes"), result: (await page.text()).includes("Policy comparison") };
+  // The second restaurant has no menu or stations yet: the simulator must say so, and show nothing kept from the first.
+  await page.waitText("Something is missing");
+  const there = { result: (await page.text()).includes("What the simulation shows") };
   const first = await js(`[...document.querySelector('select[aria-label="Restaurant"]').options].find((o) => !o.textContent.includes('Second')).value`);
   await js(`(() => { const s = document.querySelector('select[aria-label="Restaurant"]'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, ${JSON.stringify(first)}); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   for (let i = 0; i < 60 && (await js(`document.querySelector('select[aria-label="Restaurant"]').value`)) !== first; i++) await sleep(150);
   await page.go("/twin");
-  await page.waitText("Simulate");
+  await page.waitText("Run the service");
   await sleep(300);
-  const back = { minutes: await fieldValue("Minutes"), result: (await page.text()).includes("Policy comparison") };
-  if (there.minutes !== "120" || there.result || back.minutes !== "120" || back.result) throw new Error(JSON.stringify({ there, back }));
-  return `new restaurant: defaults, no result; back in the first: defaults, no result`;
+  const back = { minutes: await fieldValue("For how long?"), result: (await page.text()).includes("What the simulation shows") };
+  if (there.result || back.minutes !== "120" || back.result) throw new Error(JSON.stringify({ there, back }));
+  return `new restaurant: says what is missing, no result; back in the first: defaults, no result`;
 });
 await check("9.1 sign-out forgets kept results", async () => {
   await page.go("/twin");
-  await page.fill("Minutes", "80");
-  await page.fill("Random seeds", "2");
-  await page.click("Simulate");
-  await page.waitText("Policy comparison", 180000);
+  await simulate("60", "2");
   await signOut();
   await js(HELPERS);
   await page.fill("Username", info.users.owner.username);
   await page.fill("Password", info.users.owner.password);
   await js(`document.querySelector('form').requestSubmit()`);
-  await page.waitText("Sign out");
+  for (let i = 0; i < 100 && !(await js("!!__t.button('Sign out')")); i++) await sleep(150);
   await page.go("/twin");
-  await page.waitText("Simulate");
+  await page.waitText("Run the service");
   await sleep(300);
-  const r = { minutes: await fieldValue("Minutes"), result: (await page.text()).includes("Policy comparison") };
+  const r = { minutes: await fieldValue("For how long?"), result: (await page.text()).includes("What the simulation shows") };
   if (r.minutes !== "120" || r.result) throw new Error(JSON.stringify(r));
   return "same tab, signed in again: defaults, no result";
 });
@@ -786,14 +799,14 @@ await check("9.1 Ask L'Atelier: a question the fixed rules miss is read by the l
   await js(`document.querySelector('#question').form.requestSubmit()`);
   for (let i = 0; i < 20 && !sawBusy; i++) { sawBusy = await js(`!!document.querySelector('button[aria-busy="true"], .btn[disabled] .spinner, [aria-busy="true"]')`); await sleep(50); }
   await page.waitText("How we found your answer", 120000);
-  await js(`[...document.querySelectorAll('details')].at(-1).open = true`);
+  await js(`[...document.querySelectorAll('.turn details.advanced')].at(-1).open = true`);
   const t = await page.text();
   const by = t.match(/Question understood by ([^.]+)\. Model calls: (\d+)/);
   const agents = t.match(/How we found your answer \(advanced: ([^)]+)\)/)?.[1];
   await page.shot("v91-desktop-ai-model");
   if (!by || by[1] !== "the local model" || Number(by[2]) < 1) throw new Error("page shows " + (by?.[0] ?? "no source line"));
   const shown = await js(`(() => { const a = [...document.querySelectorAll('.reply')].at(-1); return { stars: a.textContent.includes('**'), bold: a.querySelectorAll('strong').length,
-    evidence: /Evidence/.test(document.body.innerText), agents: [...document.querySelectorAll('details')].at(-1).innerText.match(/inventory|kitchen|staff|demand/gi)?.length ?? 0 }; })()`);
+    evidence: /Evidence/.test(document.body.innerText), agents: [...document.querySelectorAll('.turn details.advanced')].at(-1).innerText.match(/inventory|kitchen|staff|demand/gi)?.length ?? 0 }; })()`);
   if (shown.stars || !shown.evidence || !shown.agents) throw new Error(JSON.stringify(shown));
   const rules = await js(`fetch('/api/agents/assistant', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ message: 'Which ingredients should we reorder?' }) }).then((r) => r.json()).then((r) => r.understood_by + ' / model calls ' + r.model_calls)`);
   await signOut();
@@ -810,7 +823,7 @@ await check("9.2 dark theme is kept after a reload and set before the app's code
   await sleep(200);
   const now = await themeOf();
   await page.load("/#/overview");
-  await page.waitText("Pending orders");
+  await page.waitText("Waiting to start");
   const after = await themeOf();
   if (now.theme !== "dark" || after.theme !== "dark" || after.first !== "dark" || JSON.stringify(after.keys) !== '["latelier-theme"]') throw new Error(JSON.stringify({ now, after }));
   return `after reload: ${after.theme}; already ${after.first} when parsing finished; storage keys ${after.keys.join(",")}`;
@@ -825,7 +838,7 @@ await check("9.2 System follows the device setting live; Light is kept too", asy
   const light = await themeOf();
   await pickTheme("Light");
   await page.load("/#/overview");
-  await page.waitText("Pending orders");
+  await page.waitText("Waiting to start");
   const kept = await themeOf();
   await send("Emulation.setEmulatedMedia", { features: [] });
   if (dark.theme !== "dark" || light.theme !== "light" || dark.keys.length || kept.theme !== "light" || kept.pref !== "light") throw new Error(JSON.stringify({ dark, light, kept }));
@@ -853,21 +866,22 @@ for (const theme of ["Light", "Dark"]) {
 }
 await check("9.2 switching theme keeps a scheduling result and form on screen", async () => {
   await page.go("/scheduling");
-  await page.waitText("Compare strategies");
-  await page.fill("Random seeds", "5");
-  await page.click("Compare strategies");
-  await page.waitText("Results for:", 180000);
-  const before = (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1];
+  await page.waitText("What to plan for");
+  await unfold("Advanced settings");
+  await page.fill("Number of simulated runs", "5");
+  await page.click("Compare ways of working");
+  await page.outcome("What the comparison shows", 120000);
+  const before = await resultsFor();
   await pickTheme("Light");
   await sleep(100);
   await pickTheme("Dark");
   await sleep(200);
-  const after = (await page.text()).match(/Results for:\s*([^\n]+)/)?.[1];
-  if (!before || before !== after || (await js("__t.field('Random seeds').value")) !== "5") throw new Error(`${before} -> ${after}`);
+  const after = await resultsFor();
+  if (!before || before !== after || (await js("__t.field('Number of simulated runs').value")) !== "5") throw new Error(`${before} -> ${after}`);
   return after;
 });
-const SHOTS = [["overview", "Pending orders"], ["assistant", "What would you like to know|How we found your answer"], ["kitchen", "Tickets"], ["inventory", "Record a delivery"], ["scheduling", "Compare strategies"]];
-for (const [label, w, h, mobile] of [["desktop", 1440, 900, false], ["laptop", 1280, 800, false], ["tablet", 820, 1180, true], ["phone", 390, 844, true]]) {
+const SHOTS = [["overview", "Waiting to start"], ["assistant", "What would you like to know|How we found your answer"], ["kitchen", "Being prepared"], ["inventory", "Record a delivery"], ["scheduling", "Compare ways of working"]];
+for (const [label, w, h, mobile] of [["wide", 1920, 1080, false], ["desktop", 1440, 900, false], ["laptop", 1280, 800, false], ["tablet", 768, 1024, true], ["phone", 390, 844, true], ["small phone", 360, 740, true]]) {
   await check(`9.2 ${label} ${w}px: five core pages in both themes, no sideways scrolling or clipped text`, async () => {
     await viewport(w, h, mobile);
     const bad = [];
@@ -896,6 +910,7 @@ for (const [label, w, h, mobile] of [["desktop", 1440, 900, false], ["laptop", 1
 await check("9.2 every page in the menu renders in both themes without sideways scrolling or errors", async () => {
   await page.load("/#/overview");
   await page.waitText("Sign out");
+  await js("__t.links()");
   const pages = await js(`[...document.querySelectorAll('nav#sidebar a.nav-link')].map((a) => a.getAttribute('href').slice(2))`);
   const bad = [];
   for (const theme of ["Dark", "Light"]) {

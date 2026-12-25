@@ -18,11 +18,15 @@ from app.simulation import (DESCRIPTIONS, MAX_ORDERS, Assumption, LimitReached, 
 RUN_SECONDS = 20
 MAX_SEEDS = 10
 MAX_ROWS = 2000
-Preset = Literal["current", "normal", "peak_demand", "inventory_shortage", "kitchen_bottleneck", "staffing_shortage", "combined"]
+Preset = Literal["current", "normal", "low_demand", "peak_demand", "ingredient_out", "supplier_delay", "inventory_shortage", "kitchen_bottleneck", "staffing_shortage", "combined"]
+NORMAL_RATE = 10  # new orders an hour in an ordinary period: an assumption, because no arrival rate is recorded
 PRESETS = {"current": "The recorded queue only, with no new orders.",
-           "normal": "Synthetic: 10 new orders an hour.", "peak_demand": "Synthetic: 30 new orders an hour.",
+           "normal": "Synthetic: 10 new orders an hour.",
+           "low_demand": "Synthetic: 5 new orders an hour, half of the assumed normal 10.", "peak_demand": "Synthetic: 30 new orders an hour.",
+           "ingredient_out": "Synthetic: 10 new orders an hour and none of one ingredient; the ingredient lowest against its reorder level when none is named.",
+           "supplier_delay": "Synthetic: 10 new orders an hour and no delivery during the period, so recorded stock has to last.",
            "inventory_shortage": "Synthetic: 10 new orders an hour and a quarter of recorded stock.",
-           "kitchen_bottleneck": "Synthetic: 15 new orders an hour and half the recorded slots, at least one per station.",
+           "kitchen_bottleneck": "Synthetic: 15 new orders an hour and half the recorded slots, at least one per station, or the slots given for a named station.",
            "staffing_shortage": "Synthetic: 10 new orders an hour; every role with a minimum is one person short for 45 minutes.",
            "combined": "Synthetic: 30 new orders an hour, half the slots, 40% of stock and the staffing gap."}
 
@@ -50,21 +54,24 @@ def digest(value):
 
 
 def apply_preset(snapshot, preset, base=None):
-    """Fixed synthetic assumptions, scaled from the recorded state. An order rate given in the scenario is kept."""
+    """Fixed synthetic assumptions, scaled from the recorded state. An order rate given in the scenario is kept, including zero."""
     s = base or Scenario()
-    if preset == "current":
-        return s
-    rate = {"peak_demand": 30, "combined": 30, "kitchen_bottleneck": 15}.get(preset, 10)
-    change = dict(arrivals_per_hour=s.arrivals_per_hour or rate, max_quantity=s.max_quantity if s.max_quantity > 1 else 3)
+    if preset == "current":  # no new orders either way, so both spellings are the same run
+        return s if s.arrivals_per_hour else s.model_copy(update={"arrivals_per_hour": None})
+    rate = {"low_demand": NORMAL_RATE / 2, "peak_demand": 30, "combined": 30, "kitchen_bottleneck": 15}.get(preset, NORMAL_RATE)
+    change = dict(arrivals_per_hour=rate if s.arrivals_per_hour is None else s.arrivals_per_hour, max_quantity=s.max_quantity if s.max_quantity > 1 else 3)
+    if preset == "ingredient_out" and not s.stock and snapshot["stock"]:
+        lowest = min(snapshot["stock"], key=lambda g: (snapshot["stock"][g][0] / snapshot["stock"][g][1] if snapshot["stock"][g][1] else Decimal(10 ** 9), g))
+        change["stock"] = {lowest: Decimal(0)}
     if preset in ("inventory_shortage", "combined"):
         change["stock_factor"] = Decimal("0.4" if preset == "combined" else "0.25")
     if preset in ("kitchen_bottleneck", "combined"):
-        change["capacity"] = {n: max(c[0] // 2, 1) for n, c in snapshot["stations"].items()}
+        change["capacity"] = s.capacity if preset == "kitchen_bottleneck" and s.capacity else {n: max(c[0] // 2, 1) for n, c in snapshot["stations"].items()}
     if preset in ("staffing_shortage", "combined"):
         if not snapshot["minimums"] and preset == "staffing_shortage":
-            raise ScenarioError("No staffing minimum is configured, so a staffing shortage cannot be simulated. Set one in Operations Center.")
+            raise ScenarioError("No staffing minimum is configured, so a staffing shortage cannot be simulated. Set one on the Alerts & Approvals page.")
         known = {r: m for r, m in snapshot["minimums"].items() if r in snapshot["available"]}
-        change["staff"] = [x for r, m in known.items() for x in (StaffChange(role=r, available=m - 1),
+        change["staff"] = [x for r, m in known.items() for x in (StaffChange(role=r, available=min(m - 1, snapshot["available"][r])),
                            StaffChange(role=r, available=max(m, snapshot["available"][r]), minute=45))]
     return s.model_copy(update=change)
 

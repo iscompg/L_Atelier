@@ -38,7 +38,7 @@ SIMULATED = "Simulation (hypothetical)"
 # Commands that the shared write check does not know, and questions about how to do something, which are not commands.
 COMMAND = re.compile(r"(?:^|[.!?;]\s*|\b(?:please|and then|can you|could you|will you|go ahead and)\s+)(?:order (?:\d|some|more|another|us|me|in\b)|"
                      r"(?:start|begin) (?:cooking |preparing )?orders? \d|reschedule|reassign|promote|roster \w+|put in an order|call (?:the )?suppliers?|"
-                     r"email|text (?:the|my)|pay (?:the|my))", re.I)
+                     r"email|text (?:the|my)|pay (?:the|my)|(?:make|mark|set) (?:\w+ ){1,3}(?:un)?available\b)", re.I)
 HOW = re.compile(r"\b(?:how (?:to|do|can|could|should|would|might|will|did)|what (?:should|can|could|do|would|is the best way)|which \w+ (?:should|can|could|do)|"
                  r"where (?:should|can)|should|(?:best|good|any|some) (?:ways?|ideas?)|need|help (?:me|us))\b(?:(?!\band (?:then )?)[^.?!;])*", re.I)
 
@@ -114,6 +114,7 @@ def reports(ask, department, today):
     future = when if when and when.direction == "future" else None
     if department == "inventory":
         chosen = {"suppliers": [("suppliers", dict(names=r.ingredients))], "recipes": [("recipes", dict(names=r.dishes))],
+                  "waste": [("waste", {}), ("stock", {})], "prepare": [("stock", {}), ("recipes", {})],
                   "reorder": [("stock", dict(names=r.ingredients)), ("suppliers", dict(names=r.ingredients))]}.get(ask.topic, [("stock", dict(names=r.ingredients))])
     elif department == "kitchen":
         chosen = [("stations", dict(names=r.stations))] if ask.topic == "station_load" else []
@@ -123,7 +124,9 @@ def reports(ask, department, today):
             chosen.insert(0, ("stations", {}))
     elif department == "staff":
         chosen = [("staff_cover", dict(names=r.roles if ask.topic == "staffing" else [], day=when.start if when else None, end=when.end if when else None))]
-    elif ask.topic == "sales_forecast":
+    elif ask.topic == "sales_today":
+        chosen = [("today_sales", dict(day=when.start) if past and when.start == when.end and when.direction == "past" else {})]
+    elif ask.topic in ("sales_forecast", "prepare"):
         start = when.start if when and when.start else today + timedelta(days=1)
         end = when.end if when and when.end else start + timedelta(days=MAX_HORIZON - 1)
         chosen = [("sales_outlook", dict(start=start, end=end, item=r.products[0] if len(r.products) == 1 else None))]
@@ -132,7 +135,8 @@ def reports(ask, department, today):
         chosen = ([("sales_trend", dict(period=ask.detail.get("period", "month"), **window))] if ask.topic == "sales_trend" else
                   [("product_ranking", dict(by=ask.detail.get("by", "units"), order=ask.detail.get("order", "top"), size=ask.detail.get("size", 3), names=r.products, **window))])
     else:
-        chosen = [("period_sales", dict(label=w.label, start=w.start, end=w.end)) for w in past] or [("period_sales", {})]
+        chosen = [("today_sales", {})] if ask.topic == "overview" else []
+        chosen += [("period_sales", dict(label=w.label, start=w.start, end=w.end)) for w in past] or [("period_sales", {})]
     return [(name, REPORTS[name][1](**args)) for name, args in chosen]
 
 
@@ -146,7 +150,8 @@ def departments(ask):
 NEEDS = {"stock_level": ("stock",), "shortages": ("stock_summary", "stock"), "reorder": ("stock",), "suppliers": ("supplier",), "recipes": ("recipe",),
          "station_load": ("station",), "order_queue": ("orders",), "blocked_orders": ("orders",), "order_plan": ("orders",), "staffing": ("role",),
          "sales_history": ("period", "no_period", "no_sales"), "sales_trend": ("trend", "weekday", "no_period", "no_sales"),
-         "top_items": ("product", "no_period", "no_sales"), "sales_forecast": ("forecast", "no_forecast"), "knowledge": ("passage",), "what_if": ("simulation",)}
+         "top_items": ("product", "no_period", "no_sales"), "sales_forecast": ("forecast", "no_forecast"), "knowledge": ("passage",), "what_if": ("simulation",),
+         "sales_today": ("today", "no_today"), "waste": ("waste", "no_waste"), "prepare": ("stock",)}
 PROOF = {"inventory": "stock", "kitchen": "orders", "staff": "role", "demand": "period"}  # what a department adds to a cross-department answer
 # Names each topic's reports can filter by; any other name in the question would otherwise be ignored without saying so.
 USES = {**{t: ("ingredients",) for t in ("stock_level", "shortages", "reorder", "suppliers")}, "recipes": ("dishes", "ingredients"), "station_load": ("stations",),
@@ -187,18 +192,18 @@ def judge(ask, facts, failed, inferred):
             nothing = True
     if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and history and ask.topic in SALES_TOPICS:
         missing.append("sales records for the whole period")
-    if ask.topic == "sales_forecast":
+    if ask.topic in ("sales_forecast", "prepare"):
         if "no_forecast" in kinds:
             missing.append("a forecast for the dates asked about")
         if "forecast_limit" in kinds:
             missing.append("a forecast for the later dates")
         if "revenue" in ask.metrics:
             missing.append("revenue expectations")
-    if ask.topic == "staffing" and "no_shift" in kinds and compose.wants_shift(ask):
+    if ask.topic == "prepare" and "no_shift" in kinds and ask.when or ask.topic == "staffing" and "no_shift" in kinds and compose.wants_shift(ask):
         missing.append("a recorded shift for that date")
     if ask.topic == "delay" and not kinds & {"blocked", "deferred"} and not any(f.kind == "minimum" and not f.values["met"] for f in facts):
         missing.append("a recorded cause")
-    if ask.when and ask.topic not in (*SALES_TOPICS, "staffing", "what_if", "knowledge") and ask.when.direction != "now":
+    if ask.when and ask.topic not in (*SALES_TOPICS, "sales_today", "waste", "prepare", "staffing", "what_if", "knowledge") and ask.when.direction != "now":
         missing.append(("past" if ask.when.direction == "past" else "future") + " figures, so these are the current records")
     if nothing:
         return "failed" if any(d in failed for d in needed) else "missing", missing
@@ -221,44 +226,29 @@ def conflicts(facts):
 
 # Simulation
 
-def scenario(message, snapshot, known):
-    """Changes read from the wording, or a question to ask. Extends the What-If wording with named stock, stations and extra orders."""
+def scenario(message, snapshot):
+    """Changes read from the wording, or a question to ask. Adds a number of extra orders to the shared wording."""
     found, changes, notes = what_if.interpret(message, snapshot)
-    names = reading.named(message, known)
-    if not found.get("preset") and reading.BUSY.search(message) and not re.search(r"\b(?:quiet\w*|slow)\b", message, re.I):
-        found["preset"] = "peak_demand"
-        notes.append("Scenario read from the wording: peak demand.")
-    if names.ingredients and not names.dishes and re.search(r"\b(?:run(?:s|ning)? out|no|without|out of|gone|finish\w*)\b", message, re.I):
-        changes["stock"] = {g: 0 for g in names.ingredients}
-        found.pop("preset", None) if found.get("preset") == "inventory_shortage" else None
-        notes = [n for n in notes if "wording" not in n or found.get("preset")] + [f"Stock of {', '.join(names.ingredients)} is set to zero."]
-    if names.stations and re.search(r"\b(?:breaks?|broke|broken|down|fails?|out of (?:order|action)|clos\w+|lose|without)\b", message, re.I):
-        changes["capacity"] = {s: 0 for s in names.stations}
-        found.pop("preset", None) if found.get("preset") == "kitchen_bottleneck" else None
-        notes = [n for n in notes if "wording" not in n or found.get("preset")] + [f"Slots at {', '.join(names.stations)} are set to zero."]
-    if ("stock" in changes or "capacity" in changes) and not found.get("preset"):
+    if found.get("extra_slots") and not found.get("preset") and changes.get("arrivals_per_hour") is None:
         found["preset"] = "normal"
-        notes.append("New orders arrive at an assumed 10 an hour.")
-    if not changes.get("arrivals_per_hour") and (more := re.search(r"\b(\d{1,3}) (?:more|extra|additional|new)? ?(?:orders?|tickets?)\b", message, re.I)):
+        notes.append(f"New orders arrive at an assumed {what_if.NORMAL_RATE} an hour.")
+    if changes.get("arrivals_per_hour") is None and (more := re.search(r"\b(\d{1,3}) (?:more|extra|additional|new)? ?(?:orders?|tickets?)\b", message, re.I)):
         rate = re.search(r"\b(?:an?|per|each|every) hour\b|\bhourly\b", message, re.I)
         if not rate:
             return None, None, [], (f"Over how long would those {more.group(1)} orders arrive? For example: \"What if we get {more.group(1)} orders an hour?\" "
                                     "The simulation needs a rate, and no arrival rate is recorded.")
         changes["arrivals_per_hour"] = min(int(more.group(1)), 240)
         notes.append(f"{changes['arrivals_per_hour']} new orders an hour read from the wording.")
-    if not found and not changes:
-        if re.search(r"\b(?:chefs?|cooks?|staff|waiters?|servers?|hire|people)\b", message, re.I):
-            return None, None, [], ("The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, "
-                                    "because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?")
-        return None, None, [], ("Which change should I simulate? I can simulate a rush, a number of orders an hour, an ingredient running out, a station breaking down, a staff shortage "
-                                "or extra slots at a station.")
+    if not changes and not (found.get("preset") or found.get("extra_slots")):
+        options = [c[0].lower() + c[1:] if not any(c.startswith(g) for g in snapshot["stock"]) else c for c in what_if.choices(snapshot)]
+        return None, None, [], what_if.cannot(message) or f"I'm not sure what should change. Is it one of these: {compose.join(options, 'or')}?"
     return found, changes, notes, ""
 
 
-def simulate(scope, message, known, deadline):
+def simulate(scope, message, deadline):
     """(facts, evidence, text when there is no result, whether the user must clarify)."""
     snapshot = read_snapshot(scope.conn, scope.restaurant_id)
-    found, changes, notes, unclear = scenario(message, snapshot, known)
+    found, changes, notes, unclear = scenario(message, snapshot)
     if unclear:
         return [], [], unclear, True
     try:
@@ -276,20 +266,23 @@ def simulate(scope, message, known, deadline):
     add("simulation", f"Simulated with no change in working practice over {len(SEEDS)} random runs: {mean['completed']:g} of {mean['orders']:g} orders completed in {minutes} minutes, "
         f"mean wait {'not measured' if mean['mean_wait'] is None else format(mean['mean_wait'], 'g') + ' minutes'}, {mean['blocked_at_end'] or 0:g} blocked at the end.",
         completed=mean["completed"], orders=mean["orders"], wait=mean["mean_wait"], blocked=mean["blocked_at_end"] or 0, minutes=float(minutes))
-    if changes.get("stock") or changes.get("capacity") or q.preset in ("inventory_shortage", "kitchen_bottleneck", "staffing_shortage"):
-        # The same orders without the change show what the change itself does.
-        rate = what_if.apply_preset(snapshot, q.preset, q.scenario)
-        plain = what_if.Scenario(arrivals_per_hour=rate.arrivals_per_hour, max_quantity=rate.max_quantity)
-        usual = what_if.summary([what_if.simulate(snapshot, plain, q.current_policy, seed, deadline) for seed in SEEDS])
+    if result.reference:  # the same period without the change shows what the change itself does
+        usual = result.reference.summary
         done, wait = round(usual["completed"].mean), round(usual["mean_wait"].mean) if usual["mean_wait"] else None
-        add("simulation_usual", f"The same orders without this change: {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."), completed=done, wait=wait)
+        add("simulation_usual", f"{result.reference.title}: {result.reference.description} {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."),
+            title=result.reference.title, completed=done, wait=wait)
+    low = [s.ingredient for s in result.stock if s.below_reorder_level]
+    add("simulation_low", f"Average stock at the end would be below the reorder level for: {compose.join(low) or 'no ingredient'}.", names=compose.join(low))
+    told = what_if.story(result)
+    add("simulation_story", told, text=told, preset=q.preset)
     for c in result.candidates:  # what the question itself proposed to add
         if c.key == "extra_slots" or c.key == "replenish" and q.delivery_minutes is not None or c.key == "staff_cover":
             done, wait = round(c.summary["completed"].mean), round(c.summary["mean_wait"].mean) if c.summary["mean_wait"] else None
             added = compose.join(c.needs_resources)
             add("simulation_option", f"With {added}: {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."), added=added, completed=done, wait=wait)
     advice = result.recommendation.reason + ("" if not result.recommendation.trade_offs else " Gets worse: " + "; ".join(result.recommendation.trade_offs) + ".")
-    add("simulation_advice", advice, text=advice, status=result.recommendation.status)
+    worse = compose.join(re.sub(r" \(95%.*\)$", "", x[0].lower() + x[1:]) for x in result.recommendation.trade_offs)
+    add("simulation_advice", advice, text=advice, worse=worse, status=result.recommendation.status, candidate=result.recommendation.candidate)
     for note in notes:
         add("assumption", note)
     for a in result.assumptions:
@@ -326,7 +319,8 @@ def trusted(scope, context, known):
     return context.model_copy(update={"records": Records(**names)})
 
 
-def run(request, body):
+def run(request, body, intent=None):
+    """`intent` is given only by Smart Planning, which already knows what to read; no wording is interpreted then."""
     scope, started = request.state, monotonic()
     clock, deadline, authorize = perf_counter(), started + TIMEOUT, authority(request, ROLES)
     authorize()
@@ -364,8 +358,8 @@ def run(request, body):
         last = scope.conn.exec_driver_sql("SELECT max(sale_date) FROM balaji_sales").scalar()
     today = forecasting.local_today()
     context = trusted(scope, body.context, known)
-    intent, model_failed = reading.understand(body.message, known, today, last_record=last, context=context,
-                                              until=min(monotonic() + MODEL_SECONDS, deadline - RESERVE), use_model=body.use_model)
+    intent, model_failed = (intent, False) if intent else reading.understand(
+        body.message, known, today, last_record=last, context=context, until=min(monotonic() + MODEL_SECONDS, deadline - RESERVE), use_model=body.use_model)
     model_calls = int(intent.source == "model" or model_failed)
     mark("understand", f"{intent.source}: {', '.join(a.topic for a in intent.asks) or 'nothing recognised'}", began)
     if model_failed:
@@ -373,7 +367,7 @@ def run(request, body):
     if intent.corrected:
         limits.append("Read with corrected spelling: " + ", ".join(f"{a} as {b}" for a, b in intent.corrected.items()) + ".")
     if not intent.asks:
-        base = Answer(status="missing_data", reply="I'm not sure what you need. Do you want to know about stock, the kitchen and orders, staff, or sales?")
+        base = Answer(status="missing_data", reply="I'm not sure what you need. Is it about stock, the kitchen and orders, your team, or sales?")
         return finish(base, "clarify", intent=intent, suggestions=compose.suggestions([], []), model_calls=model_calls)
     inferred = intent.source == "model"
 
@@ -452,7 +446,7 @@ def run(request, body):
         try:
             if ask.topic == "what_if":
                 with bound_queries(scope.conn, deadline):
-                    found, items, reasons[i], asking = simulate(scope, ask.text, known, min(monotonic() + SIMULATION_SECONDS, deadline - RESERVE))
+                    found, items, reasons[i], asking = simulate(scope, ask.text, min(monotonic() + SIMULATION_SECONDS, deadline - RESERVE))
                 if asking:
                     unclear.add(i)
                 person.tools = ["what_if"] if found else []

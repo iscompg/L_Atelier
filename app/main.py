@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from app.llm.api import router as ai_router
 from app.llm.assistant import router as assistant_router
 from app.llm.collaboration import router as collaboration_router
+from app.llm.goals import router as goals_router
 from app.llm.manager import router as manager_router
 from app.llm.specialists import router as agents_router
 from app.db import database_engine
@@ -69,6 +70,7 @@ def create_app(engine=None):
     protected.include_router(knowledge.router)
     protected.include_router(ai_router)
     protected.include_router(assistant_router)
+    protected.include_router(goals_router)
     protected.include_router(collaboration_router)
     protected.include_router(manager_router)
     protected.include_router(agents_router)

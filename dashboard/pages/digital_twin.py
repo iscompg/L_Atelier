@@ -59,7 +59,7 @@ with st.form("simulate"):
     amount = e.number_input("Delivery amount", 0.1, 10000.0, key="twin_amount")
     after = f.number_input("Delivered after (minutes)", 0, 720, key="twin_after")
     if st.form_submit_button("Simulate"):
-        scenario = dict(minutes=minutes, arrivals_per_hour=rate)
+        scenario = dict(minutes=minutes, arrivals_per_hour=rate or None)  # None: the scenario's own rate
         if ingredient:
             scenario["deliveries"] = [dict(ingredient=ingredient, quantity=str(amount), minute=after)]
         try:

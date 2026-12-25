@@ -65,6 +65,11 @@ export function useRoute(): [string, (to: string) => void] {
   return [route, (to: string) => (window.location.hash = "/" + to)];
 }
 
+/** A value handed over in the address, such as #/assistant?ask=…, so one page can open another on the same subject. */
+export function routeParam(name: string): string {
+  return new URLSearchParams(window.location.hash.split("?")[1] ?? "").get(name)?.slice(0, 500) ?? "";
+}
+
 /** A file read as base64, for the upload endpoints. */
 export function readBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -74,3 +79,24 @@ export function readBase64(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 }
+
+/** The current time, refreshed while the page is visible, for "12 min ago" labels. `each` runs at the same moment, for example to reload. */
+export function useNow(ms = 60_000, each?: () => void) {
+  const [now, setNow] = useState(() => Date.now());
+  const run = useRef(each);
+  useEffect(() => {
+    run.current = each;
+  });
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      setNow(Date.now());
+      run.current?.();
+    }, ms);
+    return () => window.clearInterval(id);
+  }, [ms]);
+  return now;
+}
+
+/** Brings a new result (the element with id "result") into view, because on a phone it starts below the form that asked for it. */
+export const showResult = () => setTimeout(() => document.getElementById("result")?.scrollIntoView?.({ block: "start" }), 60);

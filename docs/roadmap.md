@@ -15,6 +15,8 @@ Phase 10A, prepared on 2026-12-24 as `v0.13.0`: row-level security in the databa
 
 Phases 9.5 and 9.5.1, released on 2026-12-23 as `v0.12.2`: shorter, plainer Ask L'Atelier answers with an answer length choice and View details, conversation follow-ups, priorities, suggested questions per restaurant, Stop and Try again, workflow tests, and three release corrections (other restaurants, refusals, where to add missing records).
 
+Phase 10B.0, on branch `phase-10b0-client-experience` since 2026-12-25 (not merged or released; proposed as `v0.14.0`): everyday questions, planning by goal, guided scenarios and simulator, and one design for every page. Before a release: `v0.13.0`, a review, and a trial with restaurant staff. See [client-experience.md](client-experience.md).
+
 Phase 9.4, released on 2026-12-23 as `v0.12.1`: platform administrators, controlled restaurant registration and invitations, everyday page names, summary-first answers and a local demonstration instance. See [permissions.md](permissions.md) and [navigation.md](navigation.md).
 
 Phase 9, released on 2026-12-22 as `v0.12.0` (with corrections 9.1 and the visual redesign 9.2):

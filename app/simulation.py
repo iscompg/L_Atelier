@@ -69,7 +69,8 @@ class Scenario(Strict):
     """Assumptions. Defaults add nothing to the recorded state except the two timing rules."""
     minutes: int = Field(default=120, ge=1, le=MAX_MINUTES)
     arrivals: list[Arrival] = Field(default_factory=list, max_length=200)
-    arrivals_per_hour: float = Field(default=0, ge=0, le=240)  # Poisson; nothing on record supports a rate
+    # Poisson; nothing on record supports a rate. None is "not given", so a preset fills in its own; 0 is "no new orders" and is kept.
+    arrivals_per_hour: float | None = Field(default=None, ge=0, le=240)
     dish_mix: dict[int, Annotated[float, Field(gt=0, le=1000)]] = Field(default_factory=dict, max_length=200)  # empty: equal shares
     max_quantity: int = Field(default=1, ge=1, le=20)  # portions per arriving order, uniform from 1
     preparation_time: Literal["per_order", "per_portion"] = "per_order"
@@ -172,7 +173,7 @@ def check(snapshot, s):
     for d in s.deliveries:
         if d.minute is None and snapshot["lead"].get(d.ingredient) is None:
             raise ScenarioError(f"No supplier lead time is recorded for {d.ingredient}. Give a delivery time.")
-    if len(snapshot["pending"]) + len(s.arrivals) + s.arrivals_per_hour * s.minutes / 60 > MAX_ORDERS:
+    if len(snapshot["pending"]) + len(s.arrivals) + (s.arrivals_per_hour or 0) * s.minutes / 60 > MAX_ORDERS:
         raise ScenarioError(f"The scenario exceeds {MAX_ORDERS} orders.")
     if s.follow_shifts and s.start_at is None:
         raise ScenarioError("Following shifts needs a start time.")

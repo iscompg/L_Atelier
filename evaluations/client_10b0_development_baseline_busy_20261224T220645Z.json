@@ -1,0 +1,199 @@
+[
+ {
+  "id": "d05",
+  "kind": "everyday",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "why are orders delayed?"
+  ],
+  "topics": [
+   "delay"
+  ],
+  "want": [
+   "[Oo]rder|kitchen"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The records show 3 causes:\n- **Order 10**: insufficient stock (Chicken).\n- **Order 11**: station full (Dal range).\n- **Staffing** is below the configured minimum. Chef: 1 available, minimum 2.\n\nHow long orders have waited is not recorded.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 214,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 35,
+  "ok": true
+ },
+ {
+  "id": "d08",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "what if one of my cooks calls in sick"
+  ],
+  "topics": [
+   "what_if",
+   "clarify"
+  ],
+  "want": [
+   "chef|staff|cook"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "The simulation does not know how much faster extra staff would work; that is not recorded. It can show what happens when staff are missing, because no order starts below a configured staffing minimum. Do you want to simulate a staff shortage, a rush, or extra kitchen slots?",
+  "source": "rules",
+  "grounded": true,
+  "completion": "clarify",
+  "ms": 64,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 48,
+  "ok": true
+ },
+ {
+  "id": "d19",
+  "kind": "multi",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "any dishes we cant make right now?"
+  ],
+  "topics": [
+   "shortages"
+  ],
+  "want": [
+   "Chicken Curry"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Chicken, Paneer and Rice are below their reorder level (3 of 6 ingredients). Chicken has run out.\n- **Chicken**: 0 kg left, reorder level 5 kg. Pending orders need 0.5 kg.\n- **Paneer**: 2 kg left, reorder level 4 kg.\n- **Rice**: 4 kg left, reorder level 5 kg.",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 4574,
+  "understood": true,
+  "missed": [
+   "Chicken Curry"
+  ],
+  "leaked": [],
+  "words": 46,
+  "ok": false
+ },
+ {
+  "id": "d34",
+  "kind": "model",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "Which bits of the shop floor feel a squeeze at the minute?"
+  ],
+  "topics": [
+   "station_load"
+  ],
+  "want": [
+   "\\w"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "5 of 6 slots are free, but Dal range is full. 2 pending orders cannot start yet.\n- Grill: 0 of 2 in use.\n- Curry range: 0 of 2 in use.\n- Rice cooker: 0 of 1 in use.\n- Dal range: 1 of 1 in use.\n- **Order 10**: insufficient stock (Chicken).\n- **Order 11**: station full (Dal range).",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1728,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 55,
+  "ok": true
+ },
+ {
+  "id": "d35",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "are we short of cooks"
+  ],
+  "topics": [
+   "staffing"
+  ],
+  "want": [
+   "chef"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "Cover is short. Chef: 1 available, minimum 2. 1 of 4 chefs is marked available.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "complete",
+  "ms": 63,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 15,
+  "ok": true
+ },
+ {
+  "id": "d36",
+  "kind": "backlog",
+  "state": "busy",
+  "surface": "assistant",
+  "turns": [
+   "orders are piling up, what do i do"
+  ],
+  "topics": [
+   "order_queue"
+  ],
+  "want": [
+   "[Oo]rder"
+  ],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "4 orders are pending and 1 is being prepared. 2 of the pending orders cannot start yet:\n- **Order 10**: insufficient stock (Chicken).\n- **Order 11**: station full (Dal range).",
+  "source": "model",
+  "grounded": true,
+  "completion": "partial",
+  "ms": 1241,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 28,
+  "ok": true
+ },
+ {
+  "id": "w04",
+  "kind": "staff shortage",
+  "state": "busy",
+  "surface": "what_if",
+  "turns": [
+   "one chef is absent"
+  ],
+  "topics": [
+   "staffing_shortage"
+  ],
+  "want": [],
+  "avoid": [
+   "\\d{4}-\\d\\d-\\d\\d"
+  ],
+  "reply": "No alternative using current resources clearly improved orders completed over no change. | Scenario read from the wording: staffing shortage.",
+  "source": "rules",
+  "grounded": true,
+  "completion": "analysed",
+  "ms": 338,
+  "understood": true,
+  "missed": [],
+  "leaked": [],
+  "words": 19,
+  "ok": true
+ }
+]

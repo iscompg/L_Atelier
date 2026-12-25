@@ -96,6 +96,57 @@ def test_this_week_means_the_days_still_to_come_for_a_forecast():
     assert (when.direction, when.start, when.end) == ("future", TODAY, date(2026, 12, 20))
 
 
+def test_a_full_date_is_one_day_and_its_month_is_not_read_again():
+    read = lambda text: [(w.direction, w.start, w.end) for w in intent.times(text, TODAY, LAST)]
+    fifth = [("past", date(2026, 12, 5), date(2026, 12, 5))]
+    for text in ("who worked on 5 december", "on Dec 5th", "on the 5th of December 2026", "on 2026-12-05"):
+        assert read(text) == fifth, text
+    assert read("on 1 march 2023") == [("past", date(2023, 3, 1), date(2023, 3, 1))] and read("31 february") != fifth
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("what should i prepare for tomorrow?", ["prepare"]), ("prep list for tonight", ["prepare"]), ("how are sales today?", ["sales_today"]), ("how much did we make today", ["sales_today"]),
+    ("how can we reduce waste?", ["waste"]), ("any dishes we cant make right now?", ["recipes"]), ("how many stafs available?", ["staffing"]), ("how many waitors are here", ["staffing"]),
+    ("what if there are low customers?", ["what_if"]), ("how is my restaurant doing?", ["overview"]), ("what should i buy?", ["reorder"]), ("How much will we sell today?", ["sales_forecast"]),
+    ("what should we prepare first", ["order_plan"]), ("how many orders did we do on 5 december", ["sales_today"]), ("which food can we not serve today", ["recipes"]),
+    ("if the restaurant is nearly empty tonight, then what?", ["what_if"]), ("do customers like our food", ["unsupported"]), ("how many orders are waiting today", ["order_queue"])])
+def test_everyday_questions_are_placed_without_a_model(text, expected):
+    assert topics(text) == expected
+
+
+def test_shifts_of_other_days_are_never_offered_as_cover(ask):
+    past = ask("who worked on 5 december 2026?")
+    assert "4 pm to 11 pm" in past["reply"] and "marked available" not in past["reply"]
+    now = ask("who is working tomorrow?")
+    if any(f["kind"] == "no_shift" for f in now["facts"]):
+        assert not any(f["kind"] == "shift" for f in now["facts"]) and "rostered" not in now["reply"]
+
+
+def test_today_waste_and_preparation_come_from_the_records(db_engine, ask):
+    on_day = ask("how many orders did we do on 5 december 2026?")
+    assert "4 orders" in on_day["reply"] and "2 finished" in on_day["reply"] and "pending" not in on_day["reply"]
+    none = ask("how are sales today?")
+    assert "No orders have been taken today" in none["reply"] and "INR 0" not in none["reply"]
+    ask.client.post("/orders", json={"items": [{"menu_id": 1, "quantity": 2}]}).raise_for_status()
+    assert "1 order worth INR 480" in ask("how are sales today?")["reply"]
+    assert "No waste has been recorded" in ask("how can we reduce waste?")["reply"]
+    ask.client.post("/operations/movements", json={"ingredient_id": 3, "kind": "waste", "quantity": "1", "reason": "spoiled"})
+    plan = ask("what should i prepare for tomorrow?")
+    assert "Paneer" in plan["reply"] and "Stock covers" in plan["reply"] and "not known" in plan["reply"] and plan["completion"] == "partial"
+    blocked = ask("any dishes we cant make right now?")
+    assert blocked["reply"].startswith("Every dish")
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE inventory SET quantity=0 WHERE ingredient='Chicken'")
+    assert "You can't make Chicken Curry" in ask("any dishes we cant make right now?")["reply"]
+
+
+def test_low_customers_never_brings_up_a_staff_shortage(ask):
+    a = ask("what if there are low customers?")
+    assert a["completion"] == "complete" and "With fewer customers" in a["reply"] and "staff" not in a["reply"].split("still be stuck")[0]
+    then = ask("and if we get a rush instead?", a["context"])
+    assert then["parts"][0]["topic"] == "what_if" and "30 new orders an hour" in then["reply"]
+
+
 def test_names_inside_a_dish_or_station_are_not_ingredients():
     assert intent.named("how long does chicken curry take", KNOWN).ingredients == []
     assert intent.named("is the rice cooker busy", KNOWN).ingredients == []
@@ -262,7 +313,7 @@ def test_without_a_model_clear_questions_work_and_unclear_ones_ask_back(ask):
 def test_what_if_is_labelled_and_states_its_assumptions(ask):
     a = ask("What if we have a rush?")
     assert used(a) == {"simulation"} and a["completion"] == "complete"
-    assert "simulated outcome, not a prediction" in a["reply"] and "30 an hour" in a["reply"]
+    assert "simulated outcome, not a prediction" in a["reply"] and "30 new orders an hour" in a["reply"]
     assert all(e["source"] == "Simulation (hypothetical)" for e in a["evidence"])
 
 
@@ -489,7 +540,7 @@ def test_what_can_we_do_about_blocked_orders_gives_actions(db_engine, ask):
 def test_priorities_name_a_full_station_once_and_actions_follow_their_order(db_engine, ask):
     busy(db_engine)
     a = ask("What needs attention right now?")
-    assert "**Order 11**: station full (Dal range)" in a["reply"] and "**Kitchen**: Dal range is full" not in a["reply"]
+    assert "**Order 11**: Dal range is full" in a["reply"] and "**Kitchen**: Dal range is full" not in a["reply"]
     actions = [r["action"] for r in a["recommendations"]]
     assert actions[0].startswith("Replenish Chicken") and a["reply"].index("Chicken") < a["reply"].index("Paneer")
 
