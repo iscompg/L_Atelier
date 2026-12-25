@@ -46,6 +46,14 @@ function scale(max: number) {
   return Array.from({ length: Math.ceil(max / step) + 1 }, (_, i) => i * step);
 }
 
+/** Where a step belongs on the axis: a minute or a date by its value, so equal distances mean equal time; anything else by its place in the list. */
+export function places(xs: string[]) {
+  const value = xs.every((v) => v !== "" && !Number.isNaN(Number(v))) ? xs.map(Number) : xs.every((v) => /^\d{4}-\d\d-\d\d$/.test(v)) ? xs.map((v) => Date.parse(v)) : xs.map((_, i) => i);
+  const first = value[0], width = value.at(-1)! - first;
+  return value.map((v) => (width ? (v - first) / width : 0.5));
+}
+const nearest = (at: number[], to: number) => at.reduce((best, v, i) => (Math.abs(v - to) < Math.abs(at[best] - to) ? i : best), 0);
+
 /** Lines over dates or steps, with the values under the pointer. A null value leaves a gap: a day without records is not a zero. */
 export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v) => (v.length > 10 ? v.slice(5, 10) : v) }:
   { series: { name: string; points: Point[]; tone: "a" | "b" }[]; label: string; height?: number; yLabel?: string; xLabel?: (x: string) => string }) {
@@ -64,11 +72,11 @@ export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v)
   if (!xs.length || !values.length) return null;
   const H = height, L = 44, R = 10, B = 24, T = 10;
   const ticks = scale(Math.max(...values, 1)), top = ticks.at(-1)!;
-  const x = (v: string) => L + (xs.length === 1 ? (W - L - R) / 2 : ((W - L - R) * xs.indexOf(v)) / (xs.length - 1));
+  const at01 = places(xs), x = (v: string) => L + (W - L - R) * at01[xs.indexOf(v)];
   const y = (v: number) => T + (H - T - B) * (1 - v / top);
   const move = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect(), px = ((e.clientX - r.left) / (r.width || 1)) * W;
-    setAt(Math.max(0, Math.min(xs.length - 1, Math.round(((px - L) / (W - L - R)) * (xs.length - 1)))));
+    setAt(nearest(at01, (px - L) / (W - L - R)));
   };
   const picked = at === null ? null : xs[at];
   return (
@@ -84,7 +92,7 @@ export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v)
             <text x={L - 8} y={y(t) + 4} textAnchor="end" className="axis">{tick(t)}</text>
           </g>
         ))}
-        {[...new Set([0, Math.floor((xs.length - 1) / 2), xs.length - 1])].map((i, n, all) => (
+        {[...new Set([0, nearest(at01, 0.5), xs.length - 1])].map((i, n, all) => (
           <text key={i} x={x(xs[i])} y={H - 6} textAnchor={n === 0 && all.length > 1 ? "start" : n === all.length - 1 && all.length > 1 ? "end" : "middle"} className="axis">{xLabel(xs[i])}</text>
         ))}
         {picked !== null && <line x1={x(picked)} x2={x(picked)} y1={T} y2={H - B} className="crosshair" />}
@@ -102,7 +110,7 @@ export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v)
                 <line key={"r" + p.x} x1={x(p.x)} x2={x(p.x)} y1={y(p.low)} y2={y(p.high)} className="band" />
               ))}
               <path d={segments.join(" ")} className="line" />
-              {s.points.map((p) => p.y !== null && (s.points.length < 40 || p.x === picked) && <circle key={p.x} cx={x(p.x)} cy={y(p.y)} r={p.x === picked ? 5 : 4} className="dot" />)}
+              {s.points.map((p, i) => p.y !== null && (s.points.length <= 16 || p.x === picked || (s.points[i - 1]?.y ?? null) === null && (s.points[i + 1]?.y ?? null) === null) && <circle key={p.x} cx={x(p.x)} cy={y(p.y)} r={p.x === picked ? 5 : 4} className="dot" />)}
             </g>
           );
         })}

@@ -398,7 +398,7 @@ details.advanced > summary { color: var(--ink-2); }
   .orderbar .btn { flex: 1; }
 }
 fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; } legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
-.row + details.advanced, .card > p + details.advanced { margin-top: 12px; }
+.row + details.advanced, .card > p + details.advanced, ul + details.advanced, details.advanced + details.advanced { margin-top: 12px; }
 
 /* Phones: shorter choices and table cards, so a result is never several screens away. */
 @media (max-width: 640px) {

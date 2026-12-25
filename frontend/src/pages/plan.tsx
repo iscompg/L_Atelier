@@ -119,9 +119,9 @@ function OrderOfWork({ work }: { work: Work }) {
   });
   return (
     <Card title="The open orders: what to start first" actions={work.plans.length > 1 && <label className="row"><span className="muted">Way of working</span><select style={{ width: "auto" }} value={p.key} onChange={(e) => setPick(e.target.value)}>{work.plans.map((x) => <option key={x.key} value={x.key}>{LABEL[x.key] ?? words(x.key)}</option>)}</select></label>}>
-      <p className="muted" style={{ marginTop: 0 }}>{p.description}</p>
+      <p className="muted" style={{ marginTop: 0 }}>{p.key === "hold" ? "Something needs your decision before the kitchen starts these orders." : p.description}</p>
       <Grid min={260}>
-        <section><h3>Start now</h3>{p.start.length ? <List items={p.start.map((x) => x.subject)} /> : <p className="muted">Nothing should start until the points on the right are settled.</p>}</section>
+        <section><h3>Start now</h3>{p.start.length ? <List items={p.start.map((x) => x.subject)} /> : <p className="muted">Nothing yet: settle the points under “Wait” first.</p>}</section>
         {p.deferred.length > 0 && <section><h3>Wait</h3><List items={p.deferred.map((x) => `${x.subject}: needs ${x.waiting_for.join(", ")}`)} /></section>}
       </Grid>
       {p.feasibility === "infeasible" ? <Notice tone="warn">This would break a recorded limit, so it cannot be sent for approval.</Notice>
