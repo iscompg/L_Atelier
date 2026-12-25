@@ -325,6 +325,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Complete |
 | 8 | Real records, data quality, recovery, security and pilot documents | Complete; a pilot and real calibration still need a restaurant |
 | 9 | Web app, secure browser sessions, database roles, deployment configuration | Built and verified locally on `phase-9-professional-frontend`; not merged or released |
+| 10B.0 | Client experience: everyday questions, planning by goal, guided scenarios and simulator, one design for every page ([what each page is for](docs/client-experience.md)) | On branch `phase-10b0-client-experience`; not merged or released |
 | Later | Public deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).

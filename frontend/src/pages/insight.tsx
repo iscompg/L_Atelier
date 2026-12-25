@@ -64,6 +64,7 @@ function Sales() {
         <Async res={demand}>{(rows) => rows.length === 0 ? <Empty>No sales in these dates.</Empty> : (
           <Lines label={`Portions sold per ${period}`} yLabel={`Portions sold per ${period}`} xLabel={(v) => day(v).replace(/ \d{4}$/, "")} series={[{ name: "Portions sold", tone: "a", points: rows.map((r) => ({ x: r.period_start, y: r.units })) }]} />
         )}</Async>
+        {period !== "day" && (demand.data?.length ?? 0) > 1 && <p className="muted" style={{ marginBottom: 0 }}>The first and last {period} can be part of a {period} only, so they may look lower than they were.</p>}
       </Card>
       <Card title="Best-selling dishes">
         <Async res={dishes}>{(rows) => rows.length === 0 ? <Empty>No dishes sold in these dates.</Empty> : (

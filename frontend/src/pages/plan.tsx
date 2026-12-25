@@ -3,7 +3,7 @@ import { api, type S } from "../api/client";
 import { DataTable } from "../components/table";
 import { Advanced, AnswerText, Badge, Button, Card, Choice, Grid, Kind, List, Notice, Page, Related } from "../components/ui";
 import { num, tidy, words } from "../lib/format";
-import { routeParam, useAction, useResource } from "../lib/hooks";
+import { routeParam, showResult, useAction, useResource } from "../lib/hooks";
 import { useKept } from "../lib/memo";
 import { NAV } from "../nav";
 import { Trace } from "./assistant";
@@ -26,6 +26,7 @@ export default function Planning() {
     setPlan(null); setWork(null); setAsked(body.goal ?? null);
     const made = await api<Plan>("/agents/goals", { method: "POST", body, timeoutMs: 90_000 });
     setPlan(made);
+    showResult();
     // The order of work for the open orders comes from the departments' joint plan. The goal's own plan stands without it.
     if (made.orders) setWork(await api<Work>("/agents/collaborate", { method: "POST", body: { message: "Plan the open orders", assist: false }, timeoutMs: 120_000 }).catch(() => null));
   });
@@ -49,6 +50,7 @@ export default function Planning() {
       </form>
       {make.busy && !plan && <Card><p role="status" style={{ margin: 0 }}><span className="spinner" aria-hidden="true" /> Reading your kitchen, stock, team and sales records…</p></Card>}
       {make.error && <Notice tone="bad" title="The plan could not be made.">{make.error}</Notice>}
+      {plan && <span id="result" className="anchor" />}
       {plan && plan.status !== "planned" && (
         <Card title={plan.status === "clarify" ? "One question first" : "Not possible"}>
           <p style={{ marginTop: 0 }}>{plan.reply}</p>

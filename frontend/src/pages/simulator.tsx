@@ -4,7 +4,7 @@ import { Bars, Lines, type Point } from "../components/charts";
 import { DataTable } from "../components/table";
 import { Advanced, Async, Badge, Button, Card, Field, Grid, Kind, List, Notice, Page, Related, Stat } from "../components/ui";
 import { dateTime, num, plural, qty, words } from "../lib/format";
-import { useAction } from "../lib/hooks";
+import { showResult, useAction } from "../lib/hooks";
 import { useKept } from "../lib/memo";
 import { Assumptions, Compare, mean, NumberField, ORDINARY, PeriodField, period, POLICIES, policyName, PracticeField, readable, ResultHead, RunsField, seeds, shortRoles, SideBySide, useSnapshot, type Policy, type Snapshot, type Summary } from "./analysis";
 
@@ -46,6 +46,7 @@ export default function Simulator() {
     const r = requests(form, snap), send = (body: unknown) => api<Run>("/simulation/run", { method: "POST", body, timeoutMs: 120_000 });
     const [main, base] = await Promise.all([send(r.main), r.base ? send(r.base) : null]);
     setResult({ main, base, changes: r.changes, demand: r.demand });
+    showResult();
   });
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
   return (
@@ -138,7 +139,7 @@ function Outcome({ main, base, changes, demand, snap }: { main: Run; base: Run |
   const [arrived, finished] = together(cumulative(one, "arrival", open), cumulative(one, "complete", 0), main.scenario.minutes);
   const minute = (v: string) => `${v} min`, extra = main.examples.find((r) => r.policy === tab) ?? one;
   return (
-    <section className="stack" style={{ gap: "var(--gap)" }} aria-label="Step 5: Understand the result" aria-live="polite">
+    <section id="result" className="stack" style={{ gap: "var(--gap)" }} aria-label="Step 5: Understand the result" aria-live="polite">
       <Card title="5. What the simulation shows">
         <div className="stack">
           <ResultHead scenario={`Over ${period(main.scenario.minutes)}, ${demand}${changes.length ? `, with ${changes.join(", ")}` : ""}. ${main.seeds.length > 1 ? `Averages of ${main.seeds.length} runs.` : "One run."}`} fingerprint={main.snapshot_fingerprint} snapshot={snap} />

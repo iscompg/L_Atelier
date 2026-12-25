@@ -132,7 +132,7 @@ function TeamNow({ all, shifts, now }: { all: StaffMember[]; shifts?: PlannedShi
       <ul className="feed">
         {roles.map((r) => {
           const n = all.filter((s) => s.role === r && s.available).length, of = all.filter((s) => s.role === r).length;
-          return <li key={r}><Badge tone={n ? "good" : "warn"}>{n} of {of}</Badge><span><strong>{words(r)}</strong> <span className="muted">marked available</span></span><span className="when" /></li>;
+          return <li key={r}><Badge tone={n ? "neutral" : "warn"}>{n} of {of}</Badge><span><strong>{words(r)}</strong> <span className="muted">marked available</span></span><span className="when" /></li>;
         })}
       </ul>
       <p className="muted" style={{ marginBottom: 0 }}>{next.length ? <>Shifts today: {next.slice(0, 4).map((s) => `${who(s.staff_id)} ${time(s.starts_at)}–${time(s.ends_at)}`).join(", ")}{next.length > 4 ? ` and ${next.length - 4} more` : ""}.</> : "No shifts are recorded for the rest of today."}</p>

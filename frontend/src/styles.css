@@ -399,3 +399,18 @@ details.advanced > summary { color: var(--ink-2); }
 }
 fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; } legend { font-weight: 600; padding: 0; margin-bottom: 6px; }
 .row + details.advanced, .card > p + details.advanced { margin-top: 12px; }
+
+/* Phones: shorter choices and table cards, so a result is never several screens away. */
+@media (max-width: 640px) {
+  button.nav-head { min-height: 44px; }
+  .choices { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice { padding: 12px; gap: 10px; min-height: 60px; }
+  .choice .muted { display: none; }
+  .table-wrap td { padding: 3px 12px; }
+  .table-wrap td > .badge { justify-self: start; }
+  .table-wrap td:first-child { grid-template-columns: 1fr; font-weight: 600; }
+  .table-wrap td:first-child::before { content: none; }
+}
+#result { scroll-margin-top: 80px; }
+.anchor { position: absolute; }
+@media (max-width: 900px) { .card-head a:not(.btn) { min-height: 44px; display: inline-flex; align-items: center; } }

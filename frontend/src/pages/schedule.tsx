@@ -4,7 +4,7 @@ import { Bars } from "../components/charts";
 import { DataTable } from "../components/table";
 import { Advanced, Async, Button, Card, Field, Grid, Kind, List, Notice, Page, Related, Tabs } from "../components/ui";
 import { day as date, num, plural, words } from "../lib/format";
-import { useAction, useResource } from "../lib/hooks";
+import { showResult, useAction, useResource } from "../lib/hooks";
 import { useKept } from "../lib/memo";
 import { Advice, Assumptions, Compare, Differences, HOW, mean, ORDINARY, PeriodField, period, POLICIES, policyName, PracticeField, readable, ResultHead, RunsField, seeds, shortRoles, SideBySide, SubmitReview, useSnapshot, type Analysis, type Policy, type Preset, type Question } from "./analysis";
 
@@ -43,6 +43,7 @@ export default function Schedule() {
     ]);
     if (!first.analysis) throw new Error("No comparison was returned.");
     setSaved({ analysis: first.analysis, runs });
+    showResult();
   });
   const set = (patch: Partial<typeof form>) => setForm({ ...form, ...patch });
   return (
@@ -62,6 +63,7 @@ export default function Schedule() {
           </Card>
         )}
       </Async>
+      {saved && <span id="result" className="anchor" />}
       {saved && <Result {...saved} fingerprint={snapshot.data} />}
       {!saved && !run.busy && <Card title="The ways of working"><ul className="list">{(Object.keys(POLICIES) as Policy[]).map((k) => <li key={k}><strong>{POLICIES[k]}.</strong> {HOW[k]}</li>)}</ul></Card>}
       <Replay />

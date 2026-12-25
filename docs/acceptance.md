@@ -81,6 +81,19 @@ Steps marked **(demo only)** change records. Do not do them on the live site.
 2. Check the menu. Expected: only **Platform Administration** and **Account & Access**. Register nothing.
 3. Sign out and press Back, as in step 8 of section A.
 
+## G. Phase 10B.0 on its preview (not live, not the demonstration)
+
+Preview: http://127.0.0.1:5190, with invented data and its own accounts. Sections A to F stay as they are and still apply to the live and demonstration sites.
+
+| Check | Status |
+|---|---|
+| Browser suite: six roles, both themes, 360 to 1920 px | passed automatically, 2026-12-25 |
+| Owner: ask three questions of your own. Are the answers right and clear? | person **pending** |
+| Owner or manager: make a plan for tonight, and try "Fewer customers than usual" with no new orders | person **pending** |
+| Kitchen, on a tablet or phone: start and complete an order | person **pending** |
+| Waiter, on a phone: take an order and cancel it | person **pending** |
+| Owner: add a small file under Restaurant Data | person **pending** |
+
 ## Reporting
 
 For each account, send: the site (live or demonstration), the account's role and restaurant, the date, "as expected" or what differed at which step, and a screenshot of any problem. Leave out passwords.

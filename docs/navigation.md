@@ -1,25 +1,27 @@
 # Navigation and everyday names
 
-Phase 9.4 groups the React frontend's pages into twelve sections and names features in plain words. Only the words people see changed. Route ids (`#/twin`), API paths, code, tests and the technical documents keep the original terms, so the table below maps one to the other.
+Since Phase 10B.0 the web app groups its pages into six sections. Route ids (`#/twin`), API paths, code and tests keep the original technical terms; the second table maps one to the other. What each page is for: [client-experience.md](client-experience.md).
 
 ## Sections
 
-A section with one page is a single link; the others list their pages under the section's name. Pages a role may not use are not shown, and the API refuses them anyway (see [permissions.md](permissions.md)).
+Pages a role may not use are not shown, and the API refuses them anyway ([permissions.md](permissions.md)). When a role has more than ten pages, sections can be folded; Business Insights and Settings start folded.
 
-| Section | Page (route) | Owner | Manager | Kitchen | Service | Admin only |
-|---|---|---|---|---|---|---|
-| Overview | Overview (`overview`) | ✓ | ✓ | | | |
-| Orders | Orders (`orders`) | ✓ | ✓ | ✓ | ✓ | |
-| Kitchen | Kitchen (`kitchen`) | ✓ | ✓ | ✓ | | |
-| Inventory | Inventory (`inventory`) | ✓ | ✓ | ✓ | | |
-| Menu | Menu (`menu`) | ✓ | ✓ | | | |
-| Team | Team (`staff`) | ✓ | ✓ | | | |
-| Reports | Sales (`sales`), Expected Sales (`forecasting`) | ✓ | ✓ | | | |
-| Ask L'Atelier | Ask L'Atelier (`assistant`) | ✓ | ✓ | | | |
-| Smart Planning | Smart Planning (`agents`), Try a Scenario (`what-if`), Restaurant Simulator (`twin`), Kitchen Order Planning (`scheduling`, includes Review Past Operations) | ✓ | ✓ | | | |
-| Data & Documents | Restaurant Data (`setup`), Restaurant Documents (`knowledge`), Saved Preferences (`memory`) | ✓ | ✓ | documents, preferences | documents, preferences | |
-| Alerts & Approvals | Alerts & Approvals (`operations`): Smart Alerts and Review and Approve | ✓ | ✓ | | | |
-| Settings | Account & Access (`account`), Request a Restaurant (`new-restaurant`), Platform Administration (`platform`) | account, request | account | account | account | console |
+| Section | Page (route) | Owner | Manager | Kitchen | Service |
+|---|---|---|---|---|---|
+| Overview | Overview (`overview`), Alerts & Approvals (`operations`) | ✓ | ✓ | | |
+| Business Assistant | Ask L'Atelier (`assistant`) | ✓ | ✓ | | |
+| Daily Operations | Orders (`orders`) | ✓ | ✓ | ✓ | ✓ |
+| | Kitchen (`kitchen`), Inventory (`inventory`) | ✓ | ✓ | ✓ | |
+| | Menu (`menu`), Team (`staff`) | ✓ | ✓ | | |
+| Smart Planning | Smart Planning (`agents`), Try a Scenario (`what-if`), Restaurant Simulator (`twin`), Kitchen Order Planning (`scheduling`, includes Review Past Operations) | ✓ | ✓ | | |
+| Business Insights | Sales (`sales`), Expected Sales (`forecasting`) | ✓ | ✓ | | |
+| Settings | Restaurant Data (`setup`) | ✓ | ✓ | | |
+| | Restaurant Documents (`knowledge`), Saved Preferences (`memory`), Account & Access (`account`) | ✓ | ✓ | ✓ | ✓ |
+| | Request a Restaurant (`new-restaurant`) | ✓ | | | |
+
+Platform administrators see Account & Access and Platform Administration (`platform`), and no restaurant page.
+
+Links can open a page with a choice made: `#/agents?goal=tonight`, `#/what-if?try=busy`, `#/assistant?ask=…`. They only fill in the form or start a read-only plan.
 
 Start pages: owners and managers → Overview; kitchen staff → Kitchen; service staff → Orders; platform administrators → Platform Administration; an account with no restaurant → Request a Restaurant. The activation page (`#/activate?token=…`) works signed in or out.
 

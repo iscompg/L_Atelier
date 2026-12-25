@@ -3,7 +3,7 @@ import { api, type S } from "../api/client";
 import { DataTable } from "../components/table";
 import { Advanced, AnswerText, Async, Badge, Button, Card, Choice, Field, Grid, List, Notice, Page, Related } from "../components/ui";
 import { num, qty } from "../lib/format";
-import { routeParam, useAction } from "../lib/hooks";
+import { routeParam, showResult, useAction } from "../lib/hooks";
 import { useKept } from "../lib/memo";
 import { Advice, Assumptions, Compare, Differences, ORDINARY, PeriodField, period, policyName, PracticeField, readable, ResultHead, RunsField, seeds, shortRoles, SideBySide, SubmitReview, useSnapshot, type Policy, type Question, type Snapshot } from "./analysis";
 
@@ -47,6 +47,7 @@ export default function Scenario() {
   const run = useAction(async (body: Record<string, unknown>) => {
     setAnswer(null);
     setAnswer(await api<S["WhatIfAnswer"]>("/what-if/analyse", { method: "POST", body, timeoutMs: 120_000 }));
+    showResult();
   });
   const ask = (message: string) => { setKey(null); void run.go({ message, assist: true }); };
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
@@ -62,6 +63,7 @@ export default function Scenario() {
       {key && <Async res={snapshot} label="Reading your current records">{(snap) => <Setup id={key} snap={snap} form={form} set={set} busy={run.busy} go={() => void run.go(request(key, form, snap))} />}</Async>}
       {run.busy && <p className="muted" role="status">Running the kitchen on a copy of your records…</p>}
       {run.error && <Notice tone="bad" title="The scenario could not be run.">{run.error}</Notice>}
+      {answer && <span id="result" className="anchor" />}
       {answer && !answer.analysis && (
         <Card title={answer.status === "clarify" ? "One question first" : "That is not possible here"}>
           <p style={{ marginTop: 0 }}>{answer.reply}</p>
@@ -115,6 +117,9 @@ function Setup({ id, snap, form, set, busy, go }: { id: Key; snap: Snapshot; for
   );
 }
 
+/** The first sentence answers the question; the rest support it, one point each. */
+const points = (reply: string) => { const [first, ...rest] = reply.split(/(?<=[.!?]) (?=[A-Z])/); return [first, ...rest.map((r, i) => (i ? "" : "\n") + "- " + r)].join("\n"); };
+
 function Result({ answer, result, snap }: { answer: S["WhatIfAnswer"]; result: S["Analysis"]; snap?: Snapshot }) {
   const titles: Record<string, string> = Object.fromEntries(result.candidates.map((c) => [c.key, c.key === "no_change" ? "Keep working as now" : c.key in { feasible_first: 1, collaborative: 1, collaborative_protect_stock: 1, replanning: 1, fifo: 1 } ? policyName(c.key) : c.title]));
   const [picked, setPicked] = useState("");
@@ -127,7 +132,7 @@ function Result({ answer, result, snap }: { answer: S["WhatIfAnswer"]; result: S
       <Card title="What would happen">
         <div className="stack" aria-live="polite">
           <ResultHead scenario={`Over ${period(result.question.scenario.minutes)}, with ${rate ? `${num(rate)} new orders an hour` : "no new orders"}${result.question.seeds.length > 1 && rate ? `, average of ${result.question.seeds.length} runs` : ""}`} fingerprint={result.snapshot_fingerprint} snapshot={snap} />
-          <div className="lead"><AnswerText text={answer.reply.replace(/([.!]) /, "$1\n\n")} /></div>
+          <div className="lead"><AnswerText text={points(answer.reply)} /></div>
           {slots ? <><h3>Now, and with {slots.needs_resources.join(", ")}</h3><SideBySide a={base.summary} b={slots.summary} names={["Kitchen as it is", "With more room"]} /></>
             : result.reference ? <><h3>{result.reference.title}, and this scenario</h3><SideBySide a={result.reference.summary} b={base.summary} names={[result.reference.title, "This scenario"]} /></> : null}
         </div>

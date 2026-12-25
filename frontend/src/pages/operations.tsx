@@ -337,7 +337,7 @@ function Staff() {
           <div className="kpis" role="group" aria-label="Available now by role">
             {[...new Set(all.map((s) => s.role))].map((r) => {
               const here = all.filter((s) => s.role === r && s.available).length;
-              return <Stat key={r} label={words(r)} value={`${here} of ${all.filter((s) => s.role === r).length}`} hint="marked available" tone={here ? "good" : "warn"} />;
+              return <Stat key={r} label={words(r)} value={`${here} of ${all.filter((s) => s.role === r).length}`} hint="marked available" tone={here ? "neutral" : "warn"} />;
             })}
           </div>
           <Grid min={340}>

@@ -97,3 +97,6 @@ export function useNow(ms = 60_000, each?: () => void) {
   }, [ms]);
   return now;
 }
+
+/** Brings a new result (the element with id "result") into view, because on a phone it starts below the form that asked for it. */
+export const showResult = () => setTimeout(() => document.getElementById("result")?.scrollIntoView?.({ block: "start" }), 60);
