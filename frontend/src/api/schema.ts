@@ -1823,7 +1823,7 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized";
+            topic: "sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "opening_hours" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized";
             when: components["schemas"]["When"] | null;
         };
         /** AssistantAnswer */
@@ -2292,7 +2292,7 @@ export interface components {
             /** Scope */
             scope: string;
             /** Topics */
-            topics?: ("sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized")[];
+            topics?: ("sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "opening_hours" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized")[];
             when?: components["schemas"]["When"] | null;
         };
         /** Credentials */
@@ -3528,6 +3528,8 @@ export interface components {
         Shortage: {
             /** Ingredient */
             ingredient: string;
+            /** Order Quantity */
+            order_quantity: string | null;
             /** Quantity */
             quantity: string;
             /** Reorder Level */

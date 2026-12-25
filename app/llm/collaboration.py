@@ -349,7 +349,13 @@ def collaborate(scope, work, *, authorize, deadline, unknowns=(), independent=Fa
                     + (f"reduced from {before} to {after}" if after else "deferred") + f"; waiting for {', '.join([*stations, *stock])}.",
                     item.evidence)
             s["chosen"] = chosen
-        for name, amount in replenishments(r, s["items"], s["chosen"], protect).items():
+        settle_amounts(s)
+        return s
+
+    def settle_amounts(s):
+        """Every amount to order matches the plans that follow: all the work considered, and the reorder level."""
+        r, conflicts, by_id = s["records"], s["conflicts"].values(), {p.id: p for p in s["proposals"]}
+        for name, amount in replenishments(r, s["items"]).items():
             key, after = f"replenish:{name}", f"{number(amount)} {r['stock'][name][2]}"
             before = by_id[key].quantity if key in by_id else "none"
             if before == after:
@@ -362,7 +368,6 @@ def collaborate(scope, work, *, authorize, deadline, unknowns=(), independent=Fa
             s["revisions"].append(Revision(round=s["round"], agent="inventory", proposal=key, before=before, after=after,
                                            because_of=[c.id for c in conflicts if c.resource == name]))
             say(s, "inventory", "kitchen", "revise", f"Replenishment of {name} changed from {before} to {after}.", [s["index"]["stock", name]])
-        return s
 
     def plan(s):
         """The manager turns the revised proposals into distinct candidate plans, the requested objective first."""
@@ -372,6 +377,7 @@ def collaborate(scope, work, *, authorize, deadline, unknowns=(), independent=Fa
             chosen = {i.id: i.quantity for i in items if not i.unknown and fits(r, items, {i.id: i.quantity})}
             s["plans"] = [build_plan(r, items, chosen, "independent", "Every request that fits on its own.", s["unknowns"], s["silent"])]
             return s
+        settle_amounts(s)
         for c in s["conflicts"].values():
             if c.status == "resolved":
                 changed = dict.fromkeys(x.proposal for x in s["revisions"] if c.id in x.because_of)

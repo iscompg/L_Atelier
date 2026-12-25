@@ -20,7 +20,7 @@ from app import what_if
 
 Topic = Literal["sales_history", "sales_trend", "top_items", "sales_forecast", "stock_level", "shortages", "reorder", "suppliers", "recipes",
                 "station_load", "order_queue", "blocked_orders", "order_plan", "staffing", "readiness", "prepare", "improve", "delay", "overview",
-                "sales_today", "waste", "what_if", "knowledge", "help", "unsupported", "unauthorized"]
+                "sales_today", "waste", "opening_hours", "what_if", "knowledge", "help", "unsupported", "unauthorized"]
 # What each topic means, shown to the model when the rules cannot place a question.
 TOPICS = {
     "sales_history": "past sales, revenue, units or transactions in total or for a past period",
@@ -44,7 +44,7 @@ AGENTS = {"sales_history": ["demand"], "sales_trend": ["demand"], "top_items": [
           "waste": ["inventory"], "prepare": ["inventory", "kitchen", "staff", "demand"], "stock_level": ["inventory"], "shortages": ["inventory"], "reorder": ["inventory"], "suppliers": ["inventory"], "recipes": ["inventory"],
           "station_load": ["kitchen"], "order_queue": ["kitchen"], "blocked_orders": ["kitchen"], "order_plan": ["kitchen"], "staffing": ["staff"],
           "readiness": ["inventory", "kitchen", "staff"], "improve": ["inventory", "kitchen", "staff"], "delay": ["kitchen", "staff"],
-          "overview": ["inventory", "kitchen", "staff", "demand"]}
+          "overview": ["inventory", "kitchen", "staff", "demand"], "opening_hours": ["staff"]}
 SALES_TOPICS = ("sales_history", "sales_trend", "top_items", "sales_forecast")
 STOCK_TOPICS = ("stock_level", "shortages", "reorder", "suppliers", "recipes")
 Metric = Literal["revenue", "units", "transactions"]
@@ -171,6 +171,7 @@ LOWEST = re.compile(r"\b(?:least|worst|lowest|slowest|fewest|poorest|bottom|quie
 TOP = re.compile(RANKING.pattern + r"|\b(?:best.?sell\w*|top.?sell\w*|popular|bestseller|favou?rites?)\b|\b(?:products?|items?|dish(?:es)?|which)\b.{0,40}\b(?:contribut\w*|perform\w*)\b|\bsell(?:s|ing)? (?:the )?(?:most|least|best|worst)\b|\b(?:top|bottom) \d+\b|"
                  r"\b(?:least|worst|lowest|slowest)\b.{0,20}\b(?:products?|items?|dish(?:es)?|sell\w*)\b", re.I)
 # Not recorded anywhere in the system: (what to tell the user, wording).
+OPENING = re.compile(r"\b(?:opening (?:hours|times?)|(?:what time|when) (?:do|does|are|is|will) (?:we|the (?:restaurant|cafe|place|kitchen)|it) (?:open|clos)\w*)\b", re.I)  # in the restaurant profile
 UNRECORDED = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("profit, costs or margins", r"\b(?:profit\w*|margins?|los(?:e|es|ing|t) money|expenses?|overheads?|food costs?|costs?|break.?even)\b"),
     ("pay and payroll", r"\b(?:pay(?:roll|check|ing)?(?= |$)|paid|wages?|salar(?:y|ies)|overtime|bonus(?:es)?)\b(?! for)"),
@@ -178,7 +179,6 @@ UNRECORDED = [(label, re.compile(pattern, re.I)) for label, pattern in (
     ("reviews or ratings", r"\b(?:reviews?|ratings?|complaints?|feedback)\b|\b(?:customers?|guests?|people)\b.{0,12}\b(?:like|love|hate|enjoy|happy|satisfied|think of)\b"), ("weather", r"\b(?:weather|rain\w*|temperature|sunny|snow)\b"),
     ("reservations", r"\b(?:reservations?|bookings?|booked|reserved (?:for|tables?)|tables? (?:are |is )?reserved)\b"), ("allergens or nutrition", r"\b(?:allergens?|allerg\w+|calories|nutrition\w*|gluten|vegan)\b"),
     ("expiry dates", r"\b(?:go(?:ing|es|ne)? (?:bad|off)|expir\w*|use.by|best before)\b"), ("prices", r"\b(?:pric(?:e|es|ing)|cheap\w*|expensive)\b"),
-    ("opening hours", r"\b(?:opening (?:hours|times?)|(?:what time|when) (?:do|does|are|is|will) (?:we|the \w+|it) (?:open|clos)\w*)\b"),
     ("utilities, rent or insurance", r"\b(?:electricity|utilit\w+|rent|insurance|premiums?|tax(?:es)?|invoices?)\b"), ("competitors", r"\b(?:competitors?|other restaurants?|rivals?)\b"))]
 ROLE_WORDS = {"chef": ("cook", "cooks", "chefs"), "waiter": ("server", "servers", "waitress", "waitresses", "waitstaff")}
 POINTER = re.compile(r"\b(?:them|those|these|it|its|they|that one|that|the same|the first|the rest|which ones?|ones)\b", re.I)
@@ -395,6 +395,9 @@ def gaps(text, topic, records, known):
         out.append("the reason for this")
     if topic == "readiness" and re.search(r"\b(?:party|group) of\b|\b\d+ (?:people|guests|covers|diners)\b", text, re.I):
         out.append("a check for that number of guests")
+    if topic == "recipes" and not records.dishes and not records.ingredients and (m := re.search(r"\b(?:portions?|servings?|plates?) of ((?:(?!tonight|today|tomorrow|for|on|this|with|left|now|before|by)[a-z]+\s*){1,4})", text, re.I)):
+        if not re.match(r"(?:each|every|any|all|what|which|food|dish|the|our|my)\b", m.group(1), re.I):
+            out.append(f"a recipe for {m.group(1).strip()}")
     if topic in STOCK_TOPICS and not records.ingredients and not records.dishes:
         known_words = {w for field in ("ingredients", "dishes") for n in getattr(known, field) for w in stems(n)}
         for match in re.finditer(SHORT_OF.pattern + r"|\b(?:have|got) (?:we |you )?(?:any|some) ((?:\w+\s*){1,3})|\b(?:any|some) ((?:\w+\s*){1,2}) (?:left|in stock)|" + DO_WE_HAVE, text, re.I):
@@ -416,6 +419,8 @@ def topics_of(text, when, records):
         return ["knowledge"]
     if WHAT_IF.search(text):
         return ["what_if"]
+    if OPENING.search(text):
+        return ["opening_hours"]
     if WASTE.search(text):
         return ["waste"]
     if CANNOT_MAKE.search(text) and not re.search(r"\borders?\b", text, re.I):

@@ -4,7 +4,7 @@ Each report returns evidence lines plus Fact records: the same figures with a ki
 Manager checks and words its answer from facts, so it never has to parse a sentence. Rules choose these reports; the
 model is never offered them.
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Literal
 
@@ -13,13 +13,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from app import analytics_service as reports, forecasting
 from app.llm.answers import Answer, Evidence, Fact, Recommendation, synthesize
 from app.observed import VALID
-from app.llm.planning import allocate, build_plan, number, read_records, work_item
+from app.llm.planning import allocate, build_plan, number, read_records, to_order, work_item
 
 OPS = ("Synthetic demo", "Restaurant operations")
 SALES = ("Historical Balaji sales (all dates)", "Restaurant sales (all dates)")
 WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 TREND_ROWS = 12
 GAP_DAYS = 3
+LOCAL_DAY = f"(o.created_at::timestamptz AT TIME ZONE '{forecasting.TIMEZONE}')::date"
 WASTE_DAYS = 30
 
 
@@ -116,9 +117,10 @@ def stock(state, args):
             continue
         gap = r.reorder_level - r.quantity
         need, orders = waiting.get(r.ingredient, (Decimal(0), []))
+        order = to_order(r.quantity, r.reorder_level, need)  # the same amount as the order of work
         out.add("stock", r.ingredient, f"{r.ingredient} has {number(r.quantity)} {r.unit} on hand against a reorder level of {number(r.reorder_level)} {r.unit}.",
-                action=f"Replenish {r.ingredient} by {number(gap)} {r.unit} to reach its reorder level." if gap > 0 else None,
-                quantity=r.quantity, level=r.reorder_level, unit=r.unit, gap=max(gap, Decimal(0)), low=gap > 0)
+                action=f"Order {number(order)} {r.unit} of {r.ingredient} to {'cover pending orders and ' if need else ''}reach its reorder level." if order else None,
+                quantity=r.quantity, level=r.reorder_level, unit=r.unit, gap=max(gap, Decimal(0)), order=order, low=gap > 0)
         if orders:
             listed = ", ".join(map(str, dict.fromkeys(orders)))
             out.add("stock_need", r.ingredient, f"Pending orders ({listed}) need {number(need)} {r.unit} of {r.ingredient}.",
@@ -227,6 +229,13 @@ def staff_cover(state, args):
     return out.answer(bool(rows))
 
 
+def opening_hours(state, args):
+    out = Report(state, OPS)
+    if hours := state.conn.exec_driver_sql("SELECT operating_hours FROM restaurants WHERE id=%s", (state.restaurant_id,)).scalar():
+        out.add("hours", "all", f"The restaurant profile gives the opening hours as {hours}.", hours=hours)
+    return out.answer(bool(out.facts))
+
+
 # Sales
 
 def period_sales(state, args):
@@ -234,6 +243,11 @@ def period_sales(state, args):
     first, last, _ = span(state.conn)
     if first is None:
         out.add("no_sales", "all", "There are no historical sales records in this snapshot.")
+        # Without imported sales, the orders taken in the app are still a true answer. They are named as orders, never as sales history.
+        r = state.conn.exec_driver_sql(f"""SELECT count(DISTINCT o.id) AS n,count(DISTINCT o.id) FILTER(WHERE o.status='completed') AS done,coalesce(sum(i.quantity*i.unit_price_paise),0)/100.0 AS value
+            FROM orders o LEFT JOIN order_items i ON i.order_id=o.id WHERE {VALID} AND o.status<>'cancelled' AND {LOCAL_DAY} BETWEEN coalesce(%s::date,'-infinity') AND coalesce(%s::date,'infinity')""", (args.start, args.end)).one()
+        if r.n or state.conn.exec_driver_sql("SELECT 1 FROM orders LIMIT 1").first():
+            out.add("taken", args.label, f"{args.label}: {r.n} orders were taken in L'Atelier, worth INR {number(r.value)}; {r.done} finished.", orders=r.n, done=r.done, value=r.value)
         return out.answer(False)
     r = state.conn.exec_driver_sql("""SELECT count(*) AS n,coalesce(sum(quantity),0) AS units,coalesce(sum(transaction_amount),0) AS revenue,count(DISTINCT sale_date) AS days
         FROM balaji_sales WHERE sale_date BETWEEN %s AND %s""", (args.start or first, args.end or last)).one()
@@ -261,6 +275,8 @@ def sales_trend(state, args):
         for r in rows:
             out.add("weekday", WEEKDAYS[r.k - 1], f"{WEEKDAYS[r.k - 1]}s averaged {r.units:.1f} units and INR {r.revenue:.0f} on {r.days} dates with records.",
                     units=round(r.units, 1), revenue=round(r.revenue), days=r.days)
+        if not rows:
+            return period_sales(state, args)
         if len(out.facts) > 1:
             share = forecasting.audit(conn, state.restaurant_id).weekday_permutation_p
             if share is not None and share > 0.05:
@@ -269,11 +285,19 @@ def sales_trend(state, args):
     rows = reports.demand(conn, {"start_date": args.start, "end_date": args.end}, args.period)[-TREND_ROWS:]
     if not rows:
         return period_sales(state, args)  # says that the period has no records and where they end
+    first, last, _ = span(conn)
+    today, whole = forecasting.local_today(), []
     for r in rows:
-        out.add("trend", r["period_start"].isoformat(), f"The {args.period} starting {r['period_start']} had {r['transactions']} transactions, {r['units']} units and "
-                f"INR {number(r['revenue_inr'])} revenue.", period=args.period, transactions=r["transactions"], units=r["units"], revenue=r["revenue_inr"])
-    if len(rows) > 1 and rows[-2]["revenue_inr"]:
-        a, b = rows[-2], rows[-1]
+        start = r["period_start"]
+        end = {"day": start, "week": start + timedelta(days=6), "month": (start + timedelta(days=32)).replace(day=1) - timedelta(days=1)}[args.period]
+        # A month that is still running, or that the records only partly cover, must not be compared with a whole one.
+        partial = args.period != "day" and (end >= today or (end - last).days > GAP_DAYS or (first - start).days > GAP_DAYS)
+        whole += [] if partial else [r]
+        out.add("trend", start.isoformat(), f"The {args.period} starting {start} had {r['transactions']} transactions, {r['units']} units and "
+                f"INR {number(r['revenue_inr'])} revenue." + (f" It is not complete: records run from {max(first, start)} to {min(last, end)}." if partial else ""),
+                period=args.period, transactions=r["transactions"], units=r["units"], revenue=r["revenue_inr"], partial=partial, until=min(last, end))
+    if len(whole) > 1 and whole[-2]["revenue_inr"]:
+        a, b = whole[-2], whole[-1]
         change = round(100 * float(b["revenue_inr"] - a["revenue_inr"]) / float(a["revenue_inr"]), 1)
         out.add("trend_change", b["period_start"].isoformat(), f"Revenue in the {args.period} starting {b['period_start']} was {abs(change)}% "
                 f"{'higher' if change > 0 else 'lower' if change < 0 else 'different'} than in the {args.period} before.", change=change, period=args.period)
@@ -296,6 +320,14 @@ def product_ranking(state, args):
     return out.answer(bool(out.facts))
 
 
+def too_few(checks, what):
+    """Why there is no forecast, in everyday words."""
+    days = checks[0]
+    if not days.met:
+        return f"A forecast needs {what} on {days.required} days, and {days.actual if days.actual != '0' else 'none'} {'is' if days.actual == '1' else 'are'} recorded so far."
+    return "The records have too many days without sales, or the same amount every day, so they show no pattern to forecast from."
+
+
 def sales_outlook(state, args):
     """Forecast for the dates asked about, or a clear statement that there is none and what the records do show."""
     conn = state.conn
@@ -312,7 +344,7 @@ def sales_outlook(state, args):
     shown = [p for p in result.forecasts if args.start <= p.date <= args.end] if result.status == "supported" else []
     if result.status != "supported":
         out.add("no_forecast", subject, f"For {subject}: {result.limitations[0]}", source=origin, reason="insufficient", last=result.training_cutoff,
-                text=result.limitations[0].replace("No forecast: ", "There is not enough data: "))
+                text=too_few(result.checks, "sales" if source == "sales_history" else "finished orders"))
     elif not shown:
         ago = f"{result.days_since_cutoff} day{'' if result.days_since_cutoff == 1 else 's'} ago"
         out.add("no_forecast", subject, f"The sales records end on {result.training_cutoff}, {ago}. A forecast covers at most 7 days after the last "
@@ -324,9 +356,10 @@ def sales_outlook(state, args):
                 f"{len(series)} dates have records." + (" The forecast is an average, so it cannot tell which days will be busy." if average and shown else ""),
                 source=origin, first=series[0][0], last=series[-1][0], dates=len(series), average=average)
     for p in shown:
-        band = f" (80% interval {p.lower} to {p.upper})" if p.lower is not None else ""
-        out.add("forecast", p.date.isoformat(), f"Forecast for {p.date}: {p.units} units of {subject}{band}, from the {result.model.replace('_', ' ')} model and records up to "
-                f"{result.training_cutoff}.", source=origin, units=p.units, low=p.lower, high=p.upper, item=item)
+        low, high = (round(p.lower), round(p.upper)) if p.lower is not None else (None, None)  # whole units: a tenth of a dish means nothing
+        band = f" (80% interval {low} to {high})" if low is not None else ""
+        out.add("forecast", p.date.isoformat(), f"Forecast for {p.date}: {round(p.units)} units of {subject}{band}, from the {result.model.replace('_', ' ')} model and records up to "
+                f"{result.training_cutoff}.", source=origin, units=round(p.units), low=low, high=high, item=item)
     if len(shown) > 1:
         out.add("forecast_total", subject, f"The forecasts for these {len(shown)} days add up to {sum(p.units for p in shown):.0f} units.", source=origin,
                 units=round(sum(p.units for p in shown)), days=len(shown))
@@ -350,7 +383,7 @@ def sales_outlook(state, args):
 def today_sales(state, args):
     """Orders taken through the app on one day (today unless given), valued at the prices saved with each order. Cancelled orders are counted apart."""
     out, today = Report(state, OPS), args.day or forecasting.local_today()
-    local = f"(o.created_at::timestamptz AT TIME ZONE '{forecasting.TIMEZONE}')::date"
+    local = LOCAL_DAY
     r = state.conn.exec_driver_sql(f"""SELECT count(DISTINCT o.id) FILTER(WHERE o.status<>'cancelled') AS n,count(DISTINCT o.id) FILTER(WHERE o.status='completed') AS done,
         count(DISTINCT o.id) FILTER(WHERE o.status='cancelled') AS cancelled,coalesce(sum(i.quantity*i.unit_price_paise) FILTER(WHERE o.status<>'cancelled'),0)/100.0 AS value
         FROM orders o LEFT JOIN order_items i ON i.order_id=o.id WHERE {VALID} AND {local}=%s""", (today,)).one()
@@ -385,6 +418,7 @@ REPORTS = {
     "stations": ("Station slots in use and free.", Named, stations),
     "order_queue": ("Order counts, blocked orders and what can start now.", Args, order_queue),
     "staff_cover": ("Availability, configured minimums and recorded shifts.", Cover, staff_cover),
+    "opening_hours": ("Opening hours from the restaurant profile.", Args, opening_hours),
     "period_sales": ("Sales totals for a period.", Window, period_sales),
     "sales_trend": ("Sales by day, week, month or weekday.", Trend, sales_trend),
     "product_ranking": ("Best or worst selling products.", Ranking, product_ranking),

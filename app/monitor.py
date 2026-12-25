@@ -13,11 +13,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.auth import session
 from app.llm.agent import bound_queries
 from app.llm import collaboration
-from app.llm.planning import Work, describe
+from app.llm.planning import METHOD, Work, build_plan, describe, earlier_replenishments, replenishments
 from app.monitor_investigation import detect, investigate
 from app.simulation import LimitReached, ScenarioError
 from app.simulation_api import read_snapshot
-from app.what_if import Question, SECONDS as ANALYSIS_SECONDS, analyse
+from app.what_if import Question, SECONDS as ANALYSIS_SECONDS, analyse, reviewed, stored_question
 
 router=APIRouter(prefix="/monitor")
 SCAN_SECONDS=25
@@ -171,8 +171,12 @@ def scan(engine,conn,config,request=None):
     audit(conn,rid,actor,"scan",signals=len(signals),proposals=created,failed=failed)
     return {"signals":len(signals),"proposals":created,"failed":failed}
 
-def recompute(request,work,key,fingerprint):
-    """Plan again from current records in a read-only snapshot; only an identical plan may be reviewed."""
+REWORKED=("The restaurant's records are the same, but this version of L'Atelier works the result out differently. Nothing was decided and the "
+          "suggestion is still listed. Run it again, compare the two, then approve the new one and reject this one.")
+
+def recompute(request,work,key,fingerprint,method=METHOD):
+    """Plan again from current records in a read-only snapshot; only an identical plan may be reviewed.
+    A plan stored by an earlier version is repeated with that version's rule for amounts to order."""
     s=request.state
     def authorize():
         current=session(s.conn,request)
@@ -181,18 +185,24 @@ def recompute(request,work,key,fingerprint):
     with snapshot(request.app.state.db,s.restaurant_id) as scope:
         scope.user_id,scope.role=s.user_id,s.role
         state=collaboration.collaborate(scope,work,authorize=authorize,deadline=monotonic()+collaboration.TIMEOUT)
-    plan=next((p for p in state["plans"] if p.key==key and p.fingerprint==fingerprint),None)
+    plans=state["plans"]
+    if method<METHOD:
+        plans=[build_plan(state["records"],state["items"],{x.proposal:x.quantity for x in p.start},p.key,p.description,state["unknowns"],
+                          state["silent"],p.key=="protect_stock",earlier_replenishments) for p in plans]
+    plan=next((p for p in plans if p.key==key and p.fingerprint==fingerprint),None)
     if plan is None:
         raise HTTPException(409,"Records changed. Plan again before review.")
     return plan,state
 
-def repeat_analysis(request,question,fingerprint):
-    """Simulate again from current records; only an identical analysis may be submitted or approved."""
+def repeat_analysis(request,question,fingerprint,stored=None):
+    """Simulate again from current records; only an identical analysis may be submitted.
+    For an approval, `stored` is what the reviewer sees: the same records must still give that content, in whichever version it was stored."""
     s=request.state
     with snapshot(request.app.state.db,s.restaurant_id) as scope:
         records=read_snapshot(scope.conn,s.restaurant_id)
     try:
-        result=analyse(records,question,monotonic()+ANALYSIS_SECONDS)
+        amounts=earlier_replenishments if stored and stored.get("method",1)<METHOD else replenishments
+        result=analyse(records,question,monotonic()+ANALYSIS_SECONDS,amounts)
     except (ScenarioError,LimitReached):
         raise HTTPException(409,"The analysis can no longer be repeated. Run it again.") from None
     with request.app.state.db.connect() as live:  # the simulation takes time, so check access again
@@ -200,7 +210,12 @@ def repeat_analysis(request,question,fingerprint):
     if (current.restaurant_id,current.user_id,current.role)!=(s.restaurant_id,s.user_id,s.role):
         raise HTTPException(403,"Restaurant access changed.")
     if result.fingerprint!=fingerprint:
-        raise HTTPException(409,"Records changed. Run the analysis again before review.")
+        if not stored or result.snapshot_fingerprint!=stored["snapshot_fingerprint"]:
+            raise HTTPException(409,"Records changed. Run the analysis again before review.")
+        now=result.model_dump(mode="json")
+        same=next((c for c in now["candidates"] if c["key"]==stored["candidate"]["key"]),None)
+        if same is None or reviewed(now["candidates"][0],same,now["recommendation"])!=reviewed(stored["baseline"],stored["candidate"],stored["recommendation"]):
+            raise HTTPException(409,REWORKED)
     return result
 
 def queue(request,config,kind,resource,evidence,action,trace,event,**detail):
@@ -237,7 +252,7 @@ def submit_analysis(body: AnalysisSubmission, request: Request):
         +(f" Needs resources the restaurant does not have now: {'; '.join(chosen.needs_resources)}." if chosen.needs_resources else "")
         +(" The analysis recommends this alternative." if result.recommendation.status=="recommended" and result.recommendation.candidate==chosen.key
           else " The analysis does not recommend it without human review."))
-    evidence=dict(question=result.question.model_dump(mode="json"),fingerprint=result.fingerprint,snapshot_fingerprint=result.snapshot_fingerprint,
+    evidence=dict(method=METHOD,question=result.question.model_dump(mode="json"),fingerprint=result.fingerprint,snapshot_fingerprint=result.snapshot_fingerprint,
         baseline=result.candidates[0].model_dump(mode="json"),candidate=chosen.model_dump(mode="json"),recommendation=result.recommendation.model_dump(mode="json"))
     trace=[dict(node="assumptions",items=[a.model_dump(mode="json") for a in result.assumptions]),dict(node="limitations",items=result.limitations)]
     return queue(request,config,WHAT_IF,f"{chosen.key}:{result.fingerprint}",evidence,action,trace,"what_if_submitted",
@@ -255,7 +270,7 @@ def submit_plan(body: PlanSubmission, request: Request):
         raise HTTPException(409,"This plan has no action to review.")
     trace=[dict(node=k,items=[x.model_dump(mode="json") for x in v]) for k,v in
            (("conflicts",state["conflicts"].values()),("revisions",state["revisions"]),("evidence",state["evidence"]))]
-    return queue(request,config,PLAN,plan.fingerprint,dict(work=body.work.model_dump(),plan=plan.model_dump()),describe(plan),trace,
+    return queue(request,config,PLAN,plan.fingerprint,dict(method=METHOD,work=body.work.model_dump(),plan=plan.model_dump()),describe(plan),trace,
                  "plan_submitted",plan=plan.key,feasibility=plan.feasibility)
 
 @router.post("/run")
@@ -300,9 +315,10 @@ def review(pid: int, body: Review, request: Request):
         raise HTTPException(409,"Proposal is no longer pending.")
     if body.decision=="approved" and row["kind"]==PLAN:
         stored=row["evidence"]
-        recompute(request,Work.model_validate(stored["work"]),stored["plan"]["key"],stored["plan"]["fingerprint"])
+        recompute(request,Work.model_validate(stored["work"]),stored["plan"]["key"],stored["plan"]["fingerprint"],stored.get("method",1))
     elif body.decision=="approved" and row["kind"]==WHAT_IF:
-        repeat_analysis(request,Question.model_validate(row["evidence"]["question"]),row["evidence"]["fingerprint"])
+        stored=row["evidence"]
+        repeat_analysis(request,stored_question(stored["question"]),stored["fingerprint"],stored)
     elif body.decision=="approved":
         with snapshot(request.app.state.db,s.restaurant_id) as scope:
             current=detect(scope.conn,config).get((row["kind"],row["resource"]))

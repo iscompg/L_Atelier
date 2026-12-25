@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.engine import Connection
 
 from app import analytics_service as reports
+from app.llm.planning import read_records, replenishments, work_item
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
@@ -49,7 +50,8 @@ class Shortage(BaseModel):
     unit: str
     quantity: Decimal
     reorder_level: Decimal
-    reorder_quantity: Decimal
+    reorder_quantity: Decimal  # only up to the reorder level
+    order_quantity: Decimal | None = None  # also covers pending orders; the amount plans and answers use
 
 
 class Station(BaseModel):
@@ -117,8 +119,10 @@ def categories(db: DB, dates: Dates) -> list[Category]:
 
 
 @router.get("/operations/shortages")
-def shortages(db: DB) -> list[Shortage]:
-    return reports.shortages(db)
+def shortages(db: DB, request: Request) -> list[Shortage]:
+    records = read_records(db, request.state.restaurant_id)
+    amounts = replenishments(records, [work_item(records, str(o), str(o), lines) for o, lines in records["pending"].items()])
+    return [{**r, "order_quantity": amounts.get(r["ingredient"])} for r in reports.shortages(db)]
 
 
 @router.get("/operations/kitchen")

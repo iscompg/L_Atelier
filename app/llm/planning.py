@@ -204,8 +204,26 @@ def blockers(records, items, chosen, item, protect=False):
     return stations, [g for g, each in item.uses.items() if used[g] + each * rest > stock[g]]
 
 
-def replenishments(records, items, chosen, protect=False):
-    """Amount that restores each reorder level after the chosen work and the work waiting for that ingredient."""
+METHOD = 2  # stored with a submitted suggestion; 1 (or nothing stored) means it was worked out with `earlier_replenishments`
+
+
+def to_order(on_hand, level, needed):
+    """The one amount to order, everywhere: it covers all open work and leaves the reorder level in stock."""
+    return max(level + needed - on_hand, Decimal(0))
+
+
+def replenishments(records, items, chosen=None, protect=False):
+    """What to order for each ingredient. It covers every item, started now or later, so it is the same in every candidate plan."""
+    needed = defaultdict(Decimal)
+    for item in items:
+        for g, each in item.uses.items():
+            needed[g] += each * item.quantity
+    amounts = {g: to_order(on_hand, level, needed[g]) for g, (on_hand, level, _) in records["stock"].items()}
+    return {g: amount for g, amount in amounts.items() if amount}
+
+
+def earlier_replenishments(records, items, chosen, protect=False):
+    """The rule before v0.14.0: open work counted only when it was chosen or waited for that ingredient. Kept to check suggestions submitted then."""
     _, used = usage(items, chosen)
     waiting = defaultdict(Decimal)
     for item in items:
@@ -252,8 +270,8 @@ def feasibility(checks):
     return "infeasible" if "violated" in hard else "unknown" if "unknown" in hard else "feasible"
 
 
-def build_plan(records, items, chosen, key, description, unknowns=(), silent=(), protect=False):
-    needed = replenishments(records, items, chosen, protect)
+def build_plan(records, items, chosen, key, description, unknowns=(), silent=(), protect=False, amounts=replenishments):
+    needed = amounts(records, items, chosen, protect)
     checks = validate(records, items, chosen, needed, silent)
     deferred = []
     for item in items:

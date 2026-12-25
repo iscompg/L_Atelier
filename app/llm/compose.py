@@ -70,7 +70,8 @@ def refusal(message):
 
 # Where the records behind a missing piece can be added, for the first missing piece that has one.
 PROVIDE = [
-    (re.compile(r"^(?:sales records|demand records|a forecast for the|revenue expectations)"), f"Past sales can be imported under {DATA}; Expected Sales needs a long run of them, up to recent days."),
+    (re.compile(r"^(?:sales records|demand records)"), f"Past sales can be imported under {DATA}."),
+    (re.compile(r"^(?:a forecast for the dates|revenue expectations)"), f"Past sales can be imported under {DATA}; Expected Sales needs a long run of them, up to recent days."),
     (re.compile(r"^(?:a stock record for|a record of|inventory records)"), f"To track an ingredient, add it to your stock list under {DATA}."),
     (re.compile(r"^a recorded shift"), f"Shifts cannot be entered in L'Atelier yet; who is available comes from the staff list under {DATA}."),
     (re.compile(r"^staff records"), f"You can import your staff list under {DATA}."),
@@ -100,6 +101,7 @@ def shape(text, level):
     hidden = {"detailed": "", "standard": MORE, "brief": MORE + EXTRA}[level]
     out = re.sub(f"[{hidden}][^{END}]*{END}", "", text) if hidden else text
     out = re.sub(f"[{MORE}{EXTRA}{END}]", "", out)
+    out = re.sub(r"\n +(?=\w)", "\n", out)
     return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", re.sub(r"(?<=\S) {2,}", " ", out))).strip()
 
 
@@ -109,7 +111,10 @@ def day(value):
 
 
 def span(start, end):
-    return day(start) if start == end else f"{day(start)} to {day(end)}"
+    a, b = (date.fromisoformat(x) if isinstance(x, str) else x for x in (start, end))
+    if a == b:
+        return day(a)
+    return f"{a.day if (a.year, a.month) == (b.year, b.month) else f'{a.day} {a:%B}' if a.year == b.year else day(a)} to {day(b)}"
 
 
 def month(value):
@@ -152,6 +157,11 @@ class View:
         rows = [f for f in self.all("stock", names) if f.values["low"]]
         return sorted(rows, key=lambda f: f.values["quantity"] / f.values["level"] if f.values["level"] else 1)
 
+    def buy(self, names=None):
+        """What to order: ingredients below their reorder level, or that open orders would take below it."""
+        rows = [f for f in self.all("stock", names) if f.values["order"]]
+        return sorted(rows, key=lambda f: (not self.lacking(f.subject), f.values["quantity"] / f.values["level"] if f.values["level"] else 1))
+
     def lacking(self, name):
         """Pending orders need more of this ingredient than there is."""
         return any(f.values["short"] for f in self.all("stock_need", [name]))
@@ -161,6 +171,16 @@ class View:
 
 def have(f):
     return f"{num(f.values['quantity'])} {f.values['unit']}"
+
+
+def amount(f):
+    return f"{num(f.values['order'])} {f.values['unit']}"
+
+
+def after_orders(f, v):
+    """Why this amount: what is left, what open orders take, and the level to keep."""
+    need = v.one("stock_need", [f.subject])
+    return f"{have(f)} left" + (f", open orders need {num(need.values['needed'])} {need.values['unit']}" if need else "") + f", reorder level {num(f.values['level'])} {f.values['unit']}"
 
 
 def low_line(f, v):
@@ -187,7 +207,7 @@ def stock_level(ask, v):
         text.append(f"You have {have(f)} of {f.subject}, {place} the reorder level of {num(f.values['level'])} {f.values['unit']}.")
     for f in v.all("stock_need", ask.records.ingredients):
         text.append(f"Pending orders need {num(f.values['needed'])} {f.values['unit']} of {f.subject}{', more than you have' if f.values['short'] else ''}.")
-    if ask.detail.get("enough"):  # "is that enough?": the verdict first, in one sentence per ingredient
+    if ask.detail.get("enough") or re.search(r"\benough\b", ask.text, re.I):  # "is that enough?": the verdict first, in one sentence per ingredient
         text = []
         for f in v.all("stock", ask.records.ingredients):
             need, level = v.one("stock_need", [f.subject]), f"{num(f.values['level'])} {f.values['unit']}"
@@ -200,31 +220,33 @@ def stock_level(ask, v):
 
 
 def reorder(ask, v):
-    names, low = ask.records.ingredients, v.low(ask.records.ingredients)
+    names, low = ask.records.ingredients, v.buy(ask.records.ingredients)
     if not v.all("stock", names):
         return ""
     if not low:
         who = f"{join(names)} {'does' if len(names) == 1 else 'do'} not need reordering" if names else "Nothing needs reordering"
         return who + ": stock is at or above the reorder level."
-    low.sort(key=lambda f: not v.lacking(f.subject))  # what pending orders lack comes first; the sort is stable
     lines, sources = [], [v.one("supplier", [f.subject]) for f in low]
     same = len(low) > 1 and all(sources) and len({(s.values["supplier"], s.values["lead"]) for s in sources}) == 1  # say a shared supplier once
     for f, s in zip(low, sources):
-        lines.append(f"**{f.subject}**: {num(f.values['gap'])} {f.values['unit']} to get back to the reorder level of {num(f.values['level'])} "
-                     f"{f.values['unit']} ({have(f)} left)." + (f" {s.values['supplier']} delivers in {s.values['lead']}." if s and not same else ""))
+        lines.append(f"**{f.subject}**: order {amount(f)} ({after_orders(f, v)})." + (f" {s.values['supplier']} delivers in {s.values['lead']}." if s and not same else ""))
     first = low[0]
     why = ("pending orders need more than you have" if v.lacking(first.subject) else "it has run out" if not first.values["quantity"]
-           else "it is furthest below its reorder level")
+           else "it is furthest below its reorder level" if first.values["low"] else "open orders would take it below its reorder level")
     head = f"Start with {first.subject}: {why}." if len(low) > 1 else f"{first.subject} needs reordering."
     if ask.detail.get("why"):
         head = ("Below the reorder level, an ingredient can run out before the next delivery arrives, and dishes that need it "
                 "would have to come off the menu. " + head)
     shared = f"\nAll from {sources[0].values['supplier']}, which delivers in {sources[0].values['lead']}." if same else ""
-    return head + "\n" + bullets(lines) + shared + "\n\nThese amounts only restore the reorder levels; they do not allow for future demand."
+    return head + "\n" + bullets(lines) + shared + "\n\nThese amounts cover open orders and restore the reorder levels; they do not allow for new orders."
 
 
 def suppliers(ask, v):
     rows = v.all("supplier", ask.records.ingredients)
+    if rows and re.search(r"\bwhen\b|\b(?:arriv\w*|coming|get here)\b", ask.text, re.I):  # what was ordered is not recorded, only how long a supplier takes
+        return "Orders you place with suppliers are not recorded, so I can't see an arrival date. " + " ".join(f"{f.values['supplier']} usually delivers {f.subject} {f.values['lead']} after you order." for f in rows)
+    if not rows and ask.records.ingredients:
+        return f"No supplier is recorded for {join(ask.records.ingredients)}."
     if len(rows) == 1:
         return f"{rows[0].values['supplier']} supplies {rows[0].subject} with a lead time of {rows[0].values['lead']}."
     return bullets(f"**{f.subject}**: {f.values['supplier']}, {f.values['lead']} lead time." for f in rows)
@@ -240,6 +262,9 @@ def recipes(ask, v):
         can, prep = v.one("portions", [f.subject]), v.one("preparation", [f.subject])
         uses = f"One portion of {f.subject} uses {f.values['uses']}."
         cover = f"Current stock covers {count(can.values['portions'], 'portion')} of {f.subject}; {can.values['limit']} runs out first." if can else ""
+        wanted = re.search(r"\b(\d{1,4})\b", ask.text)
+        if portions and can and wanted and re.search(r"\b(?:can|enough|do)\b", ask.text, re.I):
+            cover = f"{'Yes' if can.values['portions'] >= int(wanted.group(1)) else 'No'}. {cover}"
         if time and prep:
             lines.append(f"{f.subject} has a recorded preparation time of {num(prep.values['minutes'])} minutes.")
         else:
@@ -289,6 +314,10 @@ def waiting(v):
 
 def station_load(ask, v):
     slots, rows = v.one("slots"), v.all("station", ask.records.stations)
+    if ask.records.stations and len(rows) == 1 and re.search(r"\b(?:busy|full|free)\b", ask.text, re.I):
+        f = rows[0].values
+        yes = not f["free"] if re.search(r"\b(?:busy|full)\b", ask.text, re.I) else f["free"]
+        return f"{'Yes' if yes else 'No'}. {rows[0].subject} is using {num(f['used'])} of its {count(f['capacity'], 'slot')}."
     if ask.records.stations:
         return " ".join(f"{f.subject} has {count(f.values['free'], 'free slot')}: {num(f.values['used'])} of {num(f.values['capacity'])} in use." for f in rows)
     if not slots:
@@ -310,6 +339,8 @@ def station_load(ask, v):
 
 def pending(v):
     o = v.one("orders").values
+    if not o["pending"] and not o["preparing"]:
+        return "No orders are open right now."
     return f"{count(o['pending'], 'order')} {'is' if o['pending'] == 1 else 'are'} pending and {num(o['preparing'])} {'is' if o['preparing'] == 1 else 'are'} being prepared."
 
 
@@ -317,6 +348,8 @@ def order_queue(ask, v):
     if not v.one("orders"):
         return ""
     o, text, held = v.one("orders").values, pending(v), waiting(v)
+    if re.search(r"\b(?:how long|oldest|longest)\b", ask.text, re.I) and o["pending"] and v.one("oldest"):
+        return f"{longest(v)} {text}"
     if re.search(r"\b(?:completed?|done|finished|cancel\w*|status|all)\b", ask.text, re.I):
         text += f" {num(o['completed'])} completed, {num(o['cancelled'])} cancelled."
     return text + (f" {num(len(held))} of the pending orders cannot start yet:\n" + bullets(held) if held else "")
@@ -327,7 +360,7 @@ def longest(v):
     if not f:
         return ""
     if f.values["minutes"] >= 1440:  # an order open for a day or more is usually one that nobody closed
-        return f"Order {f.subject} has been open since {f.values['since']}. If it is no longer needed, close it on the Orders page."
+        return f"Order {f.subject} has been open for {f.values['long']}, since {f.values['since']}. If it is no longer needed, close it on the Orders page."
     return f"Order {f.subject} has waited the longest: {f.values['long']}, since {f.values['since']}."
 
 
@@ -354,7 +387,11 @@ def blocked_orders(ask, v):
 
 
 def gaps_in_cover(v):
-    return [f"{f.subject}: {num(f.values['available'])} available, minimum {num(f.values['minimum'])}" for f in v.all("minimum") if not f.values["met"]]
+    """For example "only 2 of the 3 waiters you need are available", with the minimum the owner set."""
+    def line(f):
+        have, need = f.values["available"], f.values["minimum"]
+        return f"only {num(have)} of the {count(need, f.subject)} you need {'is' if have == 1 else 'are'} available" if have else f"no {f.subject} is available, and you need {num(need)}"
+    return [line(f) for f in v.all("minimum") if not f.values["met"]]
 
 
 def order_plan(ask, v):
@@ -366,7 +403,7 @@ def order_plan(ask, v):
     if not listed:
         head = "No pending order can start with the current stock and free slots."
     elif short:
-        head = f"Arrange cover first: staffing is below the configured minimum ({'; '.join(short)}). Stock and free slots would then allow {orders} to start."
+        head = f"Arrange cover first: {'; '.join(short)}. Stock and free slots would then allow {orders} to start."
     else:
         head = f"Start {orders}{', oldest first' if len(listed) > 1 else ''}. Stock and free slots cover {'them' if len(listed) > 1 else 'it'}."
     return (head + ("\nThese have to wait:\n" + bullets(held) if held else "")
@@ -374,6 +411,10 @@ def order_plan(ask, v):
 
 
 # Staff
+
+def opening_hours(ask, v):
+    return f"Your opening hours are {v.one('hours').values['hours']}, from your restaurant profile." if v.one("hours") else "No opening hours are recorded in your restaurant profile yet."
+
 
 def wants_shift(ask):
     return bool(ask.when or re.search(r"\b(?:shifts?|rota|rosters?|rostered|schedul\w*|working)\b", ask.text, re.I))
@@ -398,10 +439,12 @@ def staffing(ask, v):
     cover += f" {'is' if len(roles) == 1 and roles[0].values['available'] == 1 else 'are'} marked available."
     if re.search(r"\b(?:enough|sufficient|short\w*|under\w*|cover\w*|gaps?|minimum|need)\b", ask.text, re.I):
         met = join(f"{f.subject} {num(f.values['minimum'])}" for f in minimums)
-        text = (f"No. {upper('; '.join(short))}. " if short else f"Yes, the minimum you set is met ({met}). " if minimums
-                else "I can't say whether that is enough, because no staffing minimum is configured. You can set one on the Alerts & Approvals page. ") + cover
+        lacking = re.search(r"\b(?:more|extra|another|additional|short\w*|under\w*|gaps?)\b", ask.text, re.I) and not re.search(r"\b(?:enough|sufficient)\b", ask.text, re.I)  # "Do I need more waiters?" is a yes when there are too few
+        by = ", going by who is available now" if ask.when and ask.when.direction == "future" else ""
+        text = (f"{'Yes' if lacking else 'No'}{by}. {upper('; '.join(short))}. " if short else f"{'No' if lacking else 'Yes'}{by}. The minimum you set is met ({met}). " if minimums
+                else "I can't say whether that is enough, because you have not set how many staff each role needs. You can set it on the Alerts & Approvals page. ") + cover
     else:
-        text = cover + (f" That is below the configured minimum ({'; '.join(short)})." if short else "")
+        text = cover + (f" {upper('; '.join(short))}." if short else "")
     shifts, none = v.all("shift", ask.records.roles), v.one("no_shift")
     if none and wants_shift(ask):
         last = f"; the last recorded shift ended on {day(none.values['last'])}" if none.values["last"] else ""
@@ -419,8 +462,8 @@ def concerns(v):
     for f in v.low():
         (stop if not f.values["quantity"] or v.lacking(f.subject) else check).append(low_line(f, v))
     stop += waiting(v)
-    stop += [f"**Staffing** is below the configured minimum. {upper(x)}." for x in gaps_in_cover(v)]
-    check += [f"**Staffing**: no {f.subject} is marked available." for f in v.all("role") if not f.values["available"] and not v.all("minimum", [f.subject])]
+    stop += [f"**Team**: {x}." for x in gaps_in_cover(v)]
+    check += [f"**Team**: no {f.subject} is marked available." for f in v.all("role") if not f.values["available"] and not v.all("minimum", [f.subject])]
     named = {f.values["resource"] for f in v.all("blocked") if f.values["reason"] == "station_full"}
     if full := [f.subject for f in v.all("station") if not f.values["free"] and f.subject not in named]:  # a full station that holds up an order is already said
         check.append(f"**Kitchen**: {join(full)} {'is' if len(full) == 1 else 'are'} full.")
@@ -431,17 +474,18 @@ def good_news(v):
     out, slots, roles = [], v.one("slots"), v.all("role")
     if slots and slots.values["free"]:
         out.append(f"Kitchen: {num(slots.values['free'])} of {num(slots.values['total'])} slots are free.")
-    if v.one("orders") and not waiting(v):
+    if v.one("orders") and v.one("orders").values["pending"] and not waiting(v):
         out.append(f"Orders: {pending(v)} None is blocked.")
-    if on := [f for f in roles if f.values["available"] and not any(x.startswith(f.subject + ":") for x in gaps_in_cover(v))]:
-        out.append("Staff: " + join(f"{num(f.values['available'])} of {count(f.values['total'], f.subject)}" for f in on) + " available.")
+    gaps = {f.subject for f in v.all("minimum") if not f.values["met"]}
+    if on := [f for f in roles if f.values["available"] and f.subject not in gaps]:
+        out.append("Team: " + join(f"{num(f.values['available'])} of {count(f.values['total'], f.subject)}" for f in on) + " available.")
     if v.all("stock") and not v.low():
         out.append("Stock: every ingredient is at or above its reorder level.")
     return out
 
 
 def setup(v):
-    out = ["No staffing minimum is configured, so cover cannot be judged."] if v.one("no_minimum") else []
+    out = ["You have not set how many staff each role needs, so I can't judge cover."] if v.one("no_minimum") else []
     if f := v.one("no_shift"):
         out.append(f"No shift is recorded for {span(f.values['day'], f.values['end'])}.")
     return out
@@ -456,7 +500,7 @@ def readiness(ask, v):
     else:
         head = "Yes, as far as the records show: nothing blocks service."
     good = good_news(v)
-    return "\n\n".join([head, *(["In order:\n" + bullets(good)] if good else []), "Not known:\n" + bullets([*setup(v), "How many guests or orders to expect."])])
+    return "\n\n".join([head, *(["Already fine:\n" + bullets(good)] if good else []), "Not known:\n" + bullets([*setup(v), "How many guests or orders to expect."])])
 
 
 def improve(ask, v):
@@ -464,8 +508,8 @@ def improve(ask, v):
     ranked = [*stop, *check]
     if ranked:
         text = f"{count(len(ranked), 'point')} to deal with, most urgent first:\n" + "\n".join(f"{i}. {x}" for i, x in enumerate(ranked, 1))
-        if low := v.low():
-            text += "\n\nReordering " + join(f"{num(f.values['gap'])} {f.values['unit']} of {f.subject}" for f in low) + " would restore the reorder levels."
+        if low := v.buy():
+            text += "\n\nOrdering " + join(f"{amount(f)} of {f.subject}" for f in low) + " would cover open orders and restore the reorder levels."
     else:
         text = "Nothing in the current records needs fixing: no ingredient is low, no order is blocked and no station is full."
     unknown = setup(v)
@@ -473,7 +517,7 @@ def improve(ask, v):
 
 
 def delay(ask, v):
-    lines, slots = [*waiting(v), *(f"**Staffing** is below the configured minimum. {upper(x)}." for x in gaps_in_cover(v))], v.one("slots")
+    lines, slots = [*waiting(v), *(f"**Team**: {x}." for x in gaps_in_cover(v))], v.one("slots")
     if lines:
         since = longest(v)
         return (f"{count(len(lines), 'thing')} {'is' if len(lines) == 1 else 'are'} holding orders up:\n" + bullets(lines) + (f"\n\n{since}" if since else "")
@@ -504,8 +548,8 @@ def prepare(ask, v):
         return ""
     target, low, lines = ask.when, v.low(), []
     label = f"{target.label}{f' ({day(target.start)})' if target.start and target.start == target.end and target.label in ('tomorrow', 'today', 'the day after tomorrow') or target.label.endswith('day') and target.start else ''}" if target else "the next service"
-    if low:
-        lines.append("**Buy first**: " + join(f"{num(f.values['gap'])} {f.values['unit']} of {f.subject}" for f in low) + " to get back to the reorder level.")
+    if buy := v.buy():
+        lines.append("**Buy first**: " + join(f"{amount(f)} of {f.subject}" for f in buy) + ". That covers open orders and restores the reorder level.")
     if dishes := v.all("portions"):
         lines.append("**Stock covers**: " + join(f"{num(f.values['portions'])} {f.subject}" for f in dishes) + ". Each dish is counted on its own, so shared ingredients run out sooner.")
     if v.one("orders") and (v.one("orders").values["pending"] or v.one("orders").values["preparing"]):
@@ -514,7 +558,7 @@ def prepare(ask, v):
     if rows:
         lines.append("**Expected demand**: " + join(f"about {num(f.values['units'])} units on {day(f.subject)}" for f in rows) + ", from past sales. That is a total, not a number for each dish.")
     elif none:
-        why = f"sales records end on {day(none.values['last'])}" if none.values.get("last") else "there are not enough sales records"
+        why = f"sales records end on {day(none.values['last'])}" if none.values["reason"] == "stale" else "there are not enough sales records"
         lines.append(f"**Expected demand**: not known, because {why}. Prepare about what you usually sell, in smaller batches.")
     shifts, roles = v.all("shift"), v.all("role")
     if shifts and target:
@@ -522,7 +566,7 @@ def prepare(ask, v):
     elif roles:
         lines.append("**Team**: " + join(f"{num(f.values['available'])} of {count(f.values['total'], f.subject)}" for f in roles) + " are marked available now"
                      + (f"; no shift is recorded for {span(target.start, target.end)}." if target and target.start and v.one("no_shift") else "."))
-    head = f"For {label}, start with stock: {join(f.subject for f in low)} {'is' if len(low) == 1 else 'are'} low." if low else f"For {label}, stock is in good shape: nothing is below its reorder level."
+    head = f"For {label}, start with stock: {join(f.subject for f in low)} {'is' if len(low) == 1 else 'are'} low." if low else f"For {label}, start with stock: open orders would take {join(f.subject for f in buy)} below the reorder level." if buy else f"For {label}, stock is in good shape: nothing is below its reorder level."
     return head + "\n" + bullets(lines)
 
 
@@ -542,6 +586,8 @@ def sales_today(ask, v):
     if past and (t := v.one("no_today")):
         return f"No orders were taken in L'Atelier on {day(t.values['day'])}."
     if t := v.one("today"):
+        if re.search(r"\b(?:complet\w*|finish\w*)\b", ask.text, re.I):
+            return f"{upper(count(t.values['done'], 'order'))} finished today, {day(t.values['day'])}, out of {num(t.values['orders'])} taken."
         return f"Today, {day(t.values['day'])}, you have taken {taken(t)} The value uses the price saved with each order."
     if t := v.one("no_today"):
         return f"No orders have been taken today, {day(t.values['day'])}." + (f" The last order was on {day(t.values['last'])}." if t.values["last"] else "")
@@ -560,19 +606,30 @@ def nothing_recorded(f, v):
     return text + (f" The latest recorded month, {month.subject}, had {totals(month)}." if month else "")
 
 
+def no_sales(v):
+    if t := v.one("taken"):
+        p = t.values
+        if not p["orders"]:
+            return f"{upper(t.subject)}: no orders were taken in L'Atelier, and no sales from before L'Atelier have been imported."
+        return (f"{'So far' if t.subject == 'all records' else upper(t.subject)}, you took {count(p['orders'], 'order')} in L'Atelier, worth INR {num(p['value'])}; {num(p['done'])} finished. "
+                "No sales from before L'Atelier have been imported.")
+    return NO_SALES if v.one("no_sales") else ""
+
+
 def sales_history(ask, v):
     if v.one("no_sales"):
-        return NO_SALES
+        return no_sales(v)
     labels = [w.label for w in (ask.compare or ([ask.when] if ask.when else []))] or ["all records"]
     found, empty = v.all("period", labels), v.all("no_period", labels)
     if len(found) > 1:
         change = v.one("comparison")
         return (change.values["text"] + "\n" if change else "") + bullets(
-            [f"**{f.subject}**: {totals(f, ask.metrics)}." for f in found] + [nothing_recorded(f, v) for f in empty])
+            [f"**{upper(f.subject)}**: {totals(f, ask.metrics)}." for f in found] + [nothing_recorded(f, v) for f in empty])
     text = []
     for f in found:
-        where = "Across all records" if f.subject == "all records" else f"In {f.subject}" if re.search(r"20\d\d$", f.subject) else upper(f.subject)
-        text.append(f"{where}{'' if where.startswith(('In', 'Across')) else ','} you had {totals(f, ask.metrics)} ({span(f.values['start'], f.values['end'])}).")
+        dates = span(f.values["start"], f.values["end"])
+        where = "Across all records" if f.subject == "all records" else f"On {f.subject}" if f.subject == dates else f"In {f.subject}" if re.search(r"20\d\d$", f.subject) else upper(f.subject)
+        text.append(f"{where}{'' if where.startswith(('In', 'On', 'Across')) else ','} you had {totals(f, ask.metrics)}{'' if f.subject == dates else f' ({dates})'}.")
         if f.values["partial"]:
             text.append(f"The records run from {span(f.values['first'], f.values['last'])}, so this covers only part of the period.")
     return " ".join([*text, *(nothing_recorded(f, v) for f in empty)])
@@ -595,7 +652,7 @@ def sales_trend(ask, v):
         return weekdays(ask, v, days)
     rows = v.all("trend")
     if not rows:
-        return NO_SALES if v.one("no_sales") else ""
+        return ("There are not enough sales on record to tell which day is busiest. " if ask.detail.get("period") == "weekday" and v.one("no_sales") else "") + no_sales(v)
     metric = "units" if "units" in ask.metrics else "transactions" if "transactions" in ask.metrics else "revenue"
     period = rows[0].values["period"]
 
@@ -605,19 +662,21 @@ def sales_trend(ask, v):
 
     def value(f):
         return f"INR {num(f.values['revenue'])}" if metric == "revenue" else f"{num(f.values[metric])} {metric}"
-    best, worst, last = max(rows, key=lambda f: f.values[metric]), min(rows, key=lambda f: f.values[metric]), rows[-1]
+    whole, last = [f for f in rows if not f.values["partial"]] or rows, rows[-1]  # a running month is neither the best nor the worst
+    best, worst = max(whole, key=lambda f: f.values[metric]), min(whole, key=lambda f: f.values[metric])
     strong, weak = f"{name(best)} with {value(best)}", f"{name(worst)} with {value(worst)}"
     if LOWEST.search(ask.text):
         text = f"The weakest {period} on record was {weak}. The strongest was {strong}."
     elif BEST.search(ask.text):
         text = f"The strongest {period} on record was {strong}. The weakest was {weak}."
     else:
-        text = f"The latest recorded {period}, {name(last)}, had {totals(last)}."
+        text = f"The latest recorded {period}, {name(last)}, had {totals(last)}{' so far, up to ' + day(last.values['until']) if last.values['partial'] else ''}."
         if change := v.one("trend_change"):
             c = change.values["change"]
-            text += f" Revenue was {num(abs(c))}% {'higher' if c > 0 else 'lower'} than the {period} before." if c else f" Revenue matched the {period} before."
-        text += f" The strongest {period} was {strong}; the weakest was {weak}."
-    return text + "\n" + bullets(f"{upper(name(f))}: {totals(f)}." for f in rows)
+            which = f"Revenue{' in ' + name(change) if change.subject != last.subject else ''}"
+            text += f" {which} was {num(abs(c))}% {'higher' if c > 0 else 'lower'} than the {period} before." if c else f" {which} matched the {period} before."
+        text += f" The strongest full {period} was {strong}; the weakest was {weak}." if len(whole) > 1 else ""
+    return text + "\n" + bullets(f"{upper(name(f))}: {totals(f)}{' (not a full ' + period + ')' if f.values['partial'] else ''}." for f in rows)
 
 
 def top_items(ask, v):
@@ -652,7 +711,7 @@ def sales_forecast(ask, v):
         text.append(f"I can't forecast {item + ' sales' if item else 'sales'} for {ask.when.label if ask.when else 'the coming days'}.")
         text.append(f"The sales records end on {day(p['last'])}, {num(p['age'])} day{'' if p['age'] == 1 else 's'} ago, and a forecast reaches at most 7 days past the last record."
                     if p["reason"] == "stale" else p["text"])
-        if basis := v.one("forecast_basis"):
+        if (basis := v.one("forecast_basis")) and p["reason"] == "stale":
             text.append(f"There are records for {num(basis.values['dates'])} dates, {span(basis.values['first'], basis.values['last'])}.")
     elif rows:
         first, last, total = rows[0], rows[-1], v.one("forecast_total")
@@ -742,12 +801,12 @@ def unsupported(ask, v):
 
 
 WRITERS = {f.__name__: f for f in (shortages, stock_level, reorder, suppliers, recipes, station_load, order_queue, blocked_orders, order_plan, staffing,
-                                   readiness, prepare, waste, sales_today, improve, delay, overview, sales_history, sales_trend, top_items, sales_forecast, what_if, knowledge, unsupported)}
+                                   readiness, prepare, waste, sales_today, improve, delay, overview, sales_history, sales_trend, top_items, sales_forecast, what_if, knowledge, unsupported, opening_hours)}
 TITLES = {"shortages": "Stock shortages", "stock_level": "Stock", "reorder": "Reordering", "suppliers": "Suppliers", "recipes": "Recipes",
           "station_load": "Kitchen capacity", "order_queue": "Orders", "blocked_orders": "Blocked orders", "order_plan": "What to start", "staffing": "Staff",
           "readiness": "Readiness", "prepare": "What to prepare", "waste": "Waste", "sales_today": "Orders taken", "improve": "What to fix first", "delay": "Delays", "overview": "Overview", "sales_history": "Sales",
           "sales_trend": "Sales trend", "top_items": "Products", "sales_forecast": "Expected sales", "what_if": "Simulation", "knowledge": "Documents",
-          "unsupported": "Not available", "help": "Help"}
+          "unsupported": "Not available", "opening_hours": "Opening hours", "help": "Help"}
 # Gaps that the writers above do not explain themselves.
 UNSAID = ("sales by", "the reason", "advice", "a check for", "a sales forecast for each", "past", "future", "a record of", "figures for")
 
@@ -755,13 +814,17 @@ UNSAID = ("sales by", "the reason", "advice", "a check for", "a sales forecast f
 def write(ask, facts, missing, reason=""):
     """Text for one part of the question. `missing` lists what it could not cover."""
     if ask.topic == "help":
-        return IMPORTING if IMPORT_HOW.search(ask.text) else HELLO
+        return IMPORTING if IMPORT_HOW.search(ask.text) else "You're welcome. Ask me anything else about your restaurant." if re.match(r"\W*thank", ask.text, re.I) else HELLO
+    if ask.topic == "recipes" and (none := [m.removeprefix("a recipe for ") for m in ask.gaps if m.startswith("a recipe for")]):
+        return f"{upper(join(none))} is not on your menu." + (f" It has {join(f.subject for f in facts if f.kind == 'recipe')}." if any(f.kind == "recipe" for f in facts) else "")
     if ask.topic in ("sales_history", "sales_trend", "top_items", "sales_forecast") and ask.records.dishes:
         return f"The sales history does not cover {join(ask.records.dishes)}. It was recorded for other products."
     if unknown := [m for m in ask.gaps if m.startswith("a stock record")]:
         names = [f.subject for f in facts if f.kind == "stock"]
         return f"There is no {join(x.removeprefix('a ') for x in unknown)}." + (f" The recorded ingredients are {join(names)}." if names else "")
     text = (reason if reason and ask.topic != "what_if" else WRITERS[ask.topic](ask, View(facts, reason))).strip()
+    if not text and ask.topic in ("suppliers", "stock_level", "reorder") and not ask.records.ingredients:
+        return "I have no record of that ingredient. The Inventory page lists the ones that are recorded."
     if not text:
         return f"I found no {join(missing) or 'matching record'}.".replace("no a ", "no ")
     rest = [m for m in missing if m.startswith(UNSAID)]
@@ -782,8 +845,18 @@ def comparison(facts, ask):
     gap = high.values[metric] - low.values[metric]
     if not gap or not low.values[metric]:
         return None
+    if running := next((f for f in found if f.subject.startswith("this ")), None):  # a part of a month against a whole one: compare the days
+        whole = next(f for f in found if f is not running)
+
+        def a_day(f):
+            days = (min(date.fromisoformat(f.values["end"]), date.fromisoformat(f.values["last"])) - date.fromisoformat(f.values["start"])).days + 1
+            return f.values[metric] / max(days, 1)
+        a, b, unit = a_day(running), a_day(whole), "INR " if metric == "revenue" else ""
+        until = day(min(running.values["end"], running.values["last"]))
+        return (f"{upper(running.subject)} is not finished (records up to {until}), so compare an average day: {unit}{num(round(a))}{'' if unit else ' ' + metric} now, "
+                f"{unit}{num(round(b))} {whole.subject} ({num(round(abs(a - b) / b * 100, 1))}% {'higher' if a > b else 'lower'}).")
     amount = f"INR {num(gap)} more revenue" if metric == "revenue" else f"{num(gap)} more {metric}"
-    return f"{high.subject} was stronger: {amount} than {low.subject} ({num(round(100 * gap / low.values[metric], 1))}% higher)."
+    return f"{upper(high.subject)} was stronger: {amount} than {low.subject} ({num(round(100 * gap / low.values[metric], 1))}% higher)."
 
 
 _DATE = re.compile(r"\b(\d{4})-(\d\d)-(\d\d)\b")

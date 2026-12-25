@@ -124,7 +124,7 @@ class Analysis(BaseModel):
     elapsed_ms: float = 0
 
 
-def generate(snapshot, scenario, q):
+def generate(snapshot, scenario, q, amounts=replenishments):
     """Bounded alternatives: [(key, title, description, policy, scenario, needed resources)], and what was left out and why."""
     now, out, skipped = q.current_policy, [], []
 
@@ -138,7 +138,7 @@ def generate(snapshot, scenario, q):
     sim.reset()
     records, changes, needs = sim.records(), {}, []
 
-    gaps = replenishments(records, list(sim.waiting.values()), {})
+    gaps = amounts(records, list(sim.waiting.values()), {})
     timed = {g: a for g, a in gaps.items() if q.delivery_minutes is not None or records["lead"].get(g) is not None}
     for g in gaps.keys() - timed.keys():
         skipped.append(Skipped(title=f"Replenish {g}", reason="No supplier lead time is recorded and no delivery time was assumed."))
@@ -302,7 +302,7 @@ def below_minimum(snapshot):
     return {r: m for r, m in snapshot["minimums"].items() if snapshot["available"].get(r, m) < m}
 
 
-def analyse(snapshot, q, deadline=None):
+def analyse(snapshot, q, deadline=None, amounts=replenishments):
     """Simulate, filter, compare and recommend. The same snapshot and question always give the same analysis."""
     began, count = perf_counter(), 0
     if q.scenario.follow_shifts and q.scenario.start_at is None:
@@ -312,7 +312,7 @@ def analyse(snapshot, q, deadline=None):
         team = [f"{m} {r}{'' if m == 1 else 's'} instead of the {snapshot['available'][r]} available now" for r, m in short.items()]
         snapshot = {**snapshot, "available": {**snapshot["available"], **short}}
     scenario = apply_preset(snapshot, q.preset, q.scenario)
-    options, skipped = generate(snapshot, scenario, q)
+    options, skipped = generate(snapshot, scenario, q, amounts)
     seeds, random = plan_seeds(scenario, q.seeds), bool(scenario.arrivals_per_hour)
     results, candidates = {}, []
     for key, title, description, policy, changed, needs in options:
@@ -351,6 +351,23 @@ def analyse(snapshot, q, deadline=None):
                 recommendation=recommendation, reference=beside, stock=average_stock(results["no_change"], usual), simulations=count)
     mark = digest(Analysis(**body, fingerprint="").model_dump(mode="json"))
     return Analysis(**body, fingerprint=mark, elapsed_ms=round((perf_counter() - began) * 1000, 1))
+
+
+# A submitted suggestion stores what its reviewer sees: the records it used, no change, the alternative and the recommendation.
+# Approval repeats that content. Wording and fields added by a later version are not part of it.
+NUMBERS = ("key", "policy", "needs_resources", "feasibility", "summary", "differences")
+
+
+def reviewed(baseline, candidate, recommendation):
+    """The part of a stored or repeated analysis that a decision is about, without its wording."""
+    return [{k: c[k] for k in NUMBERS} for c in (baseline, candidate)], {k: v for k, v in recommendation.items() if k != "reason"}
+
+
+def stored_question(stored):
+    """A question as the version that stored it meant it. Before v0.14.0 an order rate of 0 meant "not given"."""
+    if "minimum_staff" not in stored and not stored.get("scenario", {}).get("arrivals_per_hour"):
+        stored = {**stored, "scenario": {**stored.get("scenario", {}), "arrivals_per_hour": None}}
+    return Question.model_validate(stored)
 
 
 # Reading a question. Rules take numbers and names from the user's words; the model may only pick a fixed scenario.

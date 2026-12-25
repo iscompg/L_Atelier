@@ -122,6 +122,8 @@ def reports(ask, department, today):
             chosen.append(("order_queue", {}))
         if ask.topic in ("delay", "readiness", "improve", "overview"):
             chosen.insert(0, ("stations", {}))
+    elif ask.topic == "opening_hours":
+        chosen = [("opening_hours", {})]
     elif department == "staff":
         chosen = [("staff_cover", dict(names=r.roles if ask.topic == "staffing" else [], day=when.start if when else None, end=when.end if when else None))]
     elif ask.topic == "sales_today":
@@ -151,7 +153,7 @@ NEEDS = {"stock_level": ("stock",), "shortages": ("stock_summary", "stock"), "re
          "station_load": ("station",), "order_queue": ("orders",), "blocked_orders": ("orders",), "order_plan": ("orders",), "staffing": ("role",),
          "sales_history": ("period", "no_period", "no_sales"), "sales_trend": ("trend", "weekday", "no_period", "no_sales"),
          "top_items": ("product", "no_period", "no_sales"), "sales_forecast": ("forecast", "no_forecast"), "knowledge": ("passage",), "what_if": ("simulation",),
-         "sales_today": ("today", "no_today"), "waste": ("waste", "no_waste"), "prepare": ("stock",)}
+         "sales_today": ("today", "no_today"), "waste": ("waste", "no_waste"), "prepare": ("stock",), "opening_hours": ("hours",)}
 PROOF = {"inventory": "stock", "kitchen": "orders", "staff": "role", "demand": "period"}  # what a department adds to a cross-department answer
 # Names each topic's reports can filter by; any other name in the question would otherwise be ignored without saying so.
 USES = {**{t: ("ingredients",) for t in ("stock_level", "shortages", "reorder", "suppliers")}, "recipes": ("dishes", "ingredients"), "station_load": ("stations",),
@@ -188,6 +190,8 @@ def judge(ask, facts, failed, inferred):
         # A cross-department answer still stands on its other records; only sales are missing from it.
         if ask.topic in ("readiness", "improve", "delay", "overview") and any(d != "demand" for d in found):
             missing.append("sales records")
+        elif "taken" in kinds and ask.topic in ("sales_history", "sales_trend"):  # answered from the orders taken in the app, and said so
+            missing.append("sales records from before L'Atelier")
         else:
             nothing = True
     if any(f.kind == "period" and f.values["partial"] for f in facts) and ask.when and history and ask.topic in SALES_TOPICS:
@@ -203,7 +207,7 @@ def judge(ask, facts, failed, inferred):
         missing.append("a recorded shift for that date")
     if ask.topic == "delay" and not kinds & {"blocked", "deferred"} and not any(f.kind == "minimum" and not f.values["met"] for f in facts):
         missing.append("a recorded cause")
-    if ask.when and ask.topic not in (*SALES_TOPICS, "sales_today", "waste", "prepare", "staffing", "what_if", "knowledge") and ask.when.direction != "now":
+    if ask.when and ask.topic not in (*SALES_TOPICS, "sales_today", "waste", "prepare", "staffing", "what_if", "knowledge", "opening_hours") and ask.when.direction != "now":
         missing.append(("past" if ask.when.direction == "past" else "future") + " figures, so these are the current records")
     if nothing:
         return "failed" if any(d in failed for d in needed) else "missing", missing

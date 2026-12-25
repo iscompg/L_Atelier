@@ -209,7 +209,7 @@ REGISTRY = {s.name: s for s in (
          "Use staff for headcount, availability, roles and shifts.", ("staff",), ("owner", "manager", "monitor"),
          r"\b(?:staff(?:ing)?|roster|shifts?|headcount|roles?|available|coverage|chefs?|waiters?|servers?|cooks?)\b",
          staff_findings, ("Availability is a snapshot flag; the agent cannot change rosters.",),
-         ("Payroll, wages and individual employee details are not available.",), reports=("staff_cover",)),
+         ("Payroll, wages and individual employee details are not available.",), reports=("staff_cover", "opening_hours")),
     spec("demand", "Demand Agent", "Describe historical sales demand by day, week or month.",
          "Use demand for trends over periods and sales for all-time totals or the top-selling item.", ("demand", "sales", "forecast"),
          ("owner", "manager"), r"\b(?:demand|trends?|sales|revenue|transactions?|units|busiest|period|daily|weekly|monthly|"
