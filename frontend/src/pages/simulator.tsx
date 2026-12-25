@@ -71,7 +71,7 @@ export default function Simulator() {
                   <li><strong>Stock:</strong> {low.length ? `${low.map((s) => String(s.ingredient)).join(", ")} below the reorder level.` : "nothing below the reorder level."}</li>
                   <li><strong>Team available:</strong> {snap.staffing.map((s) => `${plural(Number(s.available), String(s.role))}${s.minimum == null ? "" : ` (your minimum is ${String(s.minimum)})`}`).join(", ") || "not recorded"}.</li>
                 </ul>
-                {short.length > 0 && form.team === "now" && <Notice tone="warn" title="Your team is below the minimum you set">({short.map(readable).join("; ")}), so no order can start in the simulation. <Button variant="ghost" onClick={() => set({ team: "minimum" })}>Assume the minimum team</Button></Notice>}
+                {short.length > 0 && form.team === "now" && <Notice tone="warn" title="Your team is below the minimum you set">({short.map(readable).join("; ")}), so no order can start in the simulation. <Button onClick={() => set({ team: "minimum" })}>Assume the minimum team</Button></Notice>}
                 <Advanced title="Change something and compare" open={form.team !== "now" || !!form.station || !!form.ingredient || form.stock !== "all" || undefined}>
                   <div className="form">
                     <Field label="Team"><select value={form.team} onChange={(e) => set({ team: e.target.value as Form["team"] })}><option value="now">As available now</option>{short.length > 0 && <option value="minimum">Your minimum team present</option>}</select></Field>

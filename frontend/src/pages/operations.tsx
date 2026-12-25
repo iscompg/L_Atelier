@@ -216,8 +216,9 @@ function Inventory() {
               { key: "ingredient", label: "Ingredient" },
               { key: "quantity", label: "In stock", align: "right", value: (r) => Number(r.quantity), render: (r) => qty(r.quantity, r.unit) },
               { key: "reorder_level", label: "Reorder level", align: "right", value: (r) => Number(r.reorder_level), render: (r) => qty(r.reorder_level, r.unit) },
-              { key: "reorder_quantity", label: "Needed to reach it", align: "right", value: (r) => Number(r.reorder_quantity), render: (r) => qty(r.reorder_quantity, r.unit) },
+              { key: "order_quantity", label: "Order now", align: "right", value: (r) => Number(r.order_quantity ?? r.reorder_quantity), render: (r) => <strong>{qty(r.order_quantity ?? r.reorder_quantity, r.unit)}</strong> },
             ]} />
+            <p className="muted" style={{ marginBottom: 0 }}>“Order now” covers the open orders and brings the ingredient back to its reorder level.</p>
           </Card>
         )}
       </Async>

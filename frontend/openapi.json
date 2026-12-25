@@ -523,6 +523,7 @@
        "overview",
        "sales_today",
        "waste",
+       "opening_hours",
        "what_if",
        "knowledge",
        "help",
@@ -1846,6 +1847,7 @@
         "overview",
         "sales_today",
         "waste",
+        "opening_hours",
         "what_if",
         "knowledge",
         "help",
@@ -5229,6 +5231,17 @@
       "title": "Ingredient",
       "type": "string"
      },
+     "order_quantity": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Order Quantity"
+     },
      "quantity": {
       "title": "Quantity",
       "type": "string"
@@ -5248,6 +5261,7 @@
     },
     "required": [
      "ingredient",
+     "order_quantity",
      "quantity",
      "reorder_level",
      "reorder_quantity",

@@ -5,7 +5,7 @@ fixed rule over those facts: an action is listed only when a fact calls for it, 
 Nothing is ordered, started, bought or rostered here.
 """
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -116,14 +116,22 @@ def asks(key, today):
     return out
 
 
+def forgotten(key, v):
+    """A waiting order that is a day old or more was probably never closed. Plans about work and stock ask for a check first."""
+    f = v.one("oldest")
+    return f if f and f.values["minutes"] >= 1440 and key not in ("waste", "business", "staff") else None
+
+
 def situation(key, v):
     out = []
     if t := v.one("today"):
         out.append(f"Today you have taken {compose.taken(t)}")
     elif v.one("no_today"):
         out.append("No orders have been taken today.")
+    if (t := v.one("taken")) and t.values["orders"]:
+        out.append(compose.no_sales(v))
     if v.one("orders"):
-        out.append(compose.pending(v) + (" " + compose.longest(v) if v.one("oldest") else ""))
+        out.append(compose.pending(v) + (" " + compose.longest(v) if v.one("oldest") and not forgotten(key, v) else ""))
     if (slots := v.one("slots")) and key != "tomorrow":
         out.append(f"{num(slots.values['free'])} of {num(slots.values['total'])} kitchen slots are free.")
     if total := v.one("stock_summary"):
@@ -136,7 +144,7 @@ def situation(key, v):
         out.append("Expected demand, from past sales: " + join(f"about {num(f.values['units'])} units on {day(f.subject)}" for f in rows) + ".")
     if trend := v.all("trend"):
         last = trend[-1]
-        out.append(f"The latest month with sales records, {compose.month(last.subject)}, had {compose.totals(last)}.")
+        out.append(f"The latest month with sales records, {compose.month(last.subject)}, had {compose.totals(last)}{' so far' if last.values['partial'] else ''}.")
     if items := v.all("product"):
         out.append("Best sellers on record: " + join(f"{f.subject} ({num(f.values['share'])}% of units)" for f in items) + ".")
     for f in v.all("waste"):
@@ -151,15 +159,15 @@ def concerns(key, v):
             stops = not f.values["quantity"] or v.lacking(f.subject)
             out.append(Concern(text=compose.low_line(f, v), urgent=stops))
         out += [Concern(text=x, urgent=True) for x in compose.waiting(v) if key in WORK]
-        out += [Concern(text=f"**Team** is below the minimum you set. {compose.upper(x)}.", urgent=True) for x in compose.gaps_in_cover(v)]
+        out += [Concern(text=f"**Team**: {x}.", urgent=True) for x in compose.gaps_in_cover(v)]
         held = {f.values["resource"] for f in v.all("blocked")}
         out += [Concern(text=f"**{f.subject}** is full.", urgent=False) for f in v.all("station") if not f.values["free"] and f.subject not in held]
         out += [Concern(text=f"No {f.subject} is marked available.", urgent=False) for f in v.all("role") if not f.values["available"] and not v.all("minimum", [f.subject])]
     if (rush := v.one("simulation")) and rush.values["orders"]:
         p = rush.values
-        out.append(Concern(text=f"**In a simulated rush**, about {num(p['completed'])} of {num(p['orders'])} orders would be finished in {num(p['minutes'])} minutes.", urgent=p["completed"] < .75 * p["orders"]))
+        out.append(Concern(text=f"**In a simulated rush**, about {num(p['completed'])} of {num(p['orders'])} orders would be finished in {num(p['minutes'] / 60)} hours.", urgent=p["completed"] < .75 * p["orders"]))
     if (c := v.one("trend_change")) and c.values["change"] < 0:
-        out.append(Concern(text=f"Revenue was {num(abs(c.values['change']))}% lower than the month before.", urgent=False))
+        out.append(Concern(text=f"Revenue in {compose.month(c.subject)} was {num(abs(c.values['change']))}% lower than the month before.", urgent=False))
     return sorted(out, key=lambda c: not c.urgent)
 
 
@@ -167,22 +175,25 @@ def steps(key, v):
     """Actions in the order a person should do them."""
     out, supplier = [], lambda name: v.one("supplier", [name])
     if key != "business":
+        if old := forgotten(key, v):
+            out.append(Step(action=f"Check whether order {old.subject} is still needed, and cancel it if it is not.", why=f"It has been open for {old.values['long']}, since {old.values['since']}.",
+                            benefit="An order nobody closed keeps its place in every plan and in the amounts to buy.", page="orders"))
         if key in ("staff", "tonight", "delays", "tomorrow", "weekend"):
             for f in v.all("minimum"):
                 if not f.values["met"]:
                     need = f.values["minimum"] - f.values["available"]
                     out.append(Step(action=f"Find cover for {count(need, f.subject)}.", why=f"{num(f.values['available'])} available, and the minimum you set is {num(f.values['minimum'])}.",
                                     benefit="Meets the staffing minimum you set.", page="staff"))
-        for f in sorted(v.low(), key=lambda f: not v.lacking(f.subject)) if key not in ("waste", "staff") else []:
-            s, need = supplier(f.subject), v.one("stock_need", [f.subject])
-            out.append(Step(action=f"Order {num(f.values['gap'])} {f.values['unit']} of {f.subject}" + (f" from {s.values['supplier']}." if s else "."),
-                            why=f"{have(f)} left, and the reorder level is {num(f.values['level'])} {f.values['unit']}." + (f" Open orders need {num(need.values['needed'])} {need.values['unit']}." if v.lacking(f.subject) else ""),
-                            benefit=f"Brings {f.subject} back to its reorder level." + (f" {s.values['supplier']} usually delivers in {s.values['lead']}." if s else ""),
+        for f in v.buy() if key not in ("waste", "staff") else []:
+            s = supplier(f.subject)
+            out.append(Step(action=f"Order {compose.amount(f)} of {f.subject}" + (f" from {s.values['supplier']}." if s else "."),
+                            why=compose.after_orders(f, v) + ".",
+                            benefit=f"{'Covers open orders and keeps' if v.one('stock_need', [f.subject]) else 'Brings'} {f.subject} {'at' if v.one('stock_need', [f.subject]) else 'back to'} its reorder level." + (f" {s.values['supplier']} usually delivers in {s.values['lead']}." if s else ""),
                             approval="You place the order with the supplier, then record the delivery on the Inventory page.", page="inventory"))
         for text, order in zip(compose.fixes(v) if key in WORK else [], dict.fromkeys(f.subject for f in [*sorted(v.all("blocked"), key=lambda f: f.values["reason"] != "insufficient_stock"), *v.all("deferred")])):
             what = text.split("**: ", 1)[1]
             reason = next((x.split("**: ", 1)[1] for x in compose.waiting(v) if x.startswith(f"**Order {order}**")), "it cannot start yet.")
-            out.append(Step(action=f"Order {order}: {what}", why=compose.upper(reason), page="kitchen"))
+            out.append(Step(action=f"For order {order}: {what}", why=compose.upper(reason), page="kitchen"))
         if key in ("tonight", "delays") and (s := v.one("startable")) and s.values["count"]:
             short = any(not f.values["met"] for f in v.all("minimum"))  # below the minimum team, starting is a person's decision
             which = f"order{'' if s.values['count'] == 1 else 's'} {s.values['orders']}, oldest first."
@@ -191,7 +202,7 @@ def steps(key, v):
         if v.one("no_minimum") and key in ("staff", "tonight"):
             out.append(Step(action="Set how many staff each role needs.", why="No minimum is set, so L'Atelier cannot tell whether cover is enough.", page="operations"))
     if (low := v.one("simulation_low")) and low.values["names"]:
-        out.append(Step(action=f"Buy more {low.values['names']} than the reorder level before the weekend.", why="In the simulated rush, stock would end below the reorder level.",
+        out.append(Step(action=f"For a busy weekend, buy extra {low.values['names']} on top of the reorder level.", why="In the simulated rush, stock would end below the reorder level.",
                         benefit="Lowers the risk of running out in a rush.", page="inventory"))
     if key == "waste":
         if plenty := [f for f in v.all("stock") if f.values["level"] and f.values["quantity"] >= 2 * f.values["level"]]:
@@ -203,7 +214,8 @@ def steps(key, v):
     if key == "business":
         if top := v.one("product"):
             out.append(Step(action=f"Keep {top.subject} always available.", why=f"It is your best seller on record, with {num(top.values['share'])}% of units sold.", page="sales"))
-        if v.one("no_sales") or v.all("trend"):
+        # Only when the records have really fallen behind.
+        if v.one("no_sales") or (v.all("trend") and (forecasting.local_today() - date.fromisoformat(v.all("trend")[-1].values["until"])).days > 3):
             out.append(Step(action="Import your most recent sales.", why="Sales reviews and Expected Sales only see the records that were imported.", benefit="Makes trends and the forecast current.", page="setup"))
     return out
 
@@ -211,7 +223,7 @@ def steps(key, v):
 def unknown(key, v, parts):
     out = list(dict.fromkeys(compose.setup(v)))
     if none := v.one("no_forecast"):
-        out.append("Expected demand is not known" + (f": sales records end on {day(none.values['last'])}." if none.values.get("last") else ": there are not enough sales records."))
+        out.append("Expected demand is not known" + (f": sales records end on {day(none.values['last'])}." if none.values["reason"] == "stale" else ": there are not enough sales records."))
     if key in ("tonight", "weekend"):
         out.append("How many guests or bookings to expect is not recorded.")
     if key == "waste":

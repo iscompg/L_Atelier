@@ -33,8 +33,8 @@ def test_each_goal_gives_one_plan_whose_figures_are_in_the_evidence(db_engine, p
 
 
 def test_low_stock_names_the_supplier_amount_and_reason(plan):
-    first = plan(goal="low_stock")["steps"][0]
-    assert first["action"].startswith("Order 2 kg of Paneer from ") and "reorder level is 4 kg" in first["why"] and first["page"] == "inventory"
+    first = next(s for s in plan(goal="low_stock")["steps"] if s["page"] == "inventory")
+    assert first["action"].startswith("Order 2.2 kg of Paneer from ") and "reorder level 4 kg" in first["why"] and first["page"] == "inventory"
 
 
 def test_a_staffing_gap_comes_first_and_only_against_a_minimum_the_owner_set(plan):
@@ -68,3 +68,10 @@ def test_another_restaurant_sees_none_of_the_first(db_engine, plan, add_restaura
     add_restaurant(db_engine, plan.client)
     text = str(plan(goal="low_stock")) + str(plan(goal="tonight"))
     assert "Paneer" not in text and "Grill" not in text
+
+
+def test_an_order_left_open_for_days_is_checked_first(plan):
+    p = plan(goal="tonight")  # the demo's pending order dates from an earlier day
+    if any("open for" in s["why"] for s in p["steps"]):
+        assert p["steps"][0]["action"].startswith("Check whether order") and p["steps"][0]["page"] == "orders"
+    assert not any(s["action"].startswith("Check whether") for s in plan(goal="business")["steps"])

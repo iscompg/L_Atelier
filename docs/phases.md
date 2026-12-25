@@ -2474,9 +2474,12 @@ No database, schema, backup, restaurant record or credential was deleted or chan
 
 **Rollback:** both folders go back to `c9074e7` with the commands of step 2. The schema stays at `0011`.
 
-### Release `v0.13.0`, prepared 2026-12-24
+### Release `v0.13.0`, published 2026-12-25
 
-Phase 10A since `v0.12.2`. The tag waits for the steps under "Before tagging `v0.13.0`" above.
+Phase 10A since `v0.12.2`. The owner approved the release from commit `5946664`, with step 1 of "Before tagging" and the open check above still outstanding. It is a local stable release; manual acceptance is not complete.
+
+- **Tag and release:** annotated tag `v0.13.0` on `5946664`, not on `origin/main`, because pull request #14 (Phase 10B.0) had been merged by then.
+- **Live and demonstration:** both folders moved from `e32d102` to `5946664`, without a migration, in under two minutes. All 41 tables of both databases were identical before and after. Rollback point: `e32d102`.
 
 - **Security:** row-level security on every restaurant table (migration 0011), restricted database roles, narrower grants, connection rules, PostgreSQL on localhost only, request limits, host check, and production start checks.
 - **Operations:** daily backups with restore tests, supervised services that restart by themselves, maintenance mode, and a separate demonstration instance with its own roles.
@@ -2487,7 +2490,7 @@ Phase 10A since `v0.12.2`. The tag waits for the steps under "Before tagging `v0
 
 ## Phase 10B.0: client experience, 2026-12-25
 
-Branch `phase-10b0-client-experience`, from `bcd1c34`. Not merged, not released, and not on the live or demonstration site. Proposed version: `v0.14.0`, after `v0.13.0`. No migration, no new dependency, no model retrained.
+Branch `phase-10b0-client-experience`, from `bcd1c34`, merged into `main` through pull request #14 (`a52258f`). Not released, and not on the live or demonstration site. Proposed version: `v0.14.0`, after `v0.13.0`. No migration, no new dependency, no model retrained.
 
 **What changed**
 - **Ask L'Atelier** understands more everyday wording, answers first, and shows readable dates. The page suggests questions from the restaurant's records and links to the page where the subject continues.
@@ -2517,7 +2520,55 @@ Branch `phase-10b0-client-experience`, from `bcd1c34`. Not merged, not released,
 The browser suite covers the six roles, separation between restaurants, sessions, sign-out, both themes, contrast, keyboard entry, 360 to 1920 px, and one question read by the local model.
 
 **To know before an update**
-- What-if suggestions that wait for approval from before this version can no longer be approved (409, records changed), because the fingerprint covers the new option. Create them again.
-- The goal plan and the detailed order of work can name slightly different amounts to reorder. The first fills up to the reorder level; the second also counts open orders. The page shows the first.
+- Corrected in Phase 10B.0.1: suggestions from an earlier version could not be approved, and the goal plan and the order of work named different amounts to reorder.
 - Not done: tests with restaurant staff, a screen reader, other browsers than Chrome, and real phones. Phone widths were emulated.
 - Future work that needs a schema change: recording when an order is served, linking past sales to menu dishes, and expected arrivals from the restaurant's own order times.
+
+## Phase 10B.0.1: product polish and reliability, 2026-12-25
+
+Branch `phase-10b0-product-polish`, from `a52258f`. Not merged, not released, and not on the live or demonstration site. No migration, no new dependency, no model retrained. Developed and tested on isolated databases with invented data.
+
+**One amount to order.** Three rules existed: up to the reorder level (goal plan, answers, Inventory), plus the orders that wait for that ingredient (order of work), and it also depended on the chosen way of working. Now the amount is always *reorder level + what all open orders need - stock* (`to_order` in `app/llm/planning.py`). The order of work, its proposals, the goal plans, Ask L'Atelier and the Inventory page ("Order now") use it. An ingredient that open orders would take below its level is listed too. Alerts still state how far stock is below the level; they do not name an amount to order.
+
+**Suggestions from an earlier version can be approved.** Approval compared a fingerprint of the whole analysis, so a new field or a reworded sentence blocked it.
+- Now it repeats the analysis or plan and compares what the reviewer sees: the same records, the figures for no change and for the suggestion, and the recommendation. Wording is not compared. Suggestions stored before this version are repeated with the earlier rule for amounts.
+- Changed records still block the approval, as before.
+- If the records are the same but this version finds other figures, the suggestion stays pending and the message says so. Nothing is approved, rejected or deleted silently. Suggestions still expire after the time set by the restaurant.
+- Checked with the real earlier code: 17 suggestions made by `v0.13.0` (`5946664`) and 17 made by `a52258f` were all approved, and another 17 of each were all refused after an order was added.
+
+**Answers corrected**, after reading 36 everyday questions for each of the two preview restaurants
+
+| Question | Before | Now |
+|---|---|---|
+| Do I need more waiters? (2 available, 3 needed) | No. | Yes. Only 2 of the 3 waiters you need are available. |
+| How is business? | Revenue was 21% lower than the month before (a month still running) | Compares the last two full months and marks the running one |
+| Compare this month with last month | Last month was stronger | This month is not finished, so an average day is compared |
+| How long has the oldest order been waiting? | Counts of orders | The order, how long, and since when |
+| What time do we open? | Not recorded | The hours in the restaurant profile |
+| When will the chicken arrive? | A lead time | Supplier orders are not recorded; how long the supplier usually takes |
+| 10 portions of a dish that is not on the menu? | Details of other dishes | It is not on your menu |
+| How is business? (nothing imported) | No sales records | The orders taken in L'Atelier, named as such |
+
+Forecasts are whole portions, a missing forecast is explained in everyday words, and dates are shorter.
+
+**Planning pages**
+- Smart Planning asks first whether an order that has been open for a day or more is still needed, because it takes part in every plan and amount.
+- "Import your most recent sales" appears only when the records are more than three days old.
+- The time axes of the simulator charts are to scale. Before, 35 minutes stood in the middle of 120. Sales charts use real distances between dates as well.
+- Smaller: "Assume the minimum team" looks like a button, and texts that named a side of the page now fit phones.
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Backend suite | 630 passed, 8 skipped, 0 failed |
+| Frontend: types, lint, build, tests | no errors, 55 passed |
+| Browser suite, on a throwaway stack | 63 of 63 |
+| Everyday questions, 113 (seen before) | 113, all figures in the evidence |
+
+**Limits**
+- Amounts to order cover open orders, not expected new ones.
+- Best sellers need imported sales; orders taken in the app are not ranked.
+- After a pause the local model can take more than 8 seconds to start. An unusual question asked then gets a question back.
+- Not done: the checks by a person in section G of [acceptance.md](acceptance.md), a trial with restaurant staff, a screen reader, other browsers than Chrome, and real phones.
+- The version is still 0.13.0 in the code. Setting 0.14.0 is part of the release.

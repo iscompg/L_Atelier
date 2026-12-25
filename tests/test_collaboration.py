@@ -378,3 +378,38 @@ def test_live_objective_choice(db_engine, owner_client):
 def test_commands_found_by_the_phase_5d_run_are_refused(message, expected):
     from app.llm.api import refused
     assert refused(message) is expected
+
+
+def test_one_amount_to_order_everywhere(db_engine, owner_client):
+    """The plan by goal, every order of work, the answer and the Inventory page name the same amounts, whatever holds the orders up."""
+    setup(db_engine, [{1: 5}, {2: 2}, {1: 1}], "UPDATE kitchen_stations SET capacity=1 WHERE id=(SELECT station_id FROM menu_stations WHERE menu_id=1)",
+          "UPDATE inventory SET quantity=0.05 WHERE ingredient='Chicken'")
+    with owner_client() as client:
+        answer = ask(client)
+        amounts = [{x["ingredient"]: f"{Decimal(x['quantity']):g} {x['unit']}" for x in p["replenish"]} for p in answer["plans"]]
+        assert amounts[0] and all(a == amounts[0] for a in amounts)
+        assert {p["subject"]: p["quantity"] for p in answer["proposals"] if p["action"] == "replenish"} == {g: a for g, a in amounts[0].items()}
+        steps = [s["action"] for s in client.post("/agents/goals", json={"goal": "low_stock"}).json()["steps"]]
+        reply = client.post("/agents/assistant", json={"message": "What should I reorder?", "use_model": False}).json()["reply"]
+        page = {r["ingredient"]: Decimal(r["order_quantity"]) for r in client.get("/analytics/operations/shortages").json()}
+        for name, amount in amounts[0].items():
+            assert any(s.startswith(f"Order {amount} of {name}") for s in steps), (name, amount, steps)
+            assert f"**{name}**: order {amount}" in reply
+            assert name not in page or page[name] == Decimal(amount.split()[0])
+
+
+def test_a_plan_from_an_earlier_version_can_be_approved_with_its_own_amounts(db_engine, owner_client):
+    from app.llm.planning import earlier_replenishments, read_records, work_item
+    setup(db_engine, [{1: 1}, {1: 1}], "UPDATE kitchen_stations SET capacity=1 WHERE id=(SELECT station_id FROM menu_stations WHERE menu_id=1)")
+    with owner_client() as client:
+        minimums(client, chef=1)
+        answer = ask(client)
+        proposal = client.post("/monitor/plans", json=submission(answer)).json()["proposal"]
+        with db_engine.begin() as conn:
+            r = read_records(conn, 1)
+            items = [work_item(r, f"order:{o}", f"Order {o}", lines) for o, lines in r["pending"].items()]
+            p = answer["plans"][0]
+            old = build_plan(r, items, starts(p), p["key"], p["description"], amounts=earlier_replenishments)
+            assert old.fingerprint != p["fingerprint"]  # one order waits for the station only, so the old rule left it out
+            conn.exec_driver_sql("UPDATE monitor_proposal SET evidence=(evidence-'method')||jsonb_build_object('plan',%s::jsonb) WHERE id=%s", (old.model_dump_json(), proposal))
+        assert client.post(f"/monitor/proposals/{proposal}/review", json={"decision": "approved"}).status_code == 200

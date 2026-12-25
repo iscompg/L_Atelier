@@ -305,3 +305,41 @@ def test_a_question_about_customers_is_not_answered_by_a_missing_waiter():
     assert "minimum_staff" not in what_if.interpret("What if we have fewer customers tonight?", {**short, "available": {**short["available"], role: 3}})[0]
     plain = what_if.analyse(short, what_if.Question(preset="low_demand", seeds=[1, 2, 3]))
     assert what_if.story(plain).startswith("No order could start, because fewer people are available than the minimum you set.")
+
+
+def as_stored_before(db_engine, proposal, **question):
+    """The suggestion as v0.13.0 stored it: no method, no newer options, 0 for "no rate given", another fingerprint."""
+    with db_engine.begin() as conn:
+        evidence = conn.exec_driver_sql("SELECT evidence FROM monitor_proposal WHERE id=%s", (proposal,)).scalar()
+        del evidence["method"], evidence["question"]["minimum_staff"]
+        evidence["question"]["scenario"]["arrivals_per_hour"] = 0
+        evidence["fingerprint"] = "1" * 64
+        evidence["candidate"]["description"] = "Older wording."
+        evidence["question"].update(question)
+        conn.exec_driver_sql("UPDATE monitor_proposal SET evidence=%s::jsonb WHERE id=%s", (json.dumps(evidence), proposal))
+
+
+def submitted(ready, preset="peak_demand"):
+    analysis = ready.post("/what-if/analyse", json={"question": {"preset": preset}}).json()["analysis"]
+    return ready.post("/monitor/what-if", json=dict(question=analysis["question"], candidate="collaborative", fingerprint=analysis["fingerprint"])).json()["proposal"]
+
+
+def test_a_suggestion_from_an_earlier_version_can_be_approved_while_its_records_and_result_hold(db_engine, ready):
+    review = lambda p: ready.post(f"/monitor/proposals/{p}/review", json={"decision": "approved"})
+    first = submitted(ready)
+    as_stored_before(db_engine, first)
+    assert review(first).status_code == 200
+    second = submitted(ready)
+    as_stored_before(db_engine, second)
+    ready.post("/orders", json={"items": [{"menu_id": 1, "quantity": 1}]}).raise_for_status()
+    changed = review(second)
+    assert changed.status_code == 409 and "Records changed" in changed.json()["detail"]
+
+
+def test_a_suggestion_that_now_gives_another_result_is_kept_for_a_decision(db_engine, ready):
+    proposal = submitted(ready)
+    as_stored_before(db_engine, proposal, preset="normal")  # same records, but the stored numbers are not what this version finds
+    answer = ready.post(f"/monitor/proposals/{proposal}/review", json={"decision": "approved"})
+    assert answer.status_code == 409 and "Nothing was decided" in answer.json()["detail"]
+    assert next(p for p in ready.get("/monitor").json()["proposals"] if p["id"] == proposal)["effective_status"] == "pending"
+    assert ready.post(f"/monitor/proposals/{proposal}/review", json={"decision": "rejected"}).status_code == 200

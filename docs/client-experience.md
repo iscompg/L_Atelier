@@ -88,4 +88,7 @@ The last one is a planner, not a trained model. The learned policies of Phase 7 
 - Wording is read by fixed rules first. Only wording that they do not recognise goes to the local model, which picks the subject. Figures always come from the records.
 - Without the local model, everything works except the reading of unusual wording. The page says so.
 
+- After the corrections of Phase 10B.0.1, all 113 questions still pass, and every figure in the answers is in the evidence. The sets are no longer unseen, so this shows only that nothing broke.
+- The local model can need more than 8 seconds to start after a pause. An unusual question asked at that moment gets a question back; asking again works.
+
 Files: `evaluations/client_10b0_*.json`, run with `evaluations/client_experience.py`.

@@ -1,5 +1,6 @@
 """Phase 6.1: the conversational Manager. No test here needs a running model."""
 import json
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -242,7 +243,7 @@ def test_too_few_records_give_no_forecast(db_engine, ask):
         conn.exec_driver_sql("DELETE FROM balaji_sales WHERE sale_date>(SELECT min(sale_date) FROM balaji_sales)+20")
     age_records(db_engine, 0)
     a = ask("what will we sell tomorrow")
-    assert "not enough data" in a["reply"] and not any(f["kind"] == "forecast" for f in a["facts"])
+    assert "are recorded so far" in a["reply"] and not any(f["kind"] == "forecast" for f in a["facts"])
 
 
 # Delegation, relevance and false completion
@@ -486,9 +487,9 @@ def test_a_shared_supplier_is_named_once_and_current_figures_are_explained(ask):
 
 def test_a_reorder_amount_worked_out_from_the_records_keeps_the_worded_answer(db_engine, ask):
     with db_engine.begin() as conn:
-        conn.exec_driver_sql("UPDATE inventory SET quantity=1.4 WHERE ingredient='Paneer'")  # 4 - 1.4 = 2.6, a figure no evidence line states
+        conn.exec_driver_sql("UPDATE inventory SET quantity=1.4 WHERE ingredient='Paneer'")  # 4 + 0.2 for open orders - 1.4 = 2.8, a figure no evidence line states
     a = ask("What should I reorder?")
-    assert "2.6 kg to get back to the reorder level" in a["reply"] and "Every figure in the answer is in the evidence." in a["checks"]
+    assert "order 2.8 kg (1.4 kg left, open orders need 0.2 kg, reorder level 4 kg)" in a["reply"] and "Every figure in the answer is in the evidence." in a["checks"]
 
 
 # Phase 9.5.1: follow-ups that lean on the previous answer, priorities, and suggested questions
@@ -542,7 +543,7 @@ def test_priorities_name_a_full_station_once_and_actions_follow_their_order(db_e
     a = ask("What needs attention right now?")
     assert "**Order 11**: Dal range is full" in a["reply"] and "**Kitchen**: Dal range is full" not in a["reply"]
     actions = [r["action"] for r in a["recommendations"]]
-    assert actions[0].startswith("Replenish Chicken") and a["reply"].index("Chicken") < a["reply"].index("Paneer")
+    assert actions[0].startswith("Order 5.25 kg of Chicken") and a["reply"].index("Chicken") < a["reply"].index("Paneer")
 
 
 def test_suggested_questions_come_from_the_restaurants_records(db_engine, ask):
@@ -633,3 +634,65 @@ def test_missing_records_come_with_where_to_add_them(db_engine, ask):
         conn.exec_driver_sql("DELETE FROM balaji_sales")
     sales = ask("What sells best?")["reply"]
     assert sales.count("Data & Documents") == 1
+
+
+# Phase 10B.0.1: answers that were wrong, contradictory or beside the question
+
+def test_needing_more_staff_is_a_yes_when_there_are_too_few(ask):
+    ask.client.put("/monitor/config", json={"staffing": {"waiter": 90}}).raise_for_status()
+    more, enough = ask("Do I need more waiters?")["reply"], ask("Do we have enough waiters?")["reply"]
+    assert more.startswith("Yes.") and enough.startswith("No.") and "of the 90 waiters you need" in more
+    ask.client.put("/monitor/config", json={"staffing": {"waiter": 1}}).raise_for_status()
+    assert ask("Do I need more waiters?")["reply"].startswith("No.") and ask("Do we have enough waiters?")["reply"].startswith("Yes.")
+
+
+def test_the_oldest_order_and_arrivals_get_a_direct_answer(db_engine, ask):
+    busy(db_engine)
+    assert re.match(r"Order \d+ (?:has waited|has been open)", ask("How long has the oldest order been waiting?")["reply"])
+    arrival = ask("When will the chicken arrive?")["reply"]
+    assert "not recorded" in arrival and "after you order" in arrival
+
+
+def test_opening_hours_come_from_the_profile(db_engine, ask):
+    for hours, status, text in (("11:00-23:00", "complete", "Your opening hours are 11:00-23:00"), ("", "missing", "No opening hours are recorded")):
+        with db_engine.begin() as conn:
+            conn.exec_driver_sql("UPDATE restaurants SET operating_hours=%s WHERE id=1", (hours,))
+        a = ask("What time do we open?")
+        assert (a["completion"], a["reply"].startswith(text)) == (status, True)
+
+
+def test_a_dish_that_is_not_on_the_menu_is_said_to_be_missing(ask):
+    reply = ask("Can we serve 10 portions of lobster soup tonight?")["reply"]
+    assert reply.startswith("Lobster soup is not on your menu.")
+    assert ask("Can we serve 1 portions of Dal Tadka?")["reply"].startswith("Yes.") and ask("Can we serve 9999 portions of Dal Tadka?")["reply"].startswith("No.")
+
+
+def test_a_running_month_is_never_compared_with_a_whole_one(db_engine, ask):
+    """The records end mid-month: the change is between the last two whole months, and the running one is marked."""
+    today = forecasting.local_today()
+    with db_engine.begin() as conn:
+        q = conn.exec_driver_sql
+        q("DELETE FROM balaji_sales WHERE order_id NOT IN (SELECT min(order_id) FROM balaji_sales)")
+        row = dict(q("SELECT * FROM balaji_sales").mappings().one())
+        q("DELETE FROM balaji_sales")
+        first, n = today.replace(day=1), 0
+        starts = [(first - timedelta(days=62)).replace(day=1), (first - timedelta(days=1)).replace(day=1), first]
+        for start, amount in zip(starts, (100, 200, 50)):
+            for day in sorted({start, min(start + timedelta(days=14), today), min((start + timedelta(days=32)).replace(day=1) - timedelta(days=1), today)}):
+                n += 1
+                new = {**row, "order_id": n, "sale_date": day, "item_price": amount, "quantity": 1, "transaction_amount": amount}
+                q(f"INSERT INTO balaji_sales({','.join(new)}) VALUES ({','.join(['%s'] * len(new))})", tuple(new.values()))
+    a = ask("How is business?")
+    change = [f for f in a["facts"] if f["kind"] == "trend_change"]
+    partial = [f["subject"] for f in a["facts"] if f["kind"] == "trend" and f["values"]["partial"]]
+    assert first.isoformat() in partial and "(not a full month)" in a["reply"]
+    assert all(f["subject"] != first.isoformat() for f in change)
+    months = ask("Compare this month with last month")["reply"]
+    assert "is not finished" in months and "average day" in months
+
+
+def test_without_imported_sales_the_orders_in_the_app_are_used_and_named(db_engine, ask):
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("DELETE FROM balaji_sales")
+    reply = ask("How is business?")["reply"]
+    assert "in L'Atelier" in reply and "No sales from before L'Atelier have been imported." in reply
