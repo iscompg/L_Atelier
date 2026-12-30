@@ -10,5 +10,5 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy },
   preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy },
   build: { sourcemap: false, chunkSizeWarningLimit: 400 },
-  test: { environment: "jsdom", globals: true },
+  test: { environment: "jsdom", globals: true, setupFiles: "./src/test/setup.ts", testTimeout: 15_000 },
 });

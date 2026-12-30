@@ -2587,8 +2587,8 @@ Found and corrected while looking at the pages: the menu scrolled away on a desk
 | Check | Result |
 |---|---|
 | Backend tests | 696 tests on the final code: 688 passed, 8 skipped |
-| Frontend tests, types, lint | 62 passed; clean |
-| Browser suite, three parts on throwaway data | all 63 passed, and the check added afterwards |
+| Frontend tests, types, lint | 63 passed; clean |
+| Browser suite, three parts on throwaway data | all 64 passed |
 | Everyday questions (113) | 113 correct, every figure in the evidence. Not unseen questions: this shows only that nothing broke |
 | By a person | **pending**, section G of [acceptance.md](acceptance.md) |
 

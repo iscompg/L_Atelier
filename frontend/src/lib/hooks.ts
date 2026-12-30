@@ -64,7 +64,10 @@ const routeChanged = () => {
   if (next !== shownRoute) glideTo(() => { shownRoute = next; routeListeners.forEach((l) => l()); });
 };
 function followRoute(listener: () => void) {
-  if (routeListeners.size === 0) window.addEventListener("hashchange", routeChanged);
+  if (routeListeners.size === 0) {
+    window.addEventListener("hashchange", routeChanged);
+    shownRoute = readRoute();  // the address may have changed between the first drawing and now
+  }
   routeListeners.add(listener);
   return () => {
     routeListeners.delete(listener);
