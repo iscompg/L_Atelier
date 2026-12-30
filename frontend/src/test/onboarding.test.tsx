@@ -49,7 +49,7 @@ describe("platform administration and onboarding", () => {
     expect(await screen.findByText(/You now have access to Cafe B as owner/, {}, { timeout: 5000 })).toBeTruthy();
     const accept = fetch.mock.calls.find(([u]) => u === "/api/auth/invitations/accept")!;
     expect(JSON.parse(String(accept[1].body))).toEqual({ token: "abc123", password: "a long new password" });
-  });
+  }, 15_000);  // longer than the wait above, so a stuck page is printed instead of a bare timeout
 
   it("says plainly when an invitation link cannot be used", async () => {
     window.location.hash = "/activate?token=used";
