@@ -2,10 +2,12 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import { api, message, onUnauthorized } from "./api/client";
 import { clearMemo, setMemoScope } from "./lib/memo";
 import type { Me } from "./api/types";
+import { CommandBar } from "./components/command";
 import { Icon } from "./components/icons";
 import { ThemeSwitch } from "./components/theme";
 import { Button, Field, Loading, Notice } from "./components/ui";
 import { useRoute } from "./lib/hooks";
+import { useGlide, usePointerLight } from "./lib/motion";
 import { words } from "./lib/format";
 import { allowed, home } from "./nav";
 import { SessionContext, type Session } from "./session";
@@ -160,6 +162,8 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   const title = useRef<string>("");
   const session: Session = { me, current, role, refresh };
   const known = items.find((i) => i.id === route);
+  const menu = useGlide<HTMLElement>("[aria-current=page]", page, folded, collapsed, drawer, items);
+  usePointerLight();
 
   useEffect(() => {
     const label = items.find((i) => i.id === page)?.label ?? "";
@@ -205,7 +209,7 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
       </div>
       <div className={"shell" + (collapsed ? " collapsed" : "")}>
         {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
-        <nav id="sidebar" className={"sidebar" + (drawer ? " open" : "")} aria-label="Main">
+        <nav ref={menu} id="sidebar" className={"sidebar glide" + (drawer ? " open" : "")} aria-label="Main">
           <Brand />
           {me.memberships.length > 0 && (
             <label className="restaurant-pick">
@@ -243,6 +247,8 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
           <header className="appbar">
             <div className="crumbs">{[current?.name, here && here.group !== here.label ? here.group : null].filter(Boolean).map((c) => <span key={c}>{c}<span aria-hidden="true" className="crumb-sep">/</span></span>)}{here && <strong>{here.label}</strong>}</div>
             <div className="appbar-tools">
+              <CommandBar items={items} go={go} />
+              {role && role !== "kitchen_staff" && page !== "orders" && <a className="btn btn-primary take-order" href="#/orders"><Icon name="new-restaurant" /><span>Take an order</span></a>}
               <ThemeSwitch />
               <div className="profile">
                 <span className="avatar" aria-hidden="true">{me.username.slice(0, 1).toUpperCase()}</span>

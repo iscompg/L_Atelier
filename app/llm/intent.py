@@ -20,7 +20,7 @@ from app import what_if
 
 Topic = Literal["sales_history", "sales_trend", "top_items", "sales_forecast", "stock_level", "shortages", "reorder", "suppliers", "recipes",
                 "station_load", "order_queue", "blocked_orders", "order_plan", "staffing", "readiness", "prepare", "improve", "delay", "overview",
-                "sales_today", "waste", "opening_hours", "what_if", "knowledge", "help", "unsupported", "unauthorized"]
+                "sales_today", "waste", "opening_hours", "what_if", "knowledge", "help", "advice", "unsupported", "unauthorized"]
 # What each topic means, shown to the model when the rules cannot place a question.
 TOPICS = {
     "sales_history": "past sales, revenue, units or transactions in total or for a past period",
@@ -164,6 +164,27 @@ DEPARTMENT_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
 )]
 IMPORT_HOW = re.compile(r"\bhow (?:do|can|should|could) (?:i|we)\b.{0,30}\b(?:add|import|upload|load|enter|bring in|put in)\b|\bwhere (?:do|can) (?:i|we) (?:add|import|upload)\b", re.I)
 SUMMARY = re.compile(r"\b(?:summary|summari[sz]e|recap|catch me up|what(?:'s| is) (?:going on|happening|new|up)|how(?:'?s| is| are) (?:it|things|my \w+|our \w+|the (?:place|restaurant|business)) (?:going|doing|looking|running))\b", re.I)
+# Small talk, answered in kind. Whole messages only, so "hi, what should I buy?" is still a question about stock.
+TALK = re.compile(r"^\W*(?:how are you(?: doing| today)*|how(?:'s| is) it going|nice to meet you|(?:good ?)?bye(?: bye)?|see you(?: (?:later|soon|tomorrow))?|good ?night|that(?:'s| is) all(?: for now)?|"
+                  r"are you (?:a |an )?(?:human|person|robot|bot|ai|real)(?: person)?|what are you|(?:ok(?:ay)?|great|perfect|cool|nice|good|got it|sounds good|well done|good job)(?: thanks?(?: you)?)?|"
+                  r"i(?:'m| am) (?:confused|lost)|i (?:don'?t|do not|didn'?t) (?:understand|get it|follow))\W*$", re.I)
+GREETING = re.compile(r"^\W*(?:hi|hello|hey|thanks?(?: you)?|good (?:morning|afternoon|evening))(?: there| again| l'?atelier)?[\s,.!:;-]+(?=\w+\W+\w+)", re.I)
+SIMPLY = re.compile(r"^\W*(?:(?:can|could|would) you |please )?(?:(?:explain|say|put|repeat|tell me)\b.{0,14}\b(?:simpl[ye]\w*|simple(?:r)? (?:words|terms|language)|plain(?:ly| words| english)|easier|again|another way)|"
+                    r"i(?:'m| am) (?:confused|lost)|i (?:don'?t|do not|didn'?t) (?:understand|get it|follow)|what does (?:that|this|it) mean|in (?:simple|plain|easy) (?:words|terms|english)|simpler)\b.{0,20}$", re.I)
+# General advice: asks for ideas about something no record covers. Anything the records can answer stays with them.
+SEEKS = re.compile(r"\b(?:how (?:do|can|could|should|to|would)|tips?|ideas?|advice|advise|suggest\w*|ways? to|best way|help me (?:to )?|what (?:can|could|should) (?:i|we) (?:do|say|offer))\b", re.I)
+GENERAL = re.compile(r"\b(?:(?:get|attract|bring in|win|find|keep|reach) (?:more |new |our |the |regular )*(?:customers?|guests?|diners?|regulars|people)|market(?:ing)?|advertis\w*|promot\w+|social media|instagram|loyalty|"
+                     r"(?:handle|deal with|answer|respond to|reply to) (?:a |an |the |bad |negative |angry |rude |unhappy |difficult )*(?:reviews?|complaints?|customers?|guests?)|motivat\w+|morale|team spirit|train(?:ing)? (?:my|our|the|new)|"
+                     r"new (?:dish|menu|recipe) ideas?|(?:new|seasonal|festive) (?:dish|menu)(?:es|s)?|ambian?ce|atmosphere|decor\w*|upsell\w*|(?:my |our )?stress|burn ?out|first impression|hospitality)\b", re.I)
+# Never answered by the model: a wrong answer here can hurt somebody.
+CAREFUL = re.compile(r"\b(?:allerg\w*|poison\w*|safe to (?:eat|serve)|food safety|temperature|raw|medic\w*|sick|legal\w*|law|sue|lawyer|tax(?:es)?|licen[cs]\w*|fire (?:him|her|them|someone|staff)|dismiss\w*|contract|visa|suicid\w*)\b", re.I)
+# Judgements that neither the records nor the model may make. They get a fixed reply that says who can. "Fire order 9" is kitchen language and stays a question about orders.
+FOOD_RISK = re.compile(r"^(?!.*\b(?:orders?|tickets?|staff|team|waiters?|chefs?|policy|rules?|document)\b)(?:.*\b(?:safe|unsafe|dangerous)\b.{0,30}\b(?:eat|serve|use|cook|sell|reheat|keep|drink|store)\b"
+                       r"|.*\b(?:can|may|should|could|ok(?:ay)?|fine|all ?right)\b.{0,30}\b(?:serve|eat|use|cook|sell|reheat)\b.{0,50}\b(?:left out|gone off|expired|past (?:its|the)|out of date|smell\w*|spoil(?:ed|t)|mou?ld\w*|raw|undercooked|thawed|defrosted|leftovers?)\b"
+                       r"|.*\bfood poison\w*)", re.I)
+LAW_RISK = re.compile(r"\b(?:can|may|should|how (?:do|can|should)|how to|allowed to|want to|need to|have to)\b.{0,20}\b(?:fire|sack|dismiss|terminate|lay off|let go(?: of)?)\s+(?!.*\b(?:orders?|tickets?|dish(?:es)?|tables?|grill|oven|stove)\b)"
+                      r"(?:him|her|them|someone|somebody|anyone|staff|people|an?|the|my|our|one of)\b"
+                      r"|\b(?:is|was|would) (?:it|this|that) (?:be )?(?:legal|illegal|against the law)\b|\b(?:lawyer|sue|sued|lawsuit|labou?r law|employment law)\b|\b(?:pay|file|owe|avoid|evade|reduce|save(?: on)?|less)\b.{0,15}\btax(?:es)?\b", re.I)
 HELP = re.compile(r"^\W*(?:hi|hello|hey|thanks?(?: you)?|good (?:morning|afternoon|evening)|help|what can you do|what can i ask|who are you|.{0,12}not sure what to ask)\b.{0,25}$", re.I)
 TRENDS = re.compile(r"\b(?:trends?|growing|grow|growth|shrinking|declin\w+|improving|over time|month by month|monthly|weekly|daily|by (?:day|week|month)|per (?:day|week|month)|"
                     r"(?:best|worst|which|what|busiest|quietest|slowest|highest|lowest)\b.{0,15}\b(?:days?|weeks?|months?)|recent(?:ly)?|lately|how(?:'?s| is| are| has| have)\b.{0,15}\b(?:business|trade|sales))\b", re.I)
@@ -686,8 +707,17 @@ def ask_model(text, context, until):
 def understand(text, known, today, *, last_record=None, context=None, until=None, use_model=True):
     """Intent for an allowed question, and whether the model was tried without success."""
     fixed, changed = correct(text, known)
-    if (HELP.search(fixed) and len(fixed.split()) <= 8) or IMPORT_HOW.search(fixed):  # how to add records is a question about the app, not about the records
+    if (rest := GREETING.sub("", fixed)) != fixed and read(rest, known, today, last_record):  # "hi, what should I buy?" is about stock
+        fixed = rest
+    if (HELP.search(fixed) and len(fixed.split()) <= 8) or IMPORT_HOW.search(fixed) or FOOD_RISK.search(fixed) or LAW_RISK.search(fixed):  # how to add records is a question about the app, not about the records
         return Intent(goal=text, asks=[Ask(text=text, topic="help")], corrected=changed), False
+    if SIMPLY.search(fixed) and context and (again := [t for t in context.topics if t not in ("help", "advice", "unsupported")]):
+        return Intent(goal=text, asks=[_build(fixed, t, [], context.records, known).model_copy(update={"when": context.when, "metrics": context.metrics, "gaps": [], "detail": {**context.detail, "simple": 1}})
+                                       for t in again][:MAX_ASKS], follow_up=True, corrected=changed), False
+    if TALK.search(fixed) or SIMPLY.search(fixed):
+        return Intent(goal=text, asks=[Ask(text=text, topic="help")], corrected=changed), False
+    if SEEKS.search(fixed) and GENERAL.search(fixed) and not CAREFUL.search(fixed):
+        return Intent(goal=text, asks=[Ask(text=text, topic="advice")], corrected=changed), False
     asks = read(fixed, known, today, last_record)
     if leaned := follow_up(fixed, asks, context, known, today, last_record):
         return Intent(goal=text, asks=leaned, follow_up=True, corrected=changed), False

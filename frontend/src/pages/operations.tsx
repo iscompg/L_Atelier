@@ -44,35 +44,37 @@ function Orders() {
   return (
     <Page title="Orders" intro={canCreate ? "Take a new order and follow the open ones. Completed means the kitchen has finished the order; whether it was served is not recorded." : "Every order and its status. Completed means the kitchen has finished the order."}>
       {canCreate && (
-        <Card title="New order">
-          <Async res={menu} label="Loading the menu">
-            {(items) => items.length === 0 ? <Empty>The menu has no dishes yet. Add them under Restaurant Data.</Empty> : (
-              <form className="stack" onSubmit={(e) => { e.preventDefault(); setDone(null); void place.go(); }}>
-                {items.length > 10 && <input type="search" className="search" aria-label="Find a dish" placeholder="Find a dish" value={find} onChange={(e) => setFind(e.target.value)} />}
-                <div className="tickets dishes">
+        <Async res={menu} label="Loading the menu">
+          {(items) => items.length === 0 ? <Card title="New order"><Empty>The menu has no dishes yet. Add them under Restaurant Data.</Empty></Card> : (
+            <form className="till" onSubmit={(e) => { e.preventDefault(); setDone(null); void place.go(); }}>
+              <Card title="New order" actions={items.length > 10 && <input type="search" className="search" aria-label="Find a dish" placeholder="Find a dish" value={find} onChange={(e) => setFind(e.target.value)} />}>
+                <div className="dishes">
                   {items.filter((m) => m.name.toLowerCase().includes(find.trim().toLowerCase())).map((m) => (
-                    <div className="ticket" key={m.id} style={{ borderTopColor: lines[m.id] ? "var(--accent)" : undefined }}>
-                      <strong>{m.name}</strong>
-                      <span className="muted">{paise(m.price_paise)} · {minutes(m.prep_minutes)}</span>
+                    <div className={`dish lit hue-${(m.station_id ?? m.id) % 6}${lines[m.id] ? " chosen" : ""}`} key={m.id}>
+                      <button type="button" className="dish-add" aria-label={`Add ${m.name}`} disabled={(lines[m.id] ?? 0) >= 100} onClick={() => setLines((now) => ({ ...now, [m.id]: (now[m.id] ?? 0) + 1 }))}>
+                        <strong>{m.name}</strong><span>{paise(m.price_paise)} · {minutes(m.prep_minutes)}</span>
+                      </button>
                       <div className="stepper">
-                        <Button type="button" aria-label={`One fewer ${m.name}`} disabled={!lines[m.id]} onClick={() => setLines({ ...lines, [m.id]: Math.max(0, (lines[m.id] ?? 0) - 1) })}>−</Button>
-                        <output aria-live="polite" aria-label={`${m.name} quantity`}>{lines[m.id] ?? 0}</output>
-                        <Button type="button" aria-label={`One more ${m.name}`} disabled={(lines[m.id] ?? 0) >= 100} onClick={() => setLines({ ...lines, [m.id]: (lines[m.id] ?? 0) + 1 })}>+</Button>
+                        <Button type="button" aria-label={`One fewer ${m.name}`} disabled={!lines[m.id]} onClick={() => setLines((now) => ({ ...now, [m.id]: Math.max(0, (now[m.id] ?? 0) - 1) }))}>−</Button>
+                        <output key={lines[m.id] ?? 0} aria-live="polite" aria-label={`${m.name} quantity`}>{lines[m.id] ?? 0}</output>
+                        <Button type="button" aria-label={`One more ${m.name}`} disabled={(lines[m.id] ?? 0) >= 100} onClick={() => setLines((now) => ({ ...now, [m.id]: (now[m.id] ?? 0) + 1 }))}>+</Button>
                       </div>
                     </div>
                   ))}
                 </div>
+              </Card>
+              <Card className="bill" title="This order" actions={count > 0 && <Button type="button" variant="ghost" onClick={() => setLines({})}>Clear</Button>}>
+                {count === 0 ? <p className="muted bill-empty">Tap a dish to add it.</p> : (
+                  <ul className="bill-lines">{items.filter((m) => lines[m.id]).map((m) => <li key={m.id}><span><strong>{lines[m.id]} ×</strong> {m.name}</span><span>{paise(lines[m.id] * m.price_paise)}</span></li>)}</ul>
+                )}
                 {place.error && <Notice tone="bad">{place.error}</Notice>}
                 {done && <Notice tone="good">{done}</Notice>}
-                {count > 0 && <p style={{ margin: 0 }}><strong>In this order:</strong> {items.filter((m) => lines[m.id]).map((m) => `${lines[m.id]} × ${m.name}`).join(", ")}</p>}
-                <div className={count ? "orderbar" : "row"}>
-                  <Button variant="primary" type="submit" busy={place.busy} disabled={!count}>{count ? `Place order · ${plural(count, "item")} · ${paise(total)}` : "Choose dishes to start an order"}</Button>
-                  {count > 0 && <Button type="button" variant="ghost" onClick={() => setLines({})}>Clear</Button>}
-                </div>
-              </form>
-            )}
-          </Async>
-        </Card>
+                <div className="bill-total"><span>Total</span><strong>{paise(total)}</strong></div>
+                <Button variant="primary" type="submit" busy={place.busy} disabled={!count}>{count ? `Place order · ${plural(count, "item")}` : "Choose dishes to start"}</Button>
+              </Card>
+            </form>
+          )}
+        </Async>
       )}
       <Card title={filter === "open" ? "Open orders" : "All orders"} actions={<div className="row"><Tabs label="Which orders" value={filter} onChange={setFilter} tabs={[{ id: "open", label: "Open" }, { id: "all", label: "All" }]} /><Button variant="ghost" onClick={orders.reload}>Refresh</Button></div>}>
         <Async res={orders} label="Loading orders">
@@ -123,6 +125,9 @@ function OrderActions({ order, changed }: { order: Order; changed: () => void })
   );
 }
 
+/** How urgent a ticket looks. The limits are shown on the page; they are a reading aid, not a rule of the restaurant. */
+const age = (placed: string, now: number) => { const m = (now - new Date(placed).getTime()) / 60_000; return m < 15 ? "short" : m <= 30 ? "long" : "late"; };
+
 function Kitchen() {
   const orders = useResource("orders", () => api<Order[]>("/orders"));
   const stations = useResource("stations", () => api<S["Station"][]>("/analytics/operations/kitchen"));
@@ -140,7 +145,7 @@ function Kitchen() {
               <section aria-label={title}><h2 style={{ marginBottom: 10 }}>{title} ({list.length})</h2>{list.length === 0 ? <Empty>{none}</Empty> : <div className="tickets">{list.map(ticket)}</div>}</section>
             );
             const ticket = (o: Order) => (
-                  <article key={o.id} className={"ticket" + (o.status === "preparing" ? " preparing" : blocked.has(o.id) ? " blocked" : "")} aria-label={`Order ${o.id}`}>
+                  <article key={o.id} className={`ticket lit wait-${age(o.created_at, now)}` + (o.status === "preparing" ? " preparing" : blocked.has(o.id) ? " blocked" : "")} aria-label={`Order ${o.id}`}>
                     <div className="ticket-head"><strong>Order {o.id}</strong><span className="wait" title={`Placed ${dateTime(o.created_at)}`}>{since(o.created_at, now)}</span></div>
                     <div className="ticket-meta"><span>Placed {isToday(o.created_at, now) ? time(o.created_at) : dateTime(o.created_at)}</span><span>{plural((o.items ?? []).reduce((n, i) => n + i.quantity, 0), "item")}</span></div>
                     <ul className="ticket-lines" aria-label={`Dishes in order ${o.id}`}>
@@ -150,11 +155,17 @@ function Kitchen() {
                     <OrderActions order={o} changed={refresh} />
                   </article>
             );
+            const portions = new Map<string, number>();
+            for (const o of open) for (const i of o.items ?? []) portions.set(dishName(i), (portions.get(dishName(i)) ?? 0) + i.quantity);
             return open.length === 0 ? <Empty>No open tickets. New orders appear here on their own.</Empty> : (
+              <>
+              <p className="key-row muted"><span className="swatch wait-short" />Waiting under 15 min<span className="swatch wait-long" />15 to 30 min<span className="swatch wait-late" />Over 30 min</p>
               <div className="board">
                 {column("Waiting to start", open.filter((o) => o.status === "pending"), "Nothing is waiting.")}
                 {column("Being prepared", open.filter((o) => o.status === "preparing"), "Nothing is being prepared.")}
               </div>
+              <section className="all-day" aria-label="Portions in all open tickets"><strong>To cook in total</strong><ul>{[...portions].sort((a, b) => b[1] - a[1]).map(([name, n]) => <li key={name}><strong>{n}</strong> {name}</li>)}</ul></section>
+              </>
             );
           }}
         </Async>
@@ -173,6 +184,9 @@ function Kitchen() {
     </Page>
   );
 }
+
+/** Stock as a share of the reorder level: under 1 is time to reorder. Without a level, anything in stock is enough. */
+const fill = (s: StockItem) => (Number(s.reorder_level) ? Number(s.quantity) / Number(s.reorder_level) : Number(s.quantity) > 0 ? 9 : 0);
 
 const WASTE = ["spoiled", "expired", "damaged", "preparation_error", "other"] as const;
 
@@ -222,6 +236,15 @@ function Inventory() {
           </Card>
         )}
       </Async>
+      {!!stock.data?.length && (
+        <Card title="Stock at a glance" actions={<p className="key-row muted"><span className="swatch stock-low" />Reorder<span className="swatch stock-near" />Close to the level<span className="swatch stock-fine" />Enough</p>}>
+          <ul className="stock-map">{[...stock.data].sort((a, b) => fill(a) - fill(b)).map((s) => (
+            <li key={s.id} className={`lit stock-${fill(s) < 1 ? "low" : fill(s) < 1.5 ? "near" : "fine"}`}>
+              <strong>{s.ingredient}</strong><span className="stock-figure">{qty(s.quantity, s.unit)}</span><span className="stock-note">{fill(s) < 1 ? "Reorder" : fill(s) < 1.5 ? "Close to the level" : "Enough"} · level {qty(s.reorder_level, s.unit)}</span>
+            </li>
+          ))}</ul>
+        </Card>
+      )}
       <Card title="All stock">
         <Async res={stock} label="Loading stock">
           {(rows) => <DataTable pageSize={12} rows={rows} rowKey={(r) => r.id} caption="Stock levels" search={(r) => r.ingredient} empty="No ingredients recorded." columns={[

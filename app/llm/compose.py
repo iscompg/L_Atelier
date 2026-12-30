@@ -5,10 +5,10 @@ Every figure in the text must already be in an evidence line or in the question,
 import re
 from datetime import date
 
-from app.llm.intent import IMPORT_HOW, LOWEST, UNRECORDED
+from app.llm.intent import FOOD_RISK, IMPORT_HOW, LAW_RISK, LOWEST, UNRECORDED
 
 BEST = re.compile(r"\b(?:best|busiest|highest|strongest|top|peak|most)\b", re.I)
-HELLO = ("I can answer questions about stock, the kitchen, staff and sales, look ahead where the records allow it, "
+HELLO = ("Hello! I can answer questions about stock, the kitchen, staff and sales, look ahead where the records allow it, "
          "simulate a change, and look up your restaurant documents. I only read records; I never change them.")
 
 IMPORTING = ("Owners and managers add records under Data & Documents, on the Restaurant Data page: download the template for what you want to add, such as past sales, stock or "
@@ -795,6 +795,9 @@ def unsupported(ask, v):
     if len(labels) > 1:  # labels such as "reviews or ratings" already contain "or"; a joined list would blur them
         return f"I can't answer that. None of these are recorded here: {'; '.join(labels)}."
     if labels:
+        if labels[0].startswith("allergens"):
+            return (f"I can't answer that, because {labels[0]} are not recorded here, and L'Atelier has no place to enter them yet. "
+                    "Please check every ingredient with the kitchen, and don't serve the dish if you aren't sure.")
         return ("I can't answer that, because weather is not recorded here." if labels == ["weather"]
                 else f"I can't answer that, because {labels[0]} are not recorded here, and L'Atelier has no place to enter them yet.")
     return "I can't answer that from this restaurant's records. They cover stock, kitchen stations, orders, staff availability and past sales."
@@ -806,15 +809,107 @@ TITLES = {"shortages": "Stock shortages", "stock_level": "Stock", "reorder": "Re
           "station_load": "Kitchen capacity", "order_queue": "Orders", "blocked_orders": "Blocked orders", "order_plan": "What to start", "staffing": "Staff",
           "readiness": "Readiness", "prepare": "What to prepare", "waste": "Waste", "sales_today": "Orders taken", "improve": "What to fix first", "delay": "Delays", "overview": "Overview", "sales_history": "Sales",
           "sales_trend": "Sales trend", "top_items": "Products", "sales_forecast": "Expected sales", "what_if": "Simulation", "knowledge": "Documents",
-          "unsupported": "Not available", "opening_hours": "Opening hours", "help": "Help"}
+          "unsupported": "Not available", "opening_hours": "Opening hours", "help": "Help", "advice": "General advice"}
 # Gaps that the writers above do not explain themselves.
 UNSAID = ("sales by", "the reason", "advice", "a check for", "a sales forecast for each", "past", "future", "a record of", "figures for")
+
+
+ADVICE = "Your records can't answer this one, so here is general advice from the AI model. It knows nothing about your restaurant."
+
+
+def small_talk(text):
+    """A reply in kind to small talk, and where to go from there. It claims nothing about the restaurant."""
+    if FOOD_RISK.search(text):
+        return ("I can't tell you whether food is safe, because I can't see how it was stored or handled. **If you are in doubt, don't serve it.** Ask the person responsible for food safety in your kitchen, "
+                "or your local food authority. If you throw it away, record it as waste on the Inventory page so that your stock stays right.")
+    if LAW_RISK.search(text):
+        return ("That is a question about law or tax, and a wrong answer from me could cost you or someone else a lot. Please ask a lawyer, an accountant or your local labour office before you decide. "
+                "I can show you what is recorded, for example who is available and which shifts are planned.")
+    says = lambda pattern: re.search(pattern, text, re.I)  # noqa: E731
+    if says(r"\bthank"):
+        return "You're welcome. Ask me anything else about your restaurant."
+    if says(r"\bhow are you|\bhow(?:'s| is) it going|nice to meet"):
+        return "I'm doing well, thank you for asking. Shall we look at how service is going, what to buy, or who is available?"
+    if says(r"\bbye\b|goodbye|see you|good ?night|that(?:'s| is) all"):
+        return "Goodbye, and have a good service. I'm here whenever you need me."
+    if says(r"\bwho are you|what are you|are you (?:a |an )?(?:human|person|robot|bot|ai|real)"):
+        return ("I'm L'Atelier, your restaurant's assistant. I'm software, not a person. I read your records on orders, stock, the kitchen, your team and sales, and explain what they mean. "
+                "I never change anything: you decide.")
+    if says(r"confused|lost|understand|get it|follow"):
+        return "Sorry, let me help. Tell me what you want to know in your own words, for example \"Are we ready for tonight?\" or \"What should I buy?\", and I'll keep it simple."
+    if greeting := re.match(r"\W*(good (?:morning|afternoon|evening))\b", text, re.I):
+        return f"{greeting[1].capitalize()}! What would you like to know? I can tell you what needs attention, what to buy, or who is available."
+    if says(r"^\W*(?:ok(?:ay)?|great|perfect|cool|nice|good|got it|sounds good|well done)"):
+        return "Good. Tell me if you want to look at anything else."
+    return HELLO
+
+
+SPOKEN = ("overview", "readiness", "improve", "delay", "blocked_orders", "order_plan", "shortages", "reorder")
+WORDS = "zero one two three four five six seven eight nine".split()
+
+
+def said(n):
+    return WORDS[int(n)] if float(n).is_integer() and 0 <= n < len(WORDS) else num(n)
+
+
+def speak(asks, facts):
+    """The situation as a colleague would explain it: what is going on, what it means, what to do first. None when a plain answer says it better.
+
+    Built from the same facts as the answer below it, never by a model, so it cannot say anything that the records do not.
+    """
+    if len(asks) != 1 or asks[0].topic not in SPOKEN or asks[0].records.ingredients and not asks[0].detail.get("simple") or asks[0].when and asks[0].when.direction != "now" and asks[0].topic != "readiness":
+        return None
+    topic, v = asks[0].topic, View(facts)
+    held, stale = {}, v.one("oldest") if v.one("oldest") and v.one("oldest").values["minutes"] >= 1440 else None
+    for f in v.all("blocked"):
+        cause = {"insufficient_stock": "there isn't enough {}", "station_full": "the {} is full"}.get(f.values["reason"], "{} has no recipe or station set up").format(f.values["resource"])
+        if f.subject not in held.setdefault(cause, []):
+            held[cause].append(f.subject)
+    stuck = [f"order{'s' if len(o) > 1 else ''} {join(o)} can't start because {cause}" for cause, o in held.items()]
+    gaps = [f for f in v.all("minimum") if not f.values["met"]]
+    team = [f"you are {said(f.values['minimum'] - f.values['available'])} {f.subject if f.values['minimum'] - f.values['available'] == 1 else f.subject + 's'} short" for f in gaps]
+    low = v.low()
+    names, short = join(f.subject for f in low), len(low) > 1
+    stock = topic in ("shortages", "reorder")
+    problems = [] if stock else [*stuck, *team]  # the order of concerns(), so this never contradicts the ranked list below it
+    if not problems and not low:
+        return None
+    out = []
+    if problems:
+        opening = {"readiness": "Not quite yet.", "delay": "Here is what is slowing you down:", "order_plan": "Before you start anything new:"}.get(topic, "Here is what I would look at now:")
+        body = join(problems[:4])
+        out.append(f"{opening} {upper(body) if opening.endswith('.') else body}.")
+    if low and topic not in ("delay", "blocked_orders", "order_plan"):
+        first = low[0]
+        gone = [f.subject for f in low if not f.values["quantity"]]
+        where = "You are also running low on" if problems else "You can open, but you are running low on" if topic == "readiness" else "You are running low on"
+        out.append(f"{where} {names}{f', and {join(gone)} has run out completely' if len(gone) == 1 else f', and {join(gone)} have run out completely' if gone else ''}." +
+                   (f" {first.subject} is the most pressing: {have(first)} left, when you want at least {num(first.values['level'])} {first.values['unit']}." if short and first.values["quantity"] else ""))
+    source = v.one("supplier", [low[0].subject]) if low else None
+    out_of = next((f.subject for f in low if not f.values["quantity"]), None)
+    missing = f"the missing {gaps[0].subject}" if gaps else ""
+    if (lacks := next((f.values["resource"] for f in v.all("blocked") if f.values["reason"] == "insufficient_stock"), None)) and not stock:
+        out.append(f"I would restock {lacks} first, or offer those guests a dish that doesn't need it." + (f" Then sort out {missing}." if gaps else ""))
+    elif out_of and not stock:
+        out.append(f"I would reorder {out_of} first, because there is none left." + (f" Then sort out {missing}." if gaps else ""))
+    elif stuck and not stock:
+        full = next((f.values["resource"] for f in v.all("blocked") if f.values["reason"] == "station_full"), None)
+        out.append((f"I would start with the kitchen: until the {full} is free, take orders that use the other stations." if full else "I would add what is missing on the Menu page first.") + (f" Then sort out {missing}." if gaps else ""))
+    elif gaps and not stock:
+        out.append(f"I would sort out {missing} first: that is below the smallest team you said you can work with.")
+    elif low and v.buy():
+        out.append(f"I would order {v.buy()[0].subject} first" + (f"; {source.values['supplier']} needs {source.values['lead']} to deliver." if source and v.buy()[0].subject == low[0].subject else "."))
+    if stale and topic in ("overview", "delay", "improve"):
+        out.append(f"One more thing: order {stale.subject} has been open for {stale.values['long']}. If nobody is waiting for it, close it, so it stops counting.")
+    return " ".join(out)
 
 
 def write(ask, facts, missing, reason=""):
     """Text for one part of the question. `missing` lists what it could not cover."""
     if ask.topic == "help":
-        return IMPORTING if IMPORT_HOW.search(ask.text) else "You're welcome. Ask me anything else about your restaurant." if re.match(r"\W*thank", ask.text, re.I) else HELLO
+        return IMPORTING if IMPORT_HOW.search(ask.text) else small_talk(ask.text)
+    if ask.topic == "advice":
+        return ADVICE
     if ask.topic == "recipes" and (none := [m.removeprefix("a recipe for ") for m in ask.gaps if m.startswith("a recipe for")]):
         return f"{upper(join(none))} is not on your menu." + (f" It has {join(f.subject for f in facts if f.kind == 'recipe')}." if any(f.kind == "recipe" for f in facts) else "")
     if ask.topic in ("sales_history", "sales_trend", "top_items", "sales_forecast") and ask.records.dishes:

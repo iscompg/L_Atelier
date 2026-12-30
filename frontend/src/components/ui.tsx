@@ -1,15 +1,17 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode, type KeyboardEvent } from "react";
 import { tidy } from "../lib/format";
+import { useGlide } from "../lib/motion";
 import type { Resource } from "../lib/hooks";
 import { Icon } from "./icons";
 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "info";
 
-export function Page({ title, intro, actions, children }: { title: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+export function Page({ title, eyebrow, intro, actions, children }: { title: string; eyebrow?: string; intro?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <header className="page-head">
         <div>
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h1 id="page-title" tabIndex={-1}>{title}</h1>
           {intro && <p className="intro">{intro}</p>}
         </div>
@@ -22,7 +24,7 @@ export function Page({ title, intro, actions, children }: { title: string; intro
 
 export function Card({ title, actions, children, className = "" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={"card " + className}>
+    <div className={"card lit " + className}>
       {(title || actions) && (
         <div className="card-head">
           {title && <h2>{title}</h2>}
@@ -40,7 +42,7 @@ export function Grid({ children, min = 220 }: { children: ReactNode; min?: numbe
 
 export function Stat({ label, value, hint, tone = "neutral" }: { label: string; value: ReactNode; hint?: ReactNode; tone?: Tone }) {
   return (
-    <div className={`stat tone-${tone}`}>
+    <div className={`stat lit tone-${tone}`}>
       <span className="stat-label">{label}</span>
       <strong className="stat-value">{value}</strong>
       {hint && <span className="stat-hint">{hint}</span>}
@@ -143,6 +145,7 @@ export function Async<T>({ res, label, children }: { res: Resource<T>; label?: s
 export function Tabs<K extends string>({ tabs, value, onChange, label }: { tabs: { id: K; label: string }[]; value: K; onChange: (id: K) => void; label: string }) {
   const id = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const box = useGlide<HTMLDivElement>("[aria-selected=true]", value, tabs.length);
   const key = (e: KeyboardEvent, i: number) => {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
@@ -151,7 +154,7 @@ export function Tabs<K extends string>({ tabs, value, onChange, label }: { tabs:
     refs.current[next]?.focus();
   };
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div ref={box} className="tabs glide" role="tablist" aria-label={label}>
       {tabs.map((t, i) => (
         <button key={t.id} ref={(el) => { refs.current[i] = el; }} role="tab" id={`${id}-${t.id}`} aria-selected={t.id === value}
           tabIndex={t.id === value ? 0 : -1} className="tab" onClick={() => onChange(t.id)} onKeyDown={(e) => key(e, i)}>
@@ -179,7 +182,7 @@ export function Pairs({ rows }: { rows: [string, ReactNode][] }) {
 export function Related({ links, label = "Where to go next" }: { links: { to: string; label: string; why: string }[]; label?: string }) {
   return (
     <nav className="related" aria-label={label}>
-      {links.map((l) => <a key={l.to + l.label} href={"#/" + l.to}><Icon name={l.to.split("?")[0]} /><span><strong>{l.label}</strong><span className="muted">{l.why}</span></span></a>)}
+      {links.map((l) => <a key={l.to + l.label} className="lit" href={"#/" + l.to}><Icon name={l.to.split("?")[0]} /><span><strong>{l.label}</strong><span className="muted">{l.why}</span></span></a>)}
     </nav>
   );
 }
@@ -187,7 +190,7 @@ export function Related({ links, label = "Where to go next" }: { links: { to: st
 /** A large choice: a title, what it answers, and an icon. Used for goals and scenarios. */
 export function Choice({ icon, title, text, onClick, selected, disabled }: { icon: string; title: string; text: string; onClick: () => void; selected?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" className="choice" aria-pressed={selected} disabled={disabled} onClick={onClick}>
+    <button type="button" className="choice lit" aria-pressed={selected} disabled={disabled} onClick={onClick}>
       <Icon name={icon} /><span><strong>{title}</strong><span className="muted">{text}</span></span>
     </button>
   );

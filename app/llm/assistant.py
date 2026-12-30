@@ -15,6 +15,7 @@ from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from app import forecasting, knowledge, memory, what_if
 from app.llm import compose, intent as reading, specialists
+from app.llm.advice import WAITING
 from app.llm.agent import authority, bound_queries
 from app.llm.answers import Answer, Evidence, Fact, synthesize
 from app.llm.api import ASKING, DENIED, WRITE
@@ -91,6 +92,8 @@ class AssistantAnswer(Answer):
     context: Context | None = None
     detail: Literal["brief", "standard", "detailed"] = "standard"  # the length this answer was written at
     details: str | None = None  # the fuller answer, when it says more than the reply
+    spoken: str | None = None  # the situation in a colleague's words, from the same facts; the reply then holds the details
+    advice_key: str | None = None  # POST /agents/assistant/advice gets general advice from the model; this answer never waits for it
     model_calls: int = 0
     elapsed_ms: float = 0
     agent_trace: list[TimedEvent] = Field(default_factory=list)
@@ -163,7 +166,7 @@ NAMED = {"stock": "ingredients", "supplier": "ingredients", "recipe": "dishes", 
 
 def judge(ask, facts, failed, inferred):
     """(status, what is missing) for one ask, from the facts alone."""
-    if ask.topic == "help":
+    if ask.topic in ("help", "advice"):
         return "complete", []
     if ask.topic == "unsupported":
         return "missing", ["any record of this"]
@@ -302,7 +305,7 @@ def simulate(scope, message, deadline):
 
 def remember(scope, asks, facts):
     """Topics, dates and names for the next turn. Names the answer singled out become what "them" refers to; figures are never kept."""
-    asks = [a for a in asks if a.topic not in ("help", "unsupported", "unauthorized")]
+    asks = [a for a in asks if a.topic not in ("help", "advice", "unsupported", "unauthorized")]
     if not asks:
         return None
     first, v = asks[0], compose.View(facts)
@@ -511,6 +514,11 @@ def run(request, body, intent=None):
     full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
     if intent.asks and all(a.detail.get("more") and a.topic != "top_items" for a in intent.asks) and full == reply and completion in ("complete", "partial"):
         full = reply = reply + "\n\nThat is everything the records hold on this."
+    spoken = compose.speak(intent.asks, facts) if completion in ("complete", "partial") else None
+    if spoken and not compose.grounded(spoken, evidence):
+        spoken = None
+    if spoken and any(a.detail.get("simple") for a in intent.asks):  # "say that simply": the explanation is the answer, the list stays one click away
+        reply, spoken = spoken, None
     disagreements = conflicts(facts)
     # Suggested actions are worked out from the same records (for example reorder level minus stock), so their figures count as known.
     if compose.grounded(full, evidence, body.message + " ".join(reasons.values()) + " " + " ".join(r.action for r in recommendations)):
@@ -532,7 +540,7 @@ def run(request, body, intent=None):
                   recommendations=recommendations, traces=traces)
     return finish(base, completion, intent=intent, understood_by="model" if inferred else "rules", parts=parts, participants=list(people.values()), facts=facts,
                   conflicts=disagreements, suggestions=compose.suggestions(intent.asks, facts), approved_context=approved,
-                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls, detail=level, details=full if full != reply else None)
+                  context=remember(scope, intent.asks, facts) or context, model_calls=model_calls, detail=level, spoken=spoken, details=full if full != reply else None)
 
 
 def relevant(ask: Ask, fact: Fact):
@@ -598,7 +606,10 @@ def suggest(request: Request):
 @router.post("/assistant", response_model=AssistantAnswer)
 def ask(body: AssistantRequest, request: Request):
     try:
-        return run(request, body)
+        answer = run(request, body)
+        if body.use_model and [p.topic for p in answer.parts] == ["advice"]:
+            answer.advice_key = WAITING.put(request.state.user_id, request.state.restaurant_id, body.message)
+        return answer
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == "57014":
             raise HTTPException(504, "Restaurant report timed out.") from None

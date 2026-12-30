@@ -84,13 +84,13 @@ Steps marked **(demo only)** change records. Do not do them on the live site.
 2. Check the menu. Expected: only **Platform Administration** and **Account & Access**. Register nothing.
 3. Sign out and press Back, as in step 8 of section A.
 
-## G. Phases 10B.0 and 10B.0.1 on their preview (not live, not the demonstration)
+## G. Phases 10B.0 to 10B.0.2 on their preview (not live, not the demonstration)
 
 Preview: http://127.0.0.1:5190, with invented data and its own accounts. Sections A to F stay as they are and still apply to the live and demonstration sites.
 
 | Check | Status |
 |---|---|
-| Browser suite: six roles, both themes, 360 to 1920 px | passed automatically, 2026-12-25 |
+| Browser suite: six roles, both themes, 360 to 1920 px | passed automatically, 2026-12-25 (10B.0.1) and 2026-12-31 (10B.0.2) |
 | Owner: ask three questions of your own. Are the answers right and clear? | person **pending** |
 | Owner or manager: make a plan for tonight, and try "Fewer customers than usual" with no new orders | person **pending** |
 | Kitchen, on a tablet or phone: start and complete an order | person **pending** |

@@ -72,6 +72,16 @@ Questions that are not about staff therefore assume the minimum team, and the an
 
 The last one is a planner, not a trained model. The learned policies of Phase 7 did not beat simpler planning and are not used here.
 
+## How Ask L'Atelier talks
+
+1. **The situation first**, as a colleague would say it: what is wrong, what it means, what to do first. It is put together from the records by fixed rules, not written by the AI model, so every figure in it is a recorded one. Its first step is the first point of the list below it.
+2. **The points** with figures, then what is not known.
+3. **General advice.** "How do I keep my waiters motivated?" is not in any record. Owners and managers then get a short text from the local AI model under the label *General advice, written by AI*. The model gets the question only, no restaurant records. Text that states figures, prices, links or claims about the restaurant is not shown, and the page says so.
+4. Food safety, allergies, law, tax and dismissal never go to the model for advice: a wrong answer there can hurt someone. Common wordings get a fixed, careful reply that says who or what to check instead ("If you are in doubt, don't serve it"). They are recognised by rules, so an unusual wording can still get an ordinary answer from the records.
+5. "Explain that simply", "how are you?" and "I don't understand" get a fitting reply. It never claims to be a person.
+
+Tried and dropped: letting the local 3B model reword the answers. It passed the checks only about a third of the time, and some versions were wrong ("order 2 kg of paneer" when 2 kg was left).
+
 ## Everyday questions: results
 
 113 questions; no model was retrained. "Correct" means that the answer is about the right subject, contains what was asked for, and shows no raw dates or technical words.
