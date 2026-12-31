@@ -18,6 +18,7 @@ from app.llm.collaboration import router as collaboration_router
 from app.llm.goals import router as goals_router
 from app.llm.manager import router as manager_router
 from app.llm.specialists import router as agents_router
+from app.llm import advice
 from app.db import database_engine
 from app.analytics import router as analytics_router
 from app.operations import router, start_preparation
@@ -62,6 +63,7 @@ def create_app(engine=None):
     app.include_router(platform.platform)
     app.include_router(platform.invites)
     app.include_router(platform.requests_router)
+    app.include_router(advice.router)  # checks the session itself, so no database connection is held while the model works
     protected = APIRouter(dependencies=[Depends(authorize, scope="function")])
     protected.include_router(onboarding.router)
     protected.include_router(memory_sessions.router)

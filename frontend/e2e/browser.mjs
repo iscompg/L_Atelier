@@ -167,6 +167,19 @@ await check("owner signs in; the session is an HttpOnly cookie the page cannot r
 });
 await check("overview shows live order and kitchen figures", async () => { await page.go("/overview"); await page.waitText("Needs your attention"); await page.waitText("Waiting to start"); await page.waitText("Kitchen now"); await page.shot("desktop-overview"); });
 let orderId;
+await check("10B.0.2 Ctrl K finds a page by an everyday word; the menu stays in view while the page scrolls", async () => {
+  await page.go("/overview"); await page.waitText("Kitchen now");
+  await js("scrollTo(0, 600)"); await sleep(300);
+  const top = await js("Math.round(document.getElementById('sidebar').getBoundingClientRect().top)");
+  if (top < 0 || top > 40) throw new Error("the menu scrolled away: top " + top);
+  await js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }))");
+  await js("__t.fill('Page or question', 'delivery')"); await sleep(150);
+  const first = await js("document.querySelector('.command [role=option]').innerText.replace(/\\s+/g, ' ')");
+  await js("document.querySelector('.command input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))");
+  await page.waitText("What is in stock, what to reorder");
+  if (await js("!!document.querySelector('dialog.command[open]')")) throw new Error("the finder stayed open");
+  return `menu top ${top}px after scrolling; "delivery" found "${first}"`;
+});
 await check("owner places an order from the menu", async () => {
   await page.go("/orders");
   await page.waitText("New order");
@@ -405,7 +418,7 @@ for (const [label, w, h, mobile] of [["tablet", 820, 1180, true], ["phone", 390,
     await page.load("/#/orders");
     await page.waitText("New order");
     const layout = await js(`({ overflow: document.documentElement.scrollWidth - window.innerWidth, menu: __t.visible(__t.button('Menu')),
-      sidebar: document.getElementById('sidebar').getBoundingClientRect().right <= 0, rowDisplay: getComputedStyle(document.querySelector('.table-wrap tr') ?? document.body).display })`);
+      gap: Math.round(document.getElementById('page-title').getBoundingClientRect().top + scrollY), sidebar: document.getElementById('sidebar').getBoundingClientRect().right <= 0, rowDisplay: getComputedStyle(document.querySelector('.table-wrap tr') ?? document.body).display })`);
     await page.shot(`${label}-orders`);
     await page.click("Menu");
     await sleep(300);
@@ -414,7 +427,7 @@ for (const [label, w, h, mobile] of [["tablet", 820, 1180, true], ["phone", 390,
     await page.go("/kitchen");
     await sleep(500);
     await page.shot(`${label}-kitchen`);
-    if (layout.overflow > 0 || !layout.menu || !layout.sidebar || !open) throw new Error(JSON.stringify({ ...layout, open }));
+    if (layout.overflow > 0 || !layout.menu || !layout.sidebar || !open || layout.gap > 320) throw new Error(JSON.stringify({ ...layout, open }));
     return JSON.stringify({ ...layout, open });
   });
 }

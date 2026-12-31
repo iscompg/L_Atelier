@@ -1,18 +1,21 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type S } from "../api/client";
 import type { AgentCard } from "../api/types";
+import { Icon } from "../components/icons";
 import { DataTable } from "../components/table";
 import { Advanced, Badge, Button, Card, Field, Kind, List, Notice, Page, AnswerText, type Tone } from "../components/ui";
 import { num, tidy, words } from "../lib/format";
 import { routeParam, useAction, useResource } from "../lib/hooks";
 import { useKept } from "../lib/memo";
+import { calm } from "../lib/motion";
 
 type Answer = S["AssistantAnswer"];
 type Length = Answer["detail"];
 const LENGTHS: [Length, string][] = [["brief", "Brief"], ["standard", "Standard"], ["detailed", "Detailed"]];
 // Kept in memory while the app is open, like the theme: the frontend stores nothing in the browser.
 let chosenLength: Length = "standard";
-interface Turn { question: string; answer?: Answer; error?: string; retry?: boolean }
+type Advice = S["Advice"];
+interface Turn { question: string; answer?: Answer; advice?: Advice; error?: string; retry?: boolean }
 
 const COMPLETION: Record<string, [string, Tone]> = {
   complete: ["Complete", "good"], partial: ["Partly answered", "warn"], missing: ["Not in the records", "warn"], failed: ["Could not be answered", "bad"],
@@ -57,6 +60,12 @@ export default function Manager() {
     try {
       const answer = await api<Answer>("/agents/assistant", { method: "POST", body: { message: question, context, use_memory: memory, detail: length }, timeoutMs: 90_000, signal: control.signal });
       setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, answer } : t)));
+      if (answer.advice_key) {
+        // The reply is already on screen; the model's general advice follows when it is ready, and its absence is said.
+        const advice = await api<Advice>("/agents/assistant/advice", { method: "POST", body: { key: answer.advice_key }, timeoutMs: 45_000, signal: control.signal })
+          .catch((): Advice => ({ status: "unavailable", text: null, reason: null }));
+        setTurns((all) => all.map((t, i) => (i === all.length - 1 ? { ...t, advice } : t)));
+      }
     } catch (e) {
       // Stopped, unreachable, timed out or a temporary server failure can be tried again; a refused or invalid request cannot.
       const status = e instanceof ApiError ? e.status : 0;
@@ -69,6 +78,13 @@ export default function Manager() {
   const send = (q: string) => { const question = q.trim(); if (!question || ask.busy) return; setText(""); void ask.go(question.slice(0, 2000)); };
   const retry = (i: number) => { if (ask.busy) return; const { question } = turns[i]; setTurns((all) => all.filter((_, j) => j !== i)); void ask.go(question); };
   const last = turns.at(-1)?.answer;
+  const end = useRef<HTMLDivElement>(null);
+  const seen = useRef(turns.length);
+  useEffect(() => {
+    // Follow a new question down the page, never a conversation that was only reopened.
+    if (turns.length > seen.current) end.current?.scrollIntoView?.({ block: "start", behavior: calm() ? "auto" : "smooth" });
+    seen.current = turns.length;
+  }, [turns.length]);
   return (
     <Page title="Ask L'Atelier" intro="Your restaurant's assistant. Ask about orders, stock, the kitchen, your team or sales in your own words. It only reads your records and never changes anything."
       actions={turns.length > 0 && <Button variant="ghost" onClick={() => setTurns([])} disabled={ask.busy}>New conversation</Button>}>
@@ -76,24 +92,24 @@ export default function Manager() {
       <div className="chat" aria-live="polite">
         {turns.length === 0 && (
           <Card className="welcome">
-            <div><h2>What would you like to know?</h2>
-              <p className="muted" style={{ margin: "4px 0 0" }}>Pick a question or write your own. You can follow up with "why?" or "and tomorrow?".</p></div>
+            <div className="welcome-head"><span className="orb" aria-hidden="true" /><h2>What would you like to know?</h2>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Write the way you talk. You can follow up with "why?", "and tomorrow?" or "explain that simply".</p></div>
             {start.map(([group, qs]) => (
               <div key={group} className="stack" style={{ gap: 6 }}><strong style={{ fontSize: ".84rem" }}>{group}</strong>
-                <div className="chips">{qs.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}</div></div>
+                <div className="prompts">{qs.map((q) => <button key={q} className="prompt lit" onClick={() => send(q)}><span>{q}</span><Icon name="arrow" /></button>)}</div></div>
             ))}
           </Card>
         )}
         {turns.map((t, i) => (
-          <div key={i} className="stack">
+          <div key={i} className="stack exchange" ref={i === turns.length - 1 ? end : undefined}>
             <div className="turn user"><span className="sr-only">You asked: </span>{t.question}</div>
-            {t.answer ? <Reply answer={t.answer} /> : t.error ? (
+            {t.answer ? <Reply answer={t.answer} advice={t.advice} waiting={ask.busy && i === turns.length - 1} /> : t.error ? (
               <div className="turn assistant"><Notice tone={t.error === "You stopped this answer." ? "info" : "bad"} title="No answer.">{t.error} Nothing was changed.</Notice>
                 {t.retry && i === turns.length - 1 && <div><Button onClick={() => retry(i)} disabled={ask.busy}>Try again</Button></div>}</div>
             ) : (
               <div className="turn assistant" aria-busy="true">
                 <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
-                <div className="thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Reading your records. Most answers take a few seconds, some up to a minute.</div>
+                <div className="thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Looking through your records…</div>
                 <div><Button variant="ghost" onClick={() => stopper.current?.abort()}>Stop</Button></div>
               </div>
             )}
@@ -105,7 +121,7 @@ export default function Manager() {
         <label className="sr-only" htmlFor="question">Question</label>
         <textarea id="question" rows={2} maxLength={2000} value={text} placeholder="For example: Are we ready for tonight?" onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} />
-        <Button variant="primary" type="submit" busy={ask.busy} disabled={!text.trim()}>Ask</Button>
+        <Button variant="primary" type="submit" className="ask-btn" busy={ask.busy} disabled={!text.trim()}>{!ask.busy && <Icon name="send" />}Ask</Button>
         <div className="message-options">
           <label className="check"><input type="checkbox" checked={memory} onChange={(e) => setMemory(e.target.checked)} />Use saved preferences</label>
           <label>Answer length
@@ -132,7 +148,7 @@ function AiStatus() {
  * One answer, summary first: what is happening, what you could do, how sure it is, then the supporting evidence.
  * Agents, tools, model details and the recorded execution steps are kept in a collapsed advanced section.
  */
-function Reply({ answer }: { answer: Answer }) {
+function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; waiting: boolean }) {
   const [label, tone] = COMPLETION[answer.completion] ?? [words(answer.completion), "neutral" as Tone];
   const kinds = new Set(answer.facts.map((f) => factKind(f.kind)));
   const ran = answer.participants.filter((p) => p.status !== "not_required");
@@ -153,7 +169,15 @@ function Reply({ answer }: { answer: Answer }) {
         <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
         {answer.completion !== "complete" && <Badge tone={tone}>{label}</Badge>}{[...kinds].filter((k) => k !== "observed").map((k) => <Kind key={k} kind={k} />)}
       </div>
-      <AnswerText text={more && answer.details ? answer.details : answer.reply} />
+      {answer.spoken && <AnswerText className="reply md spoken" text={answer.spoken} />}
+      <AnswerText className={"reply md" + (answer.spoken ? " facts" : "")} text={more && answer.details ? answer.details : answer.reply} />
+      {answer.advice_key && (
+        <section className="advice" aria-label="General advice" aria-busy={!advice && waiting}>
+          <Badge tone="info">General advice, written by AI</Badge>
+          {advice?.text ? <AnswerText text={advice.text} /> : !advice && waiting ? <div className="thinking" role="status"><span className="dots" aria-hidden="true"><i /><i /><i /></span>Thinking of a few ideas…</div>
+            : <p className="muted" style={{ margin: 0 }}>{advice?.status === "refused" ? "The AI's advice did not pass our checks, so it is not shown. Try asking in another way." : "The AI model is not available right now. Your records can still be asked about."}</p>}
+        </section>
+      )}
       {answer.details && <div><Button variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? "Show less" : "View details"}</Button></div>}
       {answer.recommendations.length > 0 && (
         <section className="recs" aria-labelledby={id + "todo"}>

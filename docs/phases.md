@@ -2573,6 +2573,27 @@ Forecasts are whole portions, a missing forecast is explained in everyday words,
 - Not done: the checks by a person in section G of [acceptance.md](acceptance.md), a trial with restaurant staff, a screen reader, other browsers than Chrome, and real phones.
 - The version is still 0.13.0 in the code. Setting 0.14.0 is part of the release.
 
+## Phase 10B.0.2: look, movement and conversation, 2026-12-31
+
+Branch `phase-10b0-2-experience-upgrade`, from `7fbaa29`. **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained. It is not part of the `v0.14.0` proposal below unless that is decided.
+
+- **Look.** New colours, round shapes and a card layout for every page; dish tiles with a running bill in Orders; tickets coloured by waiting time and a "to cook in total" bar in Kitchen; stock at a glance in Inventory; dials and seven days of orders on Overview ([design-system.md](design-system.md)).
+- **Movement.** Sliding highlights, page fades, cards that lift. Measured on this computer in headless Chrome at 1440 px: 7 ms per frame in the middle and at most 35 ms while changing pages, moving over cards and scrolling. No other device was measured.
+- **Finder.** Ctrl K reaches any page the role may open, or asks a question.
+- **Conversation.** A spoken summary before the points, small talk, and labelled general advice from the local model ([client-experience.md](client-experience.md#how-ask-latelier-talks)). New: `POST /agents/assistant/advice`, for owners and managers. It takes a key that works once, for 5 minutes, for the person who asked; no database connection is held while the model writes.
+
+Found and corrected while looking at the pages: the menu scrolled away on a desktop and left an empty screen on phones; two quick taps on different dishes counted as one; the summary named another first step than the list below it; "Is it safe to serve chicken that was left out overnight?" was answered with the amount of chicken in stock.
+
+| Check | Result |
+|---|---|
+| Backend tests | 696 tests on the final code: 688 passed, 8 skipped |
+| Frontend tests, types, lint | 63 passed; clean |
+| Browser suite, three parts on throwaway data | all 64 passed |
+| Everyday questions (113) | 113 correct, every figure in the evidence. Not unseen questions: this shows only that nothing broke |
+| By a person | **pending**, section G of [acceptance.md](acceptance.md) |
+
+Limits before many restaurants use it: one local model answers one request at a time; advice keys and request limits are kept in one process; advice was read for a handful of questions only and is as good as a small model. Public access needs a server, a domain and the open points in [security.md](security.md).
+
 ### Release `v0.14.0`, prepared 2026-12-31, not approved
 
 Phases 10B.0 and 10B.0.1 since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.

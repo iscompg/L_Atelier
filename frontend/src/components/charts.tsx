@@ -95,7 +95,7 @@ export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v)
         {[...new Set([0, nearest(at01, 0.5), xs.length - 1])].map((i, n, all) => (
           <text key={i} x={x(xs[i])} y={H - 6} textAnchor={n === 0 && all.length > 1 ? "start" : n === all.length - 1 && all.length > 1 ? "end" : "middle"} className="axis">{xLabel(xs[i])}</text>
         ))}
-        {picked !== null && <line x1={x(picked)} x2={x(picked)} y1={T} y2={H - B} className="crosshair" />}
+        {picked !== null && <line x1={0} x2={0} y1={T} y2={H - B} className="crosshair" style={{ transform: `translateX(${x(picked)}px)` }} />}
         {series.map((s) => {
           const segments: string[] = [];
           let open = false;
@@ -109,7 +109,8 @@ export function Lines({ series: given, label, height = 230, yLabel, xLabel = (v)
               {s.points.map((p) => typeof p.low === "number" && typeof p.high === "number" && (
                 <line key={"r" + p.x} x1={x(p.x)} x2={x(p.x)} y1={y(p.low)} y2={y(p.high)} className="band" />
               ))}
-              <path d={segments.join(" ")} className="line" />
+              <path d={segments.join(" ")} className="line" pathLength={1} />
+              {s.tone === "a" && s.points.length > 1 && s.points.every((p) => p.y !== null) && <path d={`${segments.join(" ")} L${x(s.points.at(-1)!.x).toFixed(1)},${y(0)} L${x(s.points[0].x).toFixed(1)},${y(0)} Z`} className="area" fill="var(--series-a)" fillOpacity=".09" />}
               {s.points.map((p, i) => p.y !== null && (s.points.length <= 16 || p.x === picked || (s.points[i - 1]?.y ?? null) === null && (s.points[i + 1]?.y ?? null) === null) && <circle key={p.x} cx={x(p.x)} cy={y(p.y)} r={p.x === picked ? 5 : 4} className="dot" />)}
             </g>
           );

@@ -2,9 +2,10 @@ import { useState, type ReactNode } from "react";
 import { api, type S } from "../api/client";
 import type { Monitor, Order, PlannedShift, Records, StaffMember } from "../api/types";
 import { Lines } from "../components/charts";
+import { Arc, Columns, Count, Dial } from "../components/gauge";
 import { Icon } from "../components/icons";
-import { Async, Badge, Button, Card, Empty, Grid, Kind, Loading, Notice, Page, Related, Stat } from "../components/ui";
-import { day, inr, num, paise, pct, plural, qty, since, time, words, isToday } from "../lib/format";
+import { Async, Badge, Button, Card, Empty, Kind, Loading, Notice, Page, Related, Stat } from "../components/ui";
+import { day, inr, num, paise, plural, qty, since, time, words, isToday } from "../lib/format";
 import { useNow, useResource, type Resource } from "../lib/hooks";
 import { useSession } from "../session";
 
@@ -32,7 +33,7 @@ function attention(now: number, orders: Order[], blocks: S["Block"][], short: S[
 }
 
 export default function Overview() {
-  const { role, current } = useSession();
+  const { me, role, current } = useSession();
   const orders = useResource("orders", () => api<Order[]>("/orders"));
   const blocks = useResource("blocks", () => api<S["Block"][]>("/analytics/operations/bottlenecks"));
   const stations = useResource("stations", () => api<S["Station"][]>("/analytics/operations/kitchen"));
@@ -52,32 +53,62 @@ export default function Overview() {
   const failed = [orders, blocks, shortages].find((r) => r.error && r.data === undefined);
   const items = ready ? attention(now, orders.data!, blocks.data!, shortages.data!, monitor.data) : [];
 
+  const open = (orders.data ?? []).filter((o) => o.status === "pending" || o.status === "preparing");
+  const stuck = new Set((blocks.data ?? []).map((b) => b.order_id));
+  const waiting = open.filter((o) => o.status === "pending" && !stuck.has(o.id)).length, held = open.filter((o) => o.status === "pending" && stuck.has(o.id)).length;
+  const cooking = open.filter((o) => o.status === "preparing").length, all = waiting + held + cooking + done.length;
+  const oldest = [...open].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const earned = done.reduce((n, o) => n + (o.total_paise ?? 0), 0);
+  const slots = (stations.data ?? []).reduce((n, st) => ({ used: n.used + st.occupied, of: n.of + st.capacity }), { used: 0, of: 0 });
+  const here = (staff.data ?? []).filter((s) => s.available).length;
+
   const service = (
-    <Grid min={280} key="service">
-      <Card title="Kitchen now" actions={<a href="#/kitchen">Kitchen</a>}>
+    <div className="bento" key="service">
+      <Card className="night span-7" title="Orders right now" actions={<a className="round-link" href="#/orders" aria-label="Open Orders"><Icon name="arrow" /></a>}>
+        <Async res={orders} label="Loading orders">{() => (
+          <>
+            <div className="dials">
+              <Dial value={waiting} total={all} label="Waiting to start" tone="butter" />
+              <Dial value={cooking} total={all} label="Being prepared" tone="sky" />
+              <Dial value={held} total={all} label="Cannot start yet" tone="ember" />
+              <Dial value={done.length} total={all} label="Completed today" tone="plain" />
+            </div>
+            <p className="muted" style={{ margin: "14px 0 0" }}>{oldest ? <>The oldest open order, {oldest.id}, has waited {since(oldest.created_at, now)}.</> : "No order is open."}</p>
+          </>
+        )}</Async>
+      </Card>
+      <Card className="sky span-5" title="Kitchen now" actions={<a className="round-link" href="#/kitchen" aria-label="Open Kitchen"><Icon name="arrow" /></a>}>
         <Async res={stations} label="Loading stations">
-          {(rows) => rows.length === 0 ? <Empty>No kitchen stations are set up. Add them under <a href="#/setup">Restaurant Data</a>.</Empty> : rows.map((st) => {
-            const used = Number(st.utilization_percent);
-            return (
-              <div className="station" key={st.id}>
-                <span>{st.name}</span><span className="muted">{st.occupied} of {st.capacity} in use{st.remaining === 0 ? ", full" : ""}</span>
-                <div className={`meter tone-${used >= 100 ? "bad" : used >= 70 ? "warn" : "good"}`} role="img" aria-label={`${st.name}: ${pct(used)} in use`}><span style={{ width: `${Math.min(100, used)}%` }} /></div>
-              </div>
-            );
-          })}
-        </Async>
-      </Card>
-      <Card title="Team now" actions={<a href="#/staff">Team</a>}>
-        <Async res={staff} label="Loading the team">{(all) => all.length === 0 ? <Empty>No team is recorded.</Empty> : <TeamNow all={all} shifts={shifts.data?.records} now={now} />}</Async>
-      </Card>
-      <Card title="Low stock" actions={<a href="#/inventory">Inventory</a>}>
-        <Async res={shortages} label="Loading stock">
-          {(rows) => rows.length === 0 ? <Empty>Every ingredient is at or above its reorder level.</Empty> : (
-            <ul className="feed">{rows.slice(0, 5).map((r) => <li key={r.ingredient}><Badge tone="bad">Low</Badge><span><strong>{r.ingredient}</strong> <span className="muted">{qty(r.quantity, r.unit)} left</span></span><span className="when">reorder at {qty(r.reorder_level, r.unit)}</span></li>)}</ul>
+          {(rows) => rows.length === 0 ? <Empty>No kitchen stations are set up. Add them under <a href="#/setup">Restaurant Data</a>.</Empty> : (
+            <>
+              <Arc value={slots.used} total={slots.of}><strong><Count value={slots.used} /></strong><span>of {slots.of} places in use</span></Arc>
+              <ul className="stations">{rows.map((st) => <li key={st.id}><span>{st.name}</span><strong>{st.occupied} of {st.capacity}{st.remaining === 0 ? ", full" : ""}</strong></li>)}</ul>
+            </>
           )}
         </Async>
       </Card>
-    </Grid>
+      <Card className="butter span-5" title="Orders this week" actions={<a className="round-link" href="#/orders" aria-label="Open all orders"><Icon name="arrow" /></a>}>
+        <Async res={orders} label="Loading orders">{(rows) => (
+          <>
+            <div className="figure"><strong><Count value={earned} format={(n) => paise(n === earned ? earned : Math.round(n / 100) * 100)} /></strong><span>from orders placed and completed today</span></div>
+            <Columns label="Orders placed on each of the last seven days" rows={week(rows, now)} />
+          </>
+        )}</Async>
+      </Card>
+      <Card className="span-4" title="Team now" actions={<a href="#/staff">Team</a>}>
+        <Async res={staff} label="Loading the team">{(people) => people.length === 0 ? <Empty>No team is recorded.</Empty> : <TeamNow all={people} shifts={shifts.data?.records} now={now} />}</Async>
+      </Card>
+      <Card className="span-3" title="Low stock" actions={<a href="#/inventory">Inventory</a>}>
+        <Async res={shortages} label="Loading stock">
+          {(rows) => rows.length === 0 ? <Empty>Every ingredient is at or above its reorder level.</Empty> : (
+            <ul className="levels">{rows.slice(0, 5).map((r) => (
+              <li key={r.ingredient}><span><strong>{r.ingredient}</strong><span className="muted">{qty(r.quantity, r.unit)} of {qty(r.reorder_level, r.unit)}</span></span>
+                <span className="meter tone-bad" aria-hidden="true"><span style={{ width: `${Math.min(100, (100 * Number(r.quantity)) / (Number(r.reorder_level) || 1))}%` }} /></span></li>
+            ))}</ul>
+          )}
+        </Async>
+      </Card>
+    </div>
   );
   const business = (
     <Card key="business" title="How sales have developed" actions={<div className="row"><Kind kind={demo ? "synthetic" : "observed"} /><a href="#/sales">Sales</a></div>}>
@@ -92,9 +123,9 @@ export default function Overview() {
     </Card>
   );
   return (
-    <Page title="Overview" intro={`What needs attention at ${current?.name ?? "your restaurant"}, and how it is doing. Updates every minute.`} actions={<Button onClick={refresh}>Refresh</Button>}>
+    <Page title="Overview" eyebrow={`${greeting(now)}, ${me.username}`} intro={`What needs attention at ${current?.name ?? "your restaurant"}, and how it is doing. Updates every minute.`} actions={<Button onClick={refresh}>Refresh</Button>}>
       {demo && <p className="muted" style={{ margin: 0 }}><Kind kind="synthetic" /> This is the demonstration restaurant. Its records are invented.</p>}
-      <Card title="Needs your attention">
+      <Card className="attend" title="Needs your attention">
         {failed ? <Notice tone="bad">The records could not be checked. {failed.error} <Button variant="ghost" onClick={refresh}>Try again</Button></Notice>
           : !ready ? <Loading label="Checking orders, stock and kitchen" />
             : items.length === 0 ? <Notice tone="good">Nothing needs attention: no order is waiting or blocked, and no ingredient is below its reorder level.</Notice>
@@ -102,11 +133,11 @@ export default function Overview() {
         {monitor.error && <p className="muted">Alerts and suggestions could not be read. {monitor.error}</p>}
       </Card>
       {orders.data && (
-        <div className="kpis" role="group" aria-label="Today">
-          <Stat label="Orders placed today" value={today.length} hint={today.length ? `${done.length} completed` : "None yet today"} />
-          <Stat label="Sales from completed orders today" value={paise(done.reduce((n, o) => n + (o.total_paise ?? 0), 0))} hint={`${plural(done.length, "completed order")} placed today`} />
-          <Stat label="Waiting to start" value={orders.data.filter((o) => o.status === "pending").length} hint="All open orders" />
-          <Stat label="Being prepared" value={orders.data.filter((o) => o.status === "preparing").length} hint="All open orders" />
+        <div className="kpis" role="group" aria-label="At a glance">
+          <Stat label="Open orders" value={<Count value={open.length} />} hint={`${plural(today.length, "order")} placed today`} />
+          <Stat label="Longest wait" value={oldest ? since(oldest.created_at, now) : "–"} hint={oldest ? `Order ${oldest.id}` : "No order is open"} />
+          <Stat label="Ingredients to reorder" value={shortages.data ? <Count value={shortages.data.length} /> : "–"} hint="Below their reorder level" tone={shortages.data?.length ? "warn" : "neutral"} />
+          <Stat label="Team available" value={staff.data ? <><Count value={here} /> <small>of {staff.data.length}</small></> : "–"} hint="Marked available now" />
         </div>
       )}
       <nav className="quick" aria-label="Frequent tasks">
@@ -115,12 +146,24 @@ export default function Overview() {
         <a href="#/assistant"><Icon name="assistant" />Ask a question</a>
         <a href="#/agents?goal=tonight"><Icon name="agents" />Plan tonight</a>
       </nav>
-      {role === "owner" ? [business, service] : [service, business]}
+      {role === "owner" && !(demand.data && demand.data.length === 0) ? [business, service] : [service, business]}
       <Related links={[
         { to: "what-if", label: "Try a Scenario", why: "What if the evening is busy, or a supplier is late?" }, { to: "forecasting", label: "Expected Sales", why: "How much will probably be sold in the coming days" },
       ]} />
     </Page>
   );
+}
+
+const ZONED = { timeZone: "Asia/Kolkata" } as const;
+function greeting(now: number) {
+  const h = Number(new Date(now).toLocaleString("en-GB", { hour: "2-digit", hour12: false, ...ZONED }));
+  return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : "Good evening";
+}
+/** Orders placed on each of the last seven days, in the restaurant's time zone. A day without orders is a real zero here. */
+function week(orders: Order[], now: number) {
+  const key = (v: number | string) => new Date(v).toLocaleDateString("en-CA", ZONED);
+  return Array.from({ length: 7 }, (_, i) => now - (6 - i) * 86_400_000).map((t, i) => (
+    { label: i === 6 ? "Today" : new Date(t).toLocaleDateString("en-IN", { weekday: "short", ...ZONED }), value: orders.filter((o) => key(o.created_at) === key(t)).length, now: i === 6 }));
 }
 
 function TeamNow({ all, shifts, now }: { all: StaffMember[]; shifts?: PlannedShift[]; now: number }) {

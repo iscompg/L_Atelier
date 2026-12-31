@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { message } from "../api/client";
+import { glideTo } from "./motion";
 
 export interface Resource<T> { data?: T; error: string | null; loading: boolean; reload: () => void }
 
@@ -54,14 +55,28 @@ export function useAction<A extends unknown[], T>(run: (...args: A) => Promise<T
 }
 
 /** The current hash route, such as "orders" for #/orders. */
+const readRoute = () => window.location.hash.replace(/^#\/?/, "") || "";
+let shownRoute = readRoute();
+const routeListeners = new Set<() => void>();
+// One listener for the whole app, so everything that depends on the address changes in the same step of one transition.
+const routeChanged = () => {
+  const next = readRoute();
+  if (next !== shownRoute) glideTo(() => { shownRoute = next; routeListeners.forEach((l) => l()); });
+};
+function followRoute(listener: () => void) {
+  if (routeListeners.size === 0) {
+    window.addEventListener("hashchange", routeChanged);
+    shownRoute = readRoute();  // the address may have changed between the first drawing and now
+  }
+  routeListeners.add(listener);
+  return () => {
+    routeListeners.delete(listener);
+    if (routeListeners.size === 0) window.removeEventListener("hashchange", routeChanged);
+  };
+}
 export function useRoute(): [string, (to: string) => void] {
-  const read = () => window.location.hash.replace(/^#\/?/, "") || "";
-  const [route, setRoute] = useState(read);
-  useEffect(() => {
-    const changed = () => setRoute(read());
-    window.addEventListener("hashchange", changed);
-    return () => window.removeEventListener("hashchange", changed);
-  }, []);
+  // Nobody listens before the first page is mounted, so the address is read again then.
+  const route = useSyncExternalStore(followRoute, () => (routeListeners.size === 0 ? (shownRoute = readRoute()) : shownRoute));
   return [route, (to: string) => (window.location.hash = "/" + to)];
 }
 

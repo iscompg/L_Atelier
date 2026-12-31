@@ -91,6 +91,15 @@ class Ollama:
             raise ProviderError(502, "Invalid Ollama response.")
         return message["content"]
 
+    def say(self, messages, words=160):
+        """Free text, for wording that is checked afterwards (voice.py)."""
+        data = self.request("/api/chat", {"model": self.model, "messages": messages, "stream": False, "keep_alive": "30m",
+            "options": {"num_ctx": self.context, "num_predict": words, "temperature": self.temperature}})
+        message = data.get("message")
+        if data.get("done") is not True or not isinstance(message, dict) or not isinstance(message.get("content"), str):
+            raise ProviderError(502, "Invalid Ollama response.")
+        return message["content"]
+
     def native(self, messages, tools):
         """Return validated-shape tool calls, [] when the model calls none, or None if tools are unsupported."""
         data = self.request("/api/chat", {"model": self.model, "messages": messages, "tools": tools,

@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/assistant/advice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advice */
+        post: operations["advice_agents_assistant_advice_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/assistant/suggestions": {
         parameters: {
             query?: never;
@@ -1676,6 +1693,23 @@ export interface components {
             /** Unknown */
             unknown: string[];
         };
+        /** Advice */
+        Advice: {
+            /** Reason */
+            reason: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "given" | "refused" | "unavailable";
+            /** Text */
+            text: string | null;
+        };
+        /** AdviceRequest */
+        AdviceRequest: {
+            /** Key */
+            key: string;
+        };
         /** AgentAnswer */
         AgentAnswer: {
             /** Agent Trace */
@@ -1823,11 +1857,13 @@ export interface components {
              * Topic
              * @enum {string}
              */
-            topic: "sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "opening_hours" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized";
+            topic: "sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "opening_hours" | "what_if" | "knowledge" | "help" | "advice" | "unsupported" | "unauthorized";
             when: components["schemas"]["When"] | null;
         };
         /** AssistantAnswer */
         AssistantAnswer: {
+            /** Advice Key */
+            advice_key: string | null;
             /**
              * Agent
              * @default manager
@@ -1894,6 +1930,8 @@ export interface components {
             reply: string;
             /** Revisions */
             revisions: string[];
+            /** Spoken */
+            spoken: string | null;
             /**
              * Status
              * @enum {string}
@@ -2292,7 +2330,7 @@ export interface components {
             /** Scope */
             scope: string;
             /** Topics */
-            topics?: ("sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "opening_hours" | "what_if" | "knowledge" | "help" | "unsupported" | "unauthorized")[];
+            topics?: ("sales_history" | "sales_trend" | "top_items" | "sales_forecast" | "stock_level" | "shortages" | "reorder" | "suppliers" | "recipes" | "station_load" | "order_queue" | "blocked_orders" | "order_plan" | "staffing" | "readiness" | "prepare" | "improve" | "delay" | "overview" | "sales_today" | "waste" | "opening_hours" | "what_if" | "knowledge" | "help" | "advice" | "unsupported" | "unauthorized")[];
             when?: components["schemas"]["When"] | null;
         };
         /** Credentials */
@@ -4420,6 +4458,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advice_agents_assistant_advice_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdviceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Advice"];
                 };
             };
             /** @description Validation Error */

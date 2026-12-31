@@ -110,6 +110,64 @@
     "title": "ActionProposal",
     "type": "object"
    },
+   "Advice": {
+    "properties": {
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "status": {
+      "enum": [
+       "given",
+       "refused",
+       "unavailable"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     }
+    },
+    "required": [
+     "reason",
+     "status",
+     "text"
+    ],
+    "title": "Advice",
+    "type": "object"
+   },
+   "AdviceRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "maxLength": 60,
+      "minLength": 10,
+      "title": "Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ],
+    "title": "AdviceRequest",
+    "type": "object"
+   },
    "AgentAnswer": {
     "properties": {
      "agent_trace": {
@@ -527,6 +585,7 @@
        "what_if",
        "knowledge",
        "help",
+       "advice",
        "unsupported",
        "unauthorized"
       ],
@@ -559,6 +618,17 @@
    },
    "AssistantAnswer": {
     "properties": {
+     "advice_key": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Advice Key"
+     },
      "agent": {
       "default": "manager",
       "title": "Agent",
@@ -719,6 +789,17 @@
       "title": "Revisions",
       "type": "array"
      },
+     "spoken": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Spoken"
+     },
      "status": {
       "enum": [
        "answered",
@@ -754,6 +835,7 @@
      }
     },
     "required": [
+     "advice_key",
      "agent",
      "agent_trace",
      "approved_context",
@@ -776,6 +858,7 @@
      "recommendations",
      "reply",
      "revisions",
+     "spoken",
      "status",
      "suggestions",
      "traces",
@@ -1851,6 +1934,7 @@
         "what_if",
         "knowledge",
         "help",
+        "advice",
         "unsupported",
         "unauthorized"
        ],
@@ -7589,6 +7673,44 @@
      }
     },
     "summary": "Ask"
+   }
+  },
+  "/agents/assistant/advice": {
+   "post": {
+    "operationId": "advice_agents_assistant_advice_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdviceRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Advice"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Advice"
    }
   },
   "/agents/assistant/suggestions": {

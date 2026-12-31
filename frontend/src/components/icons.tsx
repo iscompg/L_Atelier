@@ -29,6 +29,9 @@ const PATHS: Record<string, string> = {
   signout: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3",
   alert: "M12 3l10 18H2zM12 10v5M12 18h.01",
   spark: "M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  arrow: "M7 17L17 7M9 7h8v8",
+  send: "M12 19V5M6 11l6-6 6 6",
   clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
 };
 

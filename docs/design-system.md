@@ -4,8 +4,10 @@ For anyone changing the web app. Everything lives in [`styles.css`](../frontend/
 
 ## Look
 
-- Warm ivory surfaces and a charcoal menu in light mode; charcoal and graphite in dark mode; terracotta for the main action and the current page.
-- Serif for headings and key figures, the system sans for everything else.
+- Soft grey page, white cards and near-black text in light mode; near black with graphite cards in dark mode. The main action and the current page are ink (cream in dark mode). Copper is for links and the brand mark.
+- Three cards on Overview have their own colour: `--night` (orders right now), `--sky` (kitchen) and `--butter` (this week). The dish tiles use the same calm colours; a colour there has no meaning.
+- One sans family from the device for text, headings and figures; the serif is only for the name L'Atelier. Nothing is downloaded.
+- Round shapes: cards 22 px, tiles 14 to 20 px, buttons and tabs fully round.
 - Pages use only the CSS variables (`--bg`, `--surface`, `--ink`, `--accent`, `--good` …), never a fixed colour. Both themes then follow.
 - Green, amber and red mean good, take care and problem. They always come with words. A figure that cannot be judged stays neutral: "2 of 5 available" is not green when the minimum is 3.
 
@@ -24,6 +26,15 @@ For anyone changing the web app. Everything lives in [`styles.css`](../frontend/
 | `ConfirmButton` | Asks before something that cannot be undone |
 | `DataTable` | Search, sorting, pages. Becomes cards on phones; the first column is the card's title |
 | `Bars`, `Versus`, `Lines` | Amounts, two situations, a course over time |
+| `Dial`, `Arc`, `Columns`, `Count` (`gauge.tsx`) | A share of a whole, places in use, seven days, a figure that counts to its value |
+| `CommandBar` | Ctrl K or the button in the header: any page the role may open, or a question for Ask L'Atelier |
+
+## Movement
+
+- `lib/motion.ts` holds all of it: one highlight that slides between menu items and tabs (`useGlide`), a soft fade between pages (`glideTo`), light that follows the pointer on cards (`usePointerLight`) and figures that count (`useCount`).
+- Only `transform` and `opacity` move during hover and page changes, so nothing around them shifts. 0.2 s for colour, 0.45 s for position.
+- Movement never carries information on its own, and never delays a click. A device set to reduce motion gets no movement.
+- Hover effects exist only on devices with a pointer; everything is reachable by touch and keyboard.
 
 ## Writing
 
