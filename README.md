@@ -324,8 +324,8 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 7B.1 | Choosing individual orders, schedule search | Evaluated, beats simple rules but not an untrained planner; research code only |
 | 7C | Replanning in the digital twin, what-if analysis and an Intelligent Scheduling page | Complete |
 | 8 | Real records, data quality, recovery, security and pilot documents | Complete; a pilot and real calibration still need a restaurant |
-| 9 | Web app, secure browser sessions, database roles, deployment configuration | Built and verified locally on `phase-9-professional-frontend`; not merged or released |
-| 10B.0 | Client experience: everyday questions, planning by goal, guided scenarios and simulator, one design for every page ([what each page is for](docs/client-experience.md)) | Merged into `main`; not released or installed. Corrections (10B.0.1) on branch `phase-10b0-product-polish` |
+| 9 | Web app, secure browser sessions, database roles, deployment configuration | Complete, released as `v0.12.0`; not deployed publicly |
+| 10B.0 | Client experience: everyday questions, planning by goal, guided scenarios and simulator, one design for every page ([what each page is for](docs/client-experience.md)) | Merged into `main` with its corrections (10B.0.1); not released or installed |
 | Later | Public deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).

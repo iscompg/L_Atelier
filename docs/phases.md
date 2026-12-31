@@ -2526,7 +2526,7 @@ The browser suite covers the six roles, separation between restaurants, sessions
 
 ## Phase 10B.0.1: product polish and reliability, 2026-12-25
 
-Branch `phase-10b0-product-polish`, from `a52258f`. Not merged, not released, and not on the live or demonstration site. No migration, no new dependency, no model retrained. Developed and tested on isolated databases with invented data.
+Branch `phase-10b0-product-polish`, from `a52258f`, merged into `main` through pull request #15 (`dcd358b`). Not released, and not on the live or demonstration site. No migration, no new dependency, no model retrained. Developed and tested on isolated databases with invented data.
 
 **One amount to order.** Three rules existed: up to the reorder level (goal plan, answers, Inventory), plus the orders that wait for that ingredient (order of work), and it also depended on the chosen way of working. Now the amount is always *reorder level + what all open orders need - stock* (`to_order` in `app/llm/planning.py`). The order of work, its proposals, the goal plans, Ask L'Atelier and the Inventory page ("Order now") use it. An ingredient that open orders would take below its level is listed too. Alerts still state how far stock is below the level; they do not name an amount to order.
 
@@ -2572,3 +2572,22 @@ Forecasts are whole portions, a missing forecast is explained in everyday words,
 - After a pause the local model can take more than 8 seconds to start. An unusual question asked then gets a question back.
 - Not done: the checks by a person in section G of [acceptance.md](acceptance.md), a trial with restaurant staff, a screen reader, other browsers than Chrome, and real phones.
 - The version is still 0.13.0 in the code. Setting 0.14.0 is part of the release.
+
+### Release `v0.14.0`, prepared 2026-12-31, not approved
+
+Phases 10B.0 and 10B.0.1 since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
+
+**Before tagging**
+1. A person does the checks in section G of [acceptance.md](acceptance.md) on the preview.
+2. The owner approves the release. If checks are still open then, the release notes name them, as for `v0.13.0`. The open check of the restaurant 3 owner (Phase 10A.8) also remains.
+
+**Procedure** (each merge, the update and the tag need approval)
+1. On a branch from `main`, set 0.14.0 with the commands of step 1 of the `v0.13.0` procedure (Phase 10A.8). Update README, HANDOFF and roadmap, and merge once CI passes.
+2. Check that both backups of the day succeeded (`D:\Backups\latelier-auto\backup_status.json` and `backup.log`).
+3. Update the live and demonstration folders with step 2 of that procedure, using the merge commit.
+4. Compare the row counts and contents of all tables before and after, open both sites, and approve one earlier suggestion on the demonstration site.
+5. Tag the merge commit `v0.14.0` and publish, as in step 3 of that procedure.
+
+**Rollback:** both folders go back to `5946664` with the same commands. The schema stays at `0011`.
+
+**State on 2026-12-31:** CI passed on `dcd358b`. Live and demonstration run `v0.13.0` and are healthy; the latest backups (2026-12-30) restored 41 of 41 tables identically.
