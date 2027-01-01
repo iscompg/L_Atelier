@@ -264,7 +264,7 @@ await check("Ask L'Atelier answers summary first, with evidence, and keeps the r
   const first = await js(`(() => { const turn = [...document.querySelectorAll('.turn.assistant')].at(-1); return turn.querySelector('.reply') === turn.querySelector('.reply, details, section, .notice'); })()`);
   if (!closed || !first) throw new Error(JSON.stringify({ closed, summaryFirst: first }));
   await page.shot("desktop-assistant");
-  return (t.match(/How we found your answer \([^)]+\)/) ?? [""])[0] + "; evidence shown: " + /Sources and evidence \(\d+\)/.test(t) + "; summary first, advanced closed";
+  return (t.match(/How we found your answer \([^)]+\)/) ?? [""])[0] + "; evidence shown: " + /Where this comes from \(\d+\)/.test(t) + "; summary first, advanced closed";
 });
 await check("Ask L'Atelier: one specialist can be asked directly", async () => {
   await page.go("/assistant");
@@ -818,8 +818,8 @@ await check("9.1 Ask L'Atelier: a question the fixed rules miss is read by the l
   const agents = t.match(/How we found your answer \(advanced: ([^)]+)\)/)?.[1];
   await page.shot("v91-desktop-ai-model");
   if (!by || by[1] !== "the local model" || Number(by[2]) < 1) throw new Error("page shows " + (by?.[0] ?? "no source line"));
-  const shown = await js(`(() => { const a = [...document.querySelectorAll('.reply')].at(-1); return { stars: a.textContent.includes('**'), bold: a.querySelectorAll('strong').length,
-    evidence: /Evidence/.test(document.body.innerText), agents: [...document.querySelectorAll('.turn details.advanced')].at(-1).innerText.match(/inventory|kitchen|staff|demand/gi)?.length ?? 0 }; })()`);
+  const shown = await js(`(() => { const a = [...document.querySelectorAll('.turn.assistant')].at(-1); return { stars: a.textContent.includes('**'), bold: a.querySelectorAll('strong').length,
+    evidence: /Where this comes from/.test(document.body.innerText), agents: [...document.querySelectorAll('.turn details.advanced')].at(-1).innerText.match(/inventory|kitchen|staff|demand/gi)?.length ?? 0 }; })()`);
   if (shown.stars || !shown.evidence || !shown.agents) throw new Error(JSON.stringify(shown));
   const rules = await js(`fetch('/api/agents/assistant', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ message: 'Which ingredients should we reorder?' }) }).then((r) => r.json()).then((r) => r.understood_by + ' / model calls ' + r.model_calls)`);
   await signOut();
@@ -1125,6 +1125,29 @@ await check("10B.2 Ask L'Atelier on a phone: the question box is on the first sc
     await page.shot("10b2-phone-follow-up");
     return "box ends at " + Math.round(bottom);
   } finally { await viewport(1440, 900); }
+});
+await check("10B.3 Ask L'Atelier: performance, tonight's purchases, a simulation and a Hindi question are laid out, fit a phone, and never plan tomorrow for tonight", async () => {
+  const seen = [];
+  try {
+    for (const [w, h, mobile, name] of [[1440, 900, false, "desktop"], [390, 844, true, "phone"]]) {
+      await viewport(w, h, mobile);
+      for (const [n, [q, need]] of [["How is my restaurant performing?", ".issues li"], ["What should I prepare for tonight?", ".table-wrap.compact"], ["What if we have a rush?", ".versus-row"], ["आज रात के लिए क्या खरीदना है?", "[lang=hi] .table-wrap.compact"]].entries()) {
+        await page.go("/overview"); await page.go("/assistant");
+        await js(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'New conversation')?.click()`);
+        await sleep(100);
+        await js(`(() => { const el = document.querySelector('#question'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(q)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.form.requestSubmit(); })()`);
+        await page.waitText("How we found your answer", 30000);
+        await sleep(700);
+        const r = await js(`(() => { const t = [...document.querySelectorAll('.turn.assistant')].at(-1); return { laid: !!t.querySelector(${JSON.stringify(need)}), open: t.querySelectorAll('details[open]').length, wide: document.documentElement.scrollWidth > innerWidth + 1,
+          cut: [...t.querySelectorAll('td, .stat-value, .issue-head, .bar-value')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).length, again: /What you could do/.test(t.innerText), plans: [...t.querySelectorAll('a.btn')].map((a) => a.textContent).join(', ') }; })()`);
+        await js(`document.querySelector('.turn.user').scrollIntoView()`);
+        await page.shot(`10b3-${name}-${n + 1}`);
+        if (!r.laid || r.open || r.wide || r.cut || r.again || /tomorrow/.test(r.plans)) throw new Error(`${name} ${q}: ${JSON.stringify(r)}`);
+        seen.push(r.plans);
+      }
+    }
+  } finally { await viewport(1440, 900); }
+  return [...new Set(seen)].join(" / ");
 });
 for (const [w, h, mobile] of [[1920, 1080, false], [1440, 900, false], [1024, 768, false], [768, 1024, true], [414, 896, true], [360, 740, true]])
   await check(`10B.1 ${w}px: every owner page, nothing scrolls sideways or is cut off; tap targets on phones`, async () => {

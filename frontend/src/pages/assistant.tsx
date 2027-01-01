@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, ApiError, type S } from "../api/client";
 import type { AgentCard } from "../api/types";
+import { AnswerLayout, plainLayout } from "../components/answer";
 import { Icon } from "../components/icons";
 import { DataTable } from "../components/table";
 import { Advanced, Badge, Button, Card, Field, Kind, List, Notice, Page, AnswerText, type Tone } from "../components/ui";
@@ -19,8 +20,8 @@ type Advice = S["Advice"];
 interface Turn { question: string; answer?: Answer; advice?: Advice; error?: string; retry?: boolean }
 
 const COMPLETION: Record<string, [string, Tone]> = {
-  complete: ["Complete", "good"], partial: ["Partly answered", "warn"], missing: ["Not in the records", "warn"], failed: ["Could not be answered", "bad"],
-  unauthorized: ["Not allowed for your role", "bad"], clarify: ["Needs clarifying", "info"],
+  complete: ["Complete", "good"], partial: ["Some information is missing", "info"], missing: ["Not recorded yet", "warn"], failed: ["Something went wrong", "bad"],
+  unauthorized: ["Not allowed for your role", "bad"], clarify: ["Please tell me a bit more", "info"],
 };
 const AGENT_STATE: Record<string, string> = { not_required: "Not needed", complete: "Done", partial: "Partly done", failed: "Failed", missing: "No records", unauthorized: "Not allowed", timeout: "Timed out" };
 const START = ["What needs attention right now?", "Which ingredients should we reorder?", "Who is available today?", "What will demand look like next week?"];
@@ -36,17 +37,31 @@ const AGENT_TONE: Record<string, Tone> = { complete: "good", executed: "good", p
 
 /** Whether a fact is recorded, forecast or simulated. Anything else the assistant states is read from the records. */
 function factKind(kind: string): "forecast" | "simulated" | "observed" {
-  return /forecast/.test(kind) ? "forecast" : /simulat/.test(kind) ? "simulated" : "observed";
+  return /^forecast(?!_limit)/.test(kind) ? "forecast" : /simulat/.test(kind) ? "simulated" : "observed";
 }
 
 /** Pages where the subject of an answer continues. Only pages an owner or manager can open. */
 const CONTINUE: Record<string, { to: string; label: string }> = {
   shortages: { to: "agents?goal=low_stock", label: "Plan what to reorder" }, reorder: { to: "agents?goal=low_stock", label: "Plan what to reorder" }, stock_level: { to: "inventory", label: "Open Inventory" },
   blocked_orders: { to: "kitchen", label: "Open Kitchen" }, order_queue: { to: "kitchen", label: "Open Kitchen" }, station_load: { to: "kitchen", label: "Open Kitchen" }, delay: { to: "agents?goal=delays", label: "Plan to reduce delays" },
-  order_plan: { to: "scheduling", label: "Compare ways of working" }, staffing: { to: "staff", label: "Open Team" }, what_if: { to: "what-if", label: "Try a Scenario" }, prepare: { to: "agents?goal=tomorrow", label: "Plan tomorrow's preparation" },
-  readiness: { to: "agents?goal=tonight", label: "Plan tonight's service" }, waste: { to: "agents?goal=waste", label: "Plan to reduce waste" }, sales_today: { to: "sales", label: "Open Sales" }, sales_history: { to: "sales", label: "Open Sales" },
+  order_plan: { to: "scheduling", label: "Compare ways of working" }, staffing: { to: "staff", label: "Open Team" }, what_if: { to: "what-if", label: "Try a Scenario" },
+  waste: { to: "agents?goal=waste", label: "Plan to reduce waste" }, sales_today: { to: "sales", label: "Open Sales" }, sales_history: { to: "sales", label: "Open Sales" },
   sales_trend: { to: "sales", label: "Open Sales" }, top_items: { to: "sales", label: "Open Sales" }, sales_forecast: { to: "forecasting", label: "Open Expected Sales" }, knowledge: { to: "knowledge", label: "Open Restaurant Documents" },
 };
+
+/** The plan that fits the day asked about: "tonight" is never answered with a plan for tomorrow. A day without its own plan gets none. */
+function planFor(when: string | null | undefined) {
+  if (!when || when === "today") return { to: "agents?goal=tonight", label: "Plan tonight's service" };
+  if (when === "tomorrow") return { to: "agents?goal=tomorrow", label: "Plan tomorrow's preparation" };
+  return /weekend/.test(when) ? { to: "agents?goal=weekend", label: "Plan the weekend" } : undefined;
+}
+const nextFor = (p: Answer["parts"][number]) => (p.topic === "prepare" || p.topic === "readiness" ? planFor(p.when) : CONTINUE[p.topic]);
+
+/** Whether the answer already says what a suggestion says: the same item and the same amount. */
+function said(action: string, text: string) {
+  const [, amount, item] = action.match(/^Order (\S+ \S+) of (.+?)(?: to .*)?\.?$/) ?? [];
+  return amount ? text.includes(amount) && text.includes(item) : text.includes(action);
+}
 
 export default function Manager() {
   const [turns, setTurns] = useKept<Turn[]>("assistant.turns", []);
@@ -158,19 +173,18 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
   const [label, tone] = COMPLETION[answer.completion] ?? [words(answer.completion), "neutral" as Tone];
   const kinds = new Set(answer.facts.map((f) => factKind(f.kind)));
   const ran = answer.participants.filter((p) => p.status !== "not_required");
-  const missing = answer.parts.flatMap((p) => p.missing);
-  const next = [...new Map(answer.parts.map((p) => CONTINUE[p.topic]).filter(Boolean).map((n) => [n.to, n])).values()].slice(0, 2);
+  const next = [...new Map(answer.parts.map(nextFor).filter((n) => !!n).map((n) => [n.to, n])).values()].slice(0, 2);
+  const layout = answer.layout, native = answer.language && answer.language !== "en";
+  const lang = native ? (answer.language === "hi" ? "hi" : "hi-Latn") : undefined;
+  // A Hindi answer stands on its own; the English text is one click away unless it says something the Hindi does not.
+  const folded = !!layout || (native && !!answer.spoken && ["complete", "partial", "unauthorized"].includes(answer.completion));
+  const written = [answer.spoken, answer.reply].filter(Boolean).join(" ");
+  const ideas = layout || native ? [] : answer.recommendations.filter((r) => !said(r.action, written));
   const id = useId();
   const [more, setMore] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
-  const copy = async () => setCopied((await copyText([answer.spoken, answer.reply].filter(Boolean).join("\n\n").replace(/\*\*/g, ""))) ? "Copied" : "Copying is not allowed here");
-  const sure = [
-    ...(answer.completion === "complete" ? [] : [`${label}.`]),
-    ...(kinds.has("forecast") ? ["Expected sales are estimates with a range, not records."] : []),
-    ...(kinds.has("simulated") ? ["Simulated on a copy of your records, so this is not a promise."] : []),
-    ...missing.map((m) => `Not in the records: ${m}`),
-    ...answer.limitations,
-  ];
+  const copy = async () => setCopied((await copyText((layout ? plainLayout(layout) : folded ? answer.spoken! : [answer.spoken, answer.reply].filter(Boolean).join("\n\n")).replace(/\*\*/g, ""))) ? "Copied" : "Copying is not allowed here");
+  const sure = answer.notes ?? [];
   return (
     <div className="turn assistant">
       <div className="turn-head">
@@ -178,8 +192,10 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
         {answer.completion !== "complete" && <Badge tone={tone}>{label}</Badge>}{[...kinds].filter((k) => k !== "observed").map((k) => <Kind key={k} kind={k} />)}
       </div>
       {answer.read_as && <p className="muted read-as">Understood as: {answer.read_as}</p>}
-      {answer.spoken && <div lang={answer.language === "en" ? undefined : answer.language === "hi" ? "hi" : "hi-Latn"}><AnswerText className="reply md spoken" text={answer.spoken} /></div>}
-      <AnswerText className={"reply md" + (answer.spoken ? " facts" : "")} text={more && answer.details ? answer.details : answer.reply} />
+      {layout ? <div lang={lang}><AnswerLayout layout={layout} /></div> : <>
+        {answer.spoken && <div lang={lang}><AnswerText className="reply md spoken" text={answer.spoken} /></div>}
+        {!folded && <AnswerText className={"reply md" + (answer.spoken ? " facts" : "")} text={more && answer.details ? answer.details : answer.reply} />}
+      </>}
       {answer.advice_key && (
         <section className="advice" aria-label="General advice" aria-busy={!advice && waiting}>
           <Badge tone="info">General advice, written by AI</Badge>
@@ -188,23 +204,24 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
         </section>
       )}
       <div className="row reply-tools">
-        {answer.details && <Button variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? "Show less" : "View details"}</Button>}
+        {answer.details && !folded && <Button variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? "Show less" : "View details"}</Button>}
         <Button variant="ghost" onClick={() => void copy()}>{copied ?? "Copy answer"}</Button>
       </div>
-      {answer.recommendations.length > 0 && (
+      {ideas.length > 0 && (
         <section className="recs" aria-labelledby={id + "todo"}>
           <h3 id={id + "todo"} className="answer-head">What you could do</h3>
-          <List items={answer.recommendations.map((r) => <>{tidy(r.action)} <span className="muted">(source {r.evidence_index + 1})</span></>)} />
+          <List items={ideas.map((r) => tidy(r.action))} />
           <p className="muted" style={{ margin: "6px 0 0", fontSize: ".86rem" }}>Suggestions only. You decide, and nothing is carried out for you.</p>
         </section>
       )}
       {sure.length > 0 && (
-        <section aria-label="How sure this is" className="muted" style={{ fontSize: ".86rem" }}>
+        <section aria-label="Please note" className="muted" lang={lang} style={{ fontSize: ".86rem" }}>
           <List items={sure.map((s) => tidy(s))} />
         </section>
       )}
       {answer.approved_context.length > 0 && <Notice tone="info" title="Saved preferences used"><List items={answer.approved_context.map((m) => `${words(String(m.kind))}: ${String(m.text)}`)} /></Notice>}
       {next.length > 0 && <div className="row">{next.map((n) => <a key={n.to} className="btn" href={"#/" + n.to}>{n.label}</a>)}</div>}
+      {folded && <details open={answer.detail === "detailed" && !native}><summary>{native ? "Full answer in English" : "Full written answer"}</summary><AnswerText text={answer.details ?? answer.reply} /></details>}
       <Evidence items={answer.evidence} />
       {answer.facts.length > 0 && (
         <details><summary>Figures behind the answer ({answer.facts.length})</summary>
@@ -218,6 +235,7 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
       )}
       <details className="advanced"><summary>How we found your answer (advanced)</summary>
         <div className="stack">
+          {answer.limitations.length > 0 && <List items={answer.limitations.map((l) => tidy(l))} />}
           {ran.length > 0 && (
             <div className="agents" aria-label="Agents that took part">
               {ran.map((p) => <span key={p.agent} className={`agent-chip tone-${AGENT_TONE[p.status] ?? "neutral"}`} title={p.tasks.join("; ")}>{words(p.agent)} · {AGENT_STATE[p.status] ?? words(p.status)}</span>)}
@@ -242,7 +260,7 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
 function Evidence({ items }: { items: S["Evidence"][] }) {
   if (!items.length) return null;
   return (
-    <details><summary>Sources and evidence ({items.length})</summary>
+    <details><summary>Where this comes from ({items.length})</summary>
       <ol className="list">
         {items.map((e, i) => (
           <li key={i}><span className="muted">{e.source}</span>: {tidy(e.detail)}

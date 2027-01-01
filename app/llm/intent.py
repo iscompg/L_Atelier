@@ -163,7 +163,7 @@ DEPARTMENT_RULES = [(topic, re.compile(pattern, re.I)) for topic, pattern in (
     ("staffing", r"\b(?:staff\w*|team|crew|rosters?|rota|shifts?|headcount|on duty|employees?|personnel|who(?:'s| is| are| was| were)? (?:on|work(?:ing|ed|s)|in|here|available|around)|short[- ]?(?:staffed|handed)|understaffed|cover|(?:more|extra|enough|many) (?:people|hands|help))\b"),
 )]
 IMPORT_HOW = re.compile(r"\bhow (?:do|can|should|could) (?:i|we)\b.{0,30}\b(?:add|import|upload|load|enter|bring in|put in)\b|\bwhere (?:do|can) (?:i|we) (?:add|import|upload)\b", re.I)
-SUMMARY = re.compile(r"\b(?:summary|summari[sz]e|recap|catch me up|what(?:'s| is) (?:going on|happening|new|up)|how(?:'?s| is| are) (?:it|things|my \w+|our \w+|the (?:place|restaurant|business)) (?:going|doing|looking|running))\b", re.I)
+SUMMARY = re.compile(r"\b(?:summary|summari[sz]e|recap|catch me up|what(?:'s| is) (?:going on|happening|new|up)|how(?:'?s| is| are) (?:it|things|my \w+|our \w+|the (?:place|restaurant|business)) (?:going|doing|looking|running|performing)|(?:my|our|the) (?:restaurant|business|place)(?:'?s)? (?:overall )?performance|(?:overall|restaurant|business) performance)\b", re.I)
 # Small talk, answered in kind. Whole messages only, so "hi, what should I buy?" is still a question about stock.
 TALK = re.compile(r"^\W*(?:how are you(?: doing| today)*|how(?:'s| is) it going|nice to meet you|(?:good ?)?bye(?: bye)?|see you(?: (?:later|soon|tomorrow))?|good ?night|that(?:'s| is) all(?: for now)?|"
                   r"are you (?:a |an )?(?:human|person|robot|bot|ai|real)(?: person)?|what are you|(?:ok(?:ay)?|great|perfect|cool|nice|good|got it|sounds good|well done|good job)(?: thanks?(?: you)?)?|"

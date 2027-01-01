@@ -750,6 +750,16 @@
       "title": "Language",
       "type": "string"
      },
+     "layout": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Layout"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "limitations": {
       "items": {
        "type": "string"
@@ -761,6 +771,13 @@
       "default": 0,
       "title": "Model Calls",
       "type": "integer"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
      },
      "participants": {
       "items": {
@@ -872,8 +889,10 @@
      "facts",
      "intent",
      "language",
+     "layout",
      "limitations",
      "model_calls",
+     "notes",
      "participants",
      "parts",
      "prompt_version",
@@ -3161,6 +3180,44 @@
     "title": "Grant",
     "type": "object"
    },
+   "Grid": {
+    "properties": {
+     "columns": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Columns",
+      "type": "array"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "rows": {
+      "items": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Rows",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "columns",
+     "note",
+     "rows",
+     "title"
+    ],
+    "title": "Grid",
+    "type": "object"
+   },
    "HTTPValidationError": {
     "properties": {
      "detail": {
@@ -3265,46 +3322,6 @@
     "title": "Intent",
     "type": "object"
    },
-   "Issue": {
-    "properties": {
-     "check": {
-      "title": "Check",
-      "type": "string"
-     },
-     "count": {
-      "title": "Count",
-      "type": "integer"
-     },
-     "examples": {
-      "items": {
-       "type": "string"
-      },
-      "title": "Examples",
-      "type": "array"
-     },
-     "fix": {
-      "title": "Fix",
-      "type": "string"
-     },
-     "severity": {
-      "enum": [
-       "error",
-       "warning"
-      ],
-      "title": "Severity",
-      "type": "string"
-     }
-    },
-    "required": [
-     "check",
-     "count",
-     "examples",
-     "fix",
-     "severity"
-    ],
-    "title": "Issue",
-    "type": "object"
-   },
    "ItemCoverage": {
     "properties": {
      "coverage_percent": {
@@ -3346,6 +3363,99 @@
      "units"
     ],
     "title": "ItemCoverage",
+    "type": "object"
+   },
+   "Layout": {
+    "properties": {
+     "actions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Actions",
+      "type": "array"
+     },
+     "actions_title": {
+      "default": "",
+      "title": "Actions Title",
+      "type": "string"
+     },
+     "comparison": {
+      "items": {
+       "$ref": "#/components/schemas/Measure"
+      },
+      "title": "Comparison",
+      "type": "array"
+     },
+     "comparison_title": {
+      "default": "",
+      "title": "Comparison Title",
+      "type": "string"
+     },
+     "issues": {
+      "items": {
+       "$ref": "#/components/schemas/app__llm__present__Issue"
+      },
+      "title": "Issues",
+      "type": "array"
+     },
+     "issues_title": {
+      "default": "",
+      "title": "Issues Title",
+      "type": "string"
+     },
+     "lead": {
+      "title": "Lead",
+      "type": "string"
+     },
+     "names": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Names",
+      "type": "array"
+     },
+     "points": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Points",
+      "type": "array"
+     },
+     "points_title": {
+      "default": "",
+      "title": "Points Title",
+      "type": "string"
+     },
+     "tables": {
+      "items": {
+       "$ref": "#/components/schemas/Grid"
+      },
+      "title": "Tables",
+      "type": "array"
+     },
+     "tiles": {
+      "items": {
+       "$ref": "#/components/schemas/Tile"
+      },
+      "title": "Tiles",
+      "type": "array"
+     }
+    },
+    "required": [
+     "actions",
+     "actions_title",
+     "comparison",
+     "comparison_title",
+     "issues",
+     "issues_title",
+     "lead",
+     "names",
+     "points",
+     "points_title",
+     "tables",
+     "tiles"
+    ],
+    "title": "Layout",
     "type": "object"
    },
    "Load": {
@@ -3611,6 +3721,49 @@
      "message"
     ],
     "title": "ManagerRequest",
+    "type": "object"
+   },
+   "Measure": {
+    "properties": {
+     "after": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After"
+     },
+     "before": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "minutes": {
+      "default": false,
+      "title": "Minutes",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "after",
+     "before",
+     "label",
+     "minutes"
+    ],
+    "title": "Measure",
     "type": "object"
    },
    "Movement": {
@@ -4724,7 +4877,7 @@
      },
      "issues": {
       "items": {
-       "$ref": "#/components/schemas/Issue"
+       "$ref": "#/components/schemas/app__data_quality__Issue"
       },
       "title": "Issues",
       "type": "array"
@@ -6456,6 +6609,42 @@
     "title": "Suggestions",
     "type": "object"
    },
+   "Tile": {
+    "properties": {
+     "hint": {
+      "default": "",
+      "title": "Hint",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "tone": {
+      "default": "neutral",
+      "enum": [
+       "neutral",
+       "good",
+       "warn",
+       "bad"
+      ],
+      "title": "Tone",
+      "type": "string"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "hint",
+     "label",
+     "tone",
+     "value"
+    ],
+    "title": "Tile",
+    "type": "object"
+   },
    "TimedEvent": {
     "description": "Specialist-only trace event; elapsed_ms is additive and absent from other agent modes.",
     "properties": {
@@ -6938,6 +7127,46 @@
      "units"
     ],
     "title": "Dish",
+    "type": "object"
+   },
+   "app__data_quality__Issue": {
+    "properties": {
+     "check": {
+      "title": "Check",
+      "type": "string"
+     },
+     "count": {
+      "title": "Count",
+      "type": "integer"
+     },
+     "examples": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Examples",
+      "type": "array"
+     },
+     "fix": {
+      "title": "Fix",
+      "type": "string"
+     },
+     "severity": {
+      "enum": [
+       "error",
+       "warning"
+      ],
+      "title": "Severity",
+      "type": "string"
+     }
+    },
+    "required": [
+     "check",
+     "count",
+     "examples",
+     "fix",
+     "severity"
+    ],
+    "title": "Issue",
     "type": "object"
    },
    "app__forecasting__Check": {
@@ -7470,6 +7699,41 @@
      "quantity"
     ],
     "title": "Dish",
+    "type": "object"
+   },
+   "app__llm__present__Issue": {
+    "description": "One thing to deal with, and what would help. Issues are listed most urgent first.",
+    "properties": {
+     "action": {
+      "default": "",
+      "title": "Action",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "urgent": {
+      "title": "Urgent",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "action",
+     "label",
+     "text",
+     "title",
+     "urgent"
+    ],
+    "title": "Issue",
     "type": "object"
    },
    "app__observed__Day": {

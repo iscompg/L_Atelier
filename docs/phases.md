@@ -2656,7 +2656,7 @@ Screenshots (invented data): [docs/screenshots/10b1](screenshots/10b1).
 
 ## Phase 10B.2: product quality and release readiness, 2027-01-01
 
-Branch `phase-10b2-product-quality`, from `9253465` (`main` with pull request #18, CI passed). **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained.
+Branch `phase-10b2-product-quality`, from `9253465` (`main` with pull request #18, CI passed); merged into `main` through pull request #19 on 2027-01-01 (`b3972da`). **Not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained.
 
 Every page of all six roles was opened at 1440 px (light) and 390 px (dark), photographed, and checked with axe-core for accessibility. Only real problems were changed; the design stays as it is.
 
@@ -2710,21 +2710,37 @@ On throwaway data in a real browser: registration and invitations (administrator
 - The uncommitted design work in the `design-toolkit` folder (third-party component libraries) was preserved and not merged: it adds dependencies and needs its own decision.
 - The limits of Phase 10B.1 still hold: the capacity check is a simulation, and shifts cannot be entered.
 
-### Release `v0.14.0`, prepared 2026-12-31, not approved
+## Phase 10B.3: corrections from the first acceptance review, 2027-01-02
 
-Phases 10B.0 to 10B.1 (and 10B.2 once merged) since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
+The owner reviewed the answers of Ask L'Atelier by hand (check G1) and asked for improvements. G1 counts as reviewed, **not passed**; every other check in sections G and H is still pending. Branch `phase-10b2-product-quality`, pushed after pull request #19 was merged: **not merged, not released**, and not on the live or demonstration site.
 
-**Before tagging**
-1. A person does the checks in sections G and H of [acceptance.md](acceptance.md) on the preview.
-2. The owner approves the release. If checks are still open then, the release notes name them, as for `v0.13.0`. The open check of the restaurant 3 owner (Phase 10A.8) also remains.
+| Asked for | Changed |
+|---|---|
+| Short summary, ranked issues and cards for broad questions | "How is my restaurant performing?" was not understood without the language model. It now gives one or two sentences, up to six cards and a ranked list, each item with what would help |
+| No repeated recommendations | "What you could do" appears only for a suggestion that the answer does not contain already |
+| Compact tables for stock and purchases | One table with what is left, the level to keep, the amount to order, the supplier and the earliest arrival |
+| Tonight is not tomorrow | Questions about today or tonight first say whether stock covers the open orders, then what to order for later. Arrival comes from the recorded lead time; without one it says "Not recorded". Smart Planning for tonight says the same |
+| Wrong "Plan tomorrow's preparation" | The button follows the day asked about: tonight, tomorrow or the weekend, and none for other days |
+| Hindi and Hinglish answered in kind | The whole layout, the notes and the follow-up questions are in the language of the question; the English text is folded. "Aaj raat ke liye" is no longer lost. When something is not in the records, the English sentence stays visible, because it names what is missing |
+| Simulations | Compared with an ordinary period in bars and figures, then what it means and what would help. The ordinary period is named as an assumption |
+| Evidence kept, plain status words | Full text, sources, figures and steps are all still there, folded. "Partly answered" became "Some information is missing"; each missing record is explained in a sentence |
+| Nothing invented | The layout is built from the same facts as the text, never by a model. If one figure is not in the evidence, the layout is dropped and the plain answer shown. Missing sales, shifts and forecasts are named as missing |
 
-**Procedure** (each merge, the update and the tag need approval)
-1. On a branch from `main`, set 0.14.0 with the commands of step 1 of the `v0.13.0` procedure (Phase 10A.8). Update README, HANDOFF and roadmap, and merge once CI passes.
-2. Check that both backups of the day succeeded (`D:\Backups\latelier-auto\backup_status.json` and `backup.log`).
-3. Update the live and demonstration folders with step 2 of that procedure, using the merge commit.
-4. Compare the row counts and contents of all tables before and after, open both sites, and approve one earlier suggestion on the demonstration site.
-5. Tag the merge commit `v0.14.0` and publish, as in step 3 of that procedure.
+The written answers, security rules, permissions and database are unchanged, apart from the sentences about tonight and the new lead times. Files: `app/llm/present.py`, `frontend/src/components/answer.tsx`, `tests/test_answer_layout.py`.
 
-**Rollback:** both folders go back to `5946664` with the same commands. The schema stays at `0011`.
+| Check | Result |
+|---|---|
+| Backend tests | whole suite once (1 of 740 failed, corrected), then all assistant, Hindi, goal and layout tests again; 23 are new. The final version runs in CI |
+| Frontend tests, types, lint | 84 passed (9 new); clean |
+| Browser suite | 82 passed, 1 of them new: four answers at desktop and phone size |
+| Everyday questions in English, two sets (67) | 67 correct, every figure in the evidence |
+| Hindi sets, 41 / 30 / 25 / 60 | 41 / 30 / 24 / 60, as before |
 
-**State on 2026-12-31:** CI passed on `dcd358b`. Live and demonstration run `v0.13.0` and are healthy; the latest backups (2026-12-30) restored 41 of 41 tables identically.
+**Limits**
+- The "tonight" need counts open orders only. Bookings and expected guests are not recorded, and the answer says so.
+- The Hindi and Hinglish wording was not checked by a Hindi speaker (H7) and stays on trial. Names of ingredients, dishes and suppliers, buttons and reasons recorded in English stay in English.
+- Sentences about staff and orders keep their earlier form; only broad, stock, preparation and simulation answers have the new layout.
+
+## Release `v0.14.0`, prepared, not approved
+
+State, open checks, limits, procedure and rollback: [release-v0.14.0.md](release-v0.14.0.md).

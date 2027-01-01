@@ -86,7 +86,7 @@ Steps marked **(demo only)** change records. Do not do them on the live site.
 
 ## G and H. Phases 10B.0 to 10B.2 on their preview (not live, not the demonstration)
 
-Preview: **http://127.0.0.1:5191**, on this computer, with invented data and its own accounts. It holds everything since `v0.13.0`, so each check is done once, here. Allow about 45 minutes. **No person has done any of these checks yet.** The automatic checks are in [phases.md](phases.md).
+Preview: **http://127.0.0.1:5191**, on this computer, with invented data and its own accounts. It holds everything since `v0.13.0`, so each check is done once, here. Allow about 45 minutes. **So far only G1 has been reviewed by a person; it is not passed. All other checks are open.** The automatic checks are in [phases.md](phases.md).
 
 Write "as expected" or what differed beside each number.
 
@@ -94,7 +94,7 @@ Write "as expected" or what differed beside each number.
 
 | No. | Who | Do | Expected | Status |
 |---|---|---|---|---|
-| G1 | Owner | Ask L'Atelier: ask three questions of your own | Each first sentence answers the question, and the figures match the pages | **pending** |
+| G1 | Owner | Ask L'Atelier: ask three questions of your own | Each first sentence answers the question, and the figures match the pages | **reviewed by the owner, improvements requested, not fully passed** (2027-01-02). The corrections are in [phases.md](phases.md#phase-10b3-corrections-from-the-first-acceptance-review-2027-01-02); the owner accepted them as implemented; the check itself is still to be repeated |
 | G2 | Owner | Note the amount to order for one ingredient on Inventory, in Smart Planning ("Manage low stock") and in the answer to "What should I reorder?" | The same amount three times | **pending** |
 | G3 | Owner | Try a Scenario: "Fewer customers than usual", no new orders | The result is marked as simulated, and no order or stock figure has changed afterwards | **pending** |
 | G4 | Waiter, on a phone | Take an order for two dishes. Place a second one and cancel it with a reason | Both are listed correctly, without sideways scrolling | **pending** |

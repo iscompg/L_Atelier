@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from app import forecasting, knowledge, memory, what_if
-from app.llm import compose, hindi, intent as reading, specialists
+from app.llm import compose, hindi, intent as reading, present, specialists
 from app.llm.advice import WAITING
 from app.llm.agent import authority, bound_queries
 from app.llm.answers import Answer, Evidence, Fact, synthesize
@@ -95,6 +95,8 @@ class AssistantAnswer(Answer):
     spoken: str | None = None  # the situation in a colleague's words, from the same facts; the reply then holds the details
     language: Literal["en", "hi", "hinglish"] = "en"  # of the question; a Hindi one gets its main point in Hindi, the details stay in English
     read_as: str | None = None  # the English question a Hindi one was read as, so a misreading is visible
+    layout: present.Layout | None = None  # summary, cards, ranked issues, tables or a comparison, from the same facts; the reply is then the detail
+    notes: list[str] = Field(default_factory=list)  # what is uncertain or not recorded, in everyday words; `limitations` and `parts` hold the exact record
     advice_key: str | None = None  # POST /agents/assistant/advice gets general advice from the model; this answer never waits for it
     model_calls: int = 0
     elapsed_ms: float = 0
@@ -119,8 +121,8 @@ def reports(ask, department, today):
     future = when if when and when.direction == "future" else None
     if department == "inventory":
         chosen = {"suppliers": [("suppliers", dict(names=r.ingredients))], "recipes": [("recipes", dict(names=r.dishes))],
-                  "waste": [("waste", {}), ("stock", {})], "prepare": [("stock", {}), ("recipes", {})],
-                  "reorder": [("stock", dict(names=r.ingredients)), ("suppliers", dict(names=r.ingredients))]}.get(ask.topic, [("stock", dict(names=r.ingredients))])
+                  "waste": [("waste", {}), ("stock", {})], "prepare": [("stock", {}), ("recipes", {}), ("suppliers", {})],
+                  **{t: [("stock", dict(names=r.ingredients)), ("suppliers", dict(names=r.ingredients))] for t in ("reorder", "shortages", "readiness", "improve", "overview")}}.get(ask.topic, [("stock", dict(names=r.ingredients))])
     elif department == "kitchen":
         chosen = [("stations", dict(names=r.stations))] if ask.topic == "station_load" else []
         if ask.topic != "station_load" or not r.stations:
@@ -278,8 +280,9 @@ def simulate(scope, message, deadline):
     if result.reference:  # the same period without the change shows what the change itself does
         usual = result.reference.summary
         done, wait = round(usual["completed"].mean), round(usual["mean_wait"].mean) if usual["mean_wait"] else None
-        add("simulation_usual", f"{result.reference.title}: {result.reference.description} {done} completed" + (f", mean wait {wait} minutes." if wait is not None else "."),
-            title=result.reference.title, completed=done, wait=wait)
+        total, stuck = round(usual["orders"].mean), round(usual["blocked_at_end"].mean) if usual.get("blocked_at_end") else 0
+        add("simulation_usual", f"{result.reference.title}: {result.reference.description} {done} of {total} orders completed, {stuck} blocked at the end" + (f", mean wait {wait} minutes." if wait is not None else "."),
+            title=result.reference.title, completed=done, wait=wait, orders=total, blocked=stuck)
     low = [s.ingredient for s in result.stock if s.below_reorder_level]
     add("simulation_low", f"Average stock at the end would be below the reorder level for: {compose.join(low) or 'no ingredient'}.", names=compose.join(low))
     told = what_if.story(result)
@@ -625,6 +628,8 @@ def ask(body: AssistantRequest, request: Request):
             answer.language, answer.read_as = native.language, native.english
             told = hindi.speak(native.language, answer.intent.asks if answer.intent else [], answer.facts, answer.completion, native.english)
             answer.spoken = told if told and compose.grounded(told, answer.evidence) else None
+            answer.suggestions = [hindi.follow_up(s, native.language) for s in answer.suggestions]
+        answer.layout, answer.notes = present.layout(answer, forecasting.local_today()), present.notes(answer)
         if body.use_model and [p.topic for p in answer.parts] == ["advice"]:
             answer.advice_key = WAITING.put(request.state.user_id, request.state.restaurant_id, body.message)
         return answer

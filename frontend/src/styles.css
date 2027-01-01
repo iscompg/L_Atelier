@@ -578,3 +578,14 @@ dialog.command::backdrop { background: var(--scrim); backdrop-filter: blur(6px);
   .attention li { padding: 9px 0; gap: 2px 12px; } .attention a { min-height: 40px; }
   .welcome { gap: 16px; } .prompt { padding: 11px 15px; min-height: 50px; } .prompts { gap: 8px; }
 }
+/* Answers laid out as a summary, cards, ranked issues and compact tables */
+.laid-out { display: flex; flex-direction: column; gap: 18px; min-width: 0; } .laid-out p { margin: 0; }
+.answer-tiles { gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(140px, 46%), 1fr)); } .answer-tiles .stat { padding: 12px 14px; box-shadow: none; } .answer-tiles .stat-value { font-size: 1.35rem; }
+.issues { list-style: none; counter-reset: issue; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.issues li { counter-increment: issue; display: grid; grid-template-columns: 1.6rem 1fr; gap: 2px 8px; padding: 10px 0; border-bottom: 1px solid var(--line); } .issues li::before { content: counter(issue); grid-row: 1 / 3; color: var(--muted); font-weight: 600; }
+.issues li.urgent::before { color: var(--bad); } .issue-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; } .issues p { color: var(--ink-2); font-size: .94rem; } .issue-do { color: var(--ink); font-weight: 600; }
+.table-wrap.compact { margin-top: 6px; } .table-wrap.compact table { font-size: .88rem; } .answer-note { font-size: .84rem; } .answer-note p + p { margin-top: 4px; } .laid-out .answer-note { margin-top: 6px; }
+@media (max-width: 640px) {
+  .table-wrap.compact tr { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 10px; border-width: 0 0 1px; border-radius: 0; margin: 0; padding: 9px 0; background: none; } .table-wrap.compact td { display: block; padding: 0; overflow-wrap: anywhere; } .table-wrap.compact td:first-child { grid-column: 1 / -1; }
+  .table-wrap.compact td::before { display: block; font-size: .74rem; } .table-wrap.compact { border-top: 1px solid var(--line); border-radius: 0; }
+}

@@ -134,7 +134,7 @@ def suppliers(state, args):
             JOIN suppliers s ON s.id=x.supplier_id ORDER BY i.id,x.lead_days,s.name"""):
         if not args.names or r.ingredient in args.names:
             days = f"{r.lead_days} day{'s' if r.lead_days != 1 else ''}"
-            out.add("supplier", r.ingredient, f"{r.name} supplies {r.ingredient} with a lead time of {days}.", supplier=r.name, lead=days)
+            out.add("supplier", r.ingredient, f"{r.name} supplies {r.ingredient} with a lead time of {days}.", supplier=r.name, lead=days, days=r.lead_days)
     return out.answer(bool(out.facts))
 
 

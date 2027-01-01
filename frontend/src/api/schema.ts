@@ -1951,6 +1951,7 @@ export interface components {
              * @enum {string}
              */
             language: "en" | "hi" | "hinglish";
+            layout: components["schemas"]["Layout"] | null;
             /** Limitations */
             limitations: string[];
             /**
@@ -1958,6 +1959,8 @@ export interface components {
              * @default 0
              */
             model_calls: number;
+            /** Notes */
+            notes: string[];
             /** Participants */
             participants: components["schemas"]["Participant"][];
             /** Parts */
@@ -2783,6 +2786,20 @@ export interface components {
             /** User Id */
             user_id: number;
         };
+        /** Grid */
+        Grid: {
+            /** Columns */
+            columns: string[];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Rows */
+            rows: string[][];
+            /** Title */
+            title: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -2829,22 +2846,6 @@ export interface components {
              */
             source: "rules" | "model" | "fallback";
         };
-        /** Issue */
-        Issue: {
-            /** Check */
-            check: string;
-            /** Count */
-            count: number;
-            /** Examples */
-            examples: string[];
-            /** Fix */
-            fix: string;
-            /**
-             * Severity
-             * @enum {string}
-             */
-            severity: "error" | "warning";
-        };
         /** ItemCoverage */
         ItemCoverage: {
             /** Coverage Percent */
@@ -2861,6 +2862,45 @@ export interface components {
             transactions: number;
             /** Units */
             units: number;
+        };
+        /** Layout */
+        Layout: {
+            /** Actions */
+            actions: string[];
+            /**
+             * Actions Title
+             * @default
+             */
+            actions_title: string;
+            /** Comparison */
+            comparison: components["schemas"]["Measure"][];
+            /**
+             * Comparison Title
+             * @default
+             */
+            comparison_title: string;
+            /** Issues */
+            issues: components["schemas"]["app__llm__present__Issue"][];
+            /**
+             * Issues Title
+             * @default
+             */
+            issues_title: string;
+            /** Lead */
+            lead: string;
+            /** Names */
+            names: string[];
+            /** Points */
+            points: string[];
+            /**
+             * Points Title
+             * @default
+             */
+            points_title: string;
+            /** Tables */
+            tables: components["schemas"]["Grid"][];
+            /** Tiles */
+            tiles: components["schemas"]["Tile"][];
         };
         /** Load */
         Load: {
@@ -2960,6 +3000,20 @@ export interface components {
              * @enum {string}
              */
             selection: "auto" | "deterministic" | "model";
+        };
+        /** Measure */
+        Measure: {
+            /** After */
+            after: number | null;
+            /** Before */
+            before: number | null;
+            /** Label */
+            label: string;
+            /**
+             * Minutes
+             * @default false
+             */
+            minutes: boolean;
         };
         /**
          * Movement
@@ -3372,7 +3426,7 @@ export interface components {
             /** Imports */
             imports: components["schemas"]["Import"][];
             /** Issues */
-            issues: components["schemas"]["Issue"][];
+            issues: components["schemas"]["app__data_quality__Issue"][];
             /** Restaurant Id */
             restaurant_id: number;
             /** Synthetic */
@@ -4033,6 +4087,24 @@ export interface components {
             /** Questions */
             questions: string[];
         };
+        /** Tile */
+        Tile: {
+            /**
+             * Hint
+             * @default
+             */
+            hint: string;
+            /** Label */
+            label: string;
+            /**
+             * Tone
+             * @default neutral
+             * @enum {string}
+             */
+            tone: "neutral" | "good" | "warn" | "bad";
+            /** Value */
+            value: string;
+        };
         /**
          * TimedEvent
          * @description Specialist-only trace event; elapsed_ms is additive and absent from other agent modes.
@@ -4212,6 +4284,22 @@ export interface components {
             transactions: number;
             /** Units */
             units: number;
+        };
+        /** Issue */
+        app__data_quality__Issue: {
+            /** Check */
+            check: string;
+            /** Count */
+            count: number;
+            /** Examples */
+            examples: string[];
+            /** Fix */
+            fix: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "error" | "warning";
         };
         /** Check */
         app__forecasting__Check: {
@@ -4407,6 +4495,25 @@ export interface components {
             menu_id: number;
             /** Quantity */
             quantity: number;
+        };
+        /**
+         * Issue
+         * @description One thing to deal with, and what would help. Issues are listed most urgent first.
+         */
+        app__llm__present__Issue: {
+            /**
+             * Action
+             * @default
+             */
+            action: string;
+            /** Label */
+            label: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+            /** Urgent */
+            urgent: boolean;
         };
         /** Day */
         app__observed__Day: {

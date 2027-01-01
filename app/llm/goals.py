@@ -190,7 +190,7 @@ def steps(key, v):
             s = supplier(f.subject)
             out.append(Step(action=f"Order {compose.amount(f)} of {f.subject}" + (f" from {s.values['supplier']}." if s else "."),
                             why=compose.after_orders(f, v) + ".",
-                            benefit=f"{'Covers open orders and keeps' if v.one('stock_need', [f.subject]) else 'Brings'} {f.subject} {'at' if v.one('stock_need', [f.subject]) else 'back to'} its reorder level." + (f" {s.values['supplier']} usually delivers in {s.values['lead']}." if s else ""),
+                            benefit=f"{'Covers open orders and keeps' if v.one('stock_need', [f.subject]) else 'Brings'} {f.subject} {'at' if v.one('stock_need', [f.subject]) else 'back to'} its reorder level." + (f" {s.values['supplier']} usually delivers in {s.values['lead']}" + (", so it will not be here tonight." if key == "tonight" and s.values["days"] else ".") if s else ""),
                             approval="You place the order with the supplier, then record the delivery on the Inventory page.", page="inventory",
                             priority="now" if not f.values["quantity"] or v.lacking(f.subject) else "today"))
         for text, order in zip(compose.fixes(v) if key in WORK else [], dict.fromkeys(f.subject for f in [*sorted(v.all("blocked"), key=lambda f: f.values["reason"] != "insufficient_stock"), *v.all("deferred")])):
