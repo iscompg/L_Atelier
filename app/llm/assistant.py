@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 
 from app import forecasting, knowledge, memory, what_if
-from app.llm import compose, intent as reading, specialists
+from app.llm import compose, hindi, intent as reading, specialists
 from app.llm.advice import WAITING
 from app.llm.agent import authority, bound_queries
 from app.llm.answers import Answer, Evidence, Fact, synthesize
@@ -93,6 +93,8 @@ class AssistantAnswer(Answer):
     detail: Literal["brief", "standard", "detailed"] = "standard"  # the length this answer was written at
     details: str | None = None  # the fuller answer, when it says more than the reply
     spoken: str | None = None  # the situation in a colleague's words, from the same facts; the reply then holds the details
+    language: Literal["en", "hi", "hinglish"] = "en"  # of the question; a Hindi one gets its main point in Hindi, the details stay in English
+    read_as: str | None = None  # the English question a Hindi one was read as, so a misreading is visible
     advice_key: str | None = None  # POST /agents/assistant/advice gets general advice from the model; this answer never waits for it
     model_calls: int = 0
     elapsed_ms: float = 0
@@ -508,7 +510,7 @@ def run(request, body, intent=None):
     if inferred and completion in ("complete", "partial"):  # said once, in the notes, rather than in front of every answer
         names = {"overview": "the restaurant as a whole", "improve": "what to improve", "order_plan": "which orders to start", "top_items": "which products sell"}
         limits.append(f"Understood as a question about {compose.join(names.get(p.topic, compose.TITLES[p.topic].lower()) for p in parts)}.")
-    if completion != "complete" and (how := compose.provide([m for p in parts for m in p.missing])) and "Data & Documents" not in marked:
+    if completion != "complete" and (how := compose.provide([m for p in parts for m in p.missing])) and "Settings → Restaurant" not in marked:
         marked += "\n\n" + how
     level = "detailed" if compose.DETAILED.search(body.message) else body.detail
     full, reply = compose.shape(marked, "detailed"), compose.shape(marked, level)
@@ -605,8 +607,24 @@ def suggest(request: Request):
 
 @router.post("/assistant", response_model=AssistantAnswer)
 def ask(body: AssistantRequest, request: Request):
+    asked, native = body.message, None
     try:
+        if not DENIED.search(asked) and hindi.language(asked):
+            authority(request, ROLES)()
+            with bound_queries(request.state.conn, monotonic() + 5):
+                known = reading.catalogue(request.state.conn)
+            native = hindi.read(asked, [*known.ingredients, *known.dishes])
+            if native.english is None and denied(asked):  # an English command with a few Hindi words
+                native = None
+            elif native.english is None:  # asked back at once: the local model reads Hindi too unreliably to guess from
+                return AssistantAnswer(status="missing_data", completion="clarify", reply=native.ask, suggestions=native.choices, language=native.language)
+            if native:
+                body = body.model_copy(update={"message": native.english})
         answer = run(request, body)
+        if native:
+            answer.language, answer.read_as = native.language, native.english
+            told = hindi.speak(native.language, answer.intent.asks if answer.intent else [], answer.facts, answer.completion, native.english)
+            answer.spoken = told if told and compose.grounded(told, answer.evidence) else None
         if body.use_model and [p.topic for p in answer.parts] == ["advice"]:
             answer.advice_key = WAITING.put(request.state.user_id, request.state.restaurant_id, body.message)
         return answer

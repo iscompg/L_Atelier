@@ -2,7 +2,7 @@
 import hashlib
 import json
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
 from time import monotonic, perf_counter
@@ -215,6 +215,69 @@ def snapshot_view(request: Request):
                 for m, n in r["menu"].items()],
         staffing=[dict(role=role, available=n, minimum=r["minimums"].get(role)) for role, n in r["available"].items()],
         unsupported=unsupported(r), presets=PRESETS)
+
+
+RATES = (5, 10, 15, 20, 30, 45)  # new orders an hour tried by the capacity check
+
+
+class CapacityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    minutes: int = Field(default=120, ge=30, le=480)
+    policy: Policy = "fifo"
+    full_team: bool = True  # assume the minimum team the restaurant set, because below it no order starts at any rate
+
+
+class Load(BaseModel):
+    rate: int
+    orders: float
+    completed: float
+    mean_wait: float | None
+    copes: bool
+
+
+class Capacity(BaseModel):
+    """How many orders an hour the kitchen keeps up with, from the same simulator as /run, one run set per rate."""
+    minutes: int
+    policy: Policy
+    runs: int
+    snapshot_fingerprint: str
+    loads: list[Load]
+    keeps_up_to: int | None  # the highest tried rate at which it, and every lower one, copes
+    falls_behind_at: int | None
+    held_by: list[str]  # what the orders that never started at that rate were waiting for, most frequent first
+    assumed_team: list[str]
+    assumptions: list[str]
+
+
+def copes(orders, completed, wait):
+    """A plain reading of the averages, not a target the restaurant set: three quarters finished and a short wait. The web app uses the same one."""
+    return completed >= .75 * orders and (wait or 0) < 15
+
+
+@router.post("/capacity", response_model=Capacity)
+def capacity(body: CapacityRequest, request: Request):
+    deadline, seeds = monotonic() + RUN_SECONDS, [1, 2, 3, 4, 5]
+    snapshot = read_snapshot(request.state.conn, request.state.restaurant_id)
+    short = {r: m for r, m in snapshot["minimums"].items() if snapshot["available"].get(r, 0) < m} if body.full_team else {}
+    loads, held = [], Counter()
+    try:
+        for rate in RATES:
+            # The same "normal" assumptions as a run from the Restaurant Simulator page, so both give one answer for one rate.
+            scenario = apply_preset(snapshot, "normal", Scenario(minutes=body.minutes, arrivals_per_hour=rate, staff=[StaffChange(role=r, available=m) for r, m in short.items()]))
+            runs = [simulate(snapshot, scenario, body.policy, seed, deadline) for seed in seeds]
+            s = summary(runs)
+            orders, done, wait = s["orders"].mean, s["completed"].mean, s["mean_wait"].mean if s["mean_wait"] else None
+            loads.append(Load(rate=rate, orders=orders, completed=done, mean_wait=wait, copes=copes(orders, done, wait)))
+            if not loads[-1].copes and not held:
+                held = Counter(w for r in runs for u in r.unserved for w in u.waiting_for if not w.startswith("the policy"))
+    except (ScenarioError, LimitReached) as exc:
+        raise HTTPException(422, str(exc)) from None
+    first = next((n for n, x in enumerate(loads) if not x.copes), None)
+    return Capacity(minutes=body.minutes, policy=body.policy, runs=len(seeds), snapshot_fingerprint=digest(snapshot), loads=loads,
+        keeps_up_to=loads[-1].rate if first is None else loads[first - 1].rate if first else None, falls_behind_at=None if first is None else loads[first].rate,
+        held_by=[w for w, _ in held.most_common(3)], assumed_team=[f"{r}: {m}" for r, m in short.items()],
+        assumptions=["Orders arrive at random, each for one to three portions of one dish, and every dish is equally likely.", "The orders that are open now are included.",
+                     "No delivery arrives during the service.", "Keeping up means that at least three quarters of the orders are finished and the average wait to start stays under 15 minutes."])
 
 
 @router.post("/run", response_model=SimulationAnswer)

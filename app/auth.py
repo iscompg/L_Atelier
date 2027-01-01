@@ -217,7 +217,7 @@ def authorize(request: Request):
     path = request.scope["route"].path
     with request.app.state.db.begin() as conn:
         if request.method == "GET" or path in ("/ai/chat", "/ai/agent", "/ai/adaptive", "/ai/recover/{key}", "/ai/with-memory", "/memory/search", "/agents/{name}", "/agents/manager", "/agents/assistant", "/agents/goals", "/agents/collaborate",
-                                             "/simulation/run", "/what-if/analyse"):
+                                             "/simulation/run", "/simulation/capacity", "/what-if/analyse"):
             conn.exec_driver_sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         s = session(conn, request)
         allowed = s.role in ("owner","manager")

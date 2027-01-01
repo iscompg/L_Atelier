@@ -33,6 +33,9 @@ class OrderLine(BaseModel):
 class OrderCreate(BaseModel):
     items: list[OrderLine] = Field(min_length=1, max_length=50)
 
+class Availability(BaseModel):
+    available: bool
+
 class StatusUpdate(BaseModel):
     status: Literal['preparing','completed','cancelled']
     reason: Literal['customer_request','out_of_stock','kitchen_delay','entry_mistake','other'] | None = None  # cancellations only
@@ -135,10 +138,21 @@ def create_app(engine=None):
     def staff(request: Request):
         return query(request, 'SELECT * FROM staff ORDER BY id')
 
+    @protected.patch('/staff/{staff_id}')
+    def set_availability(staff_id: int, body: Availability, request: Request):
+        """Who can work now. Owners and managers only, by the path rules in app/auth.py. Shifts and roles are not changed here."""
+        row = request.state.conn.exec_driver_sql('UPDATE staff SET available=%s WHERE id=%s RETURNING id,name,role,available',
+                                                 (int(body.available),staff_id)).mappings().first()
+        if row is None:
+            raise HTTPException(404,'Team member not found')
+        return dict(row)
+
     @protected.get('/orders')
     def orders(request: Request):
         # Dishes come from the restaurant's own menu view, so a line never names another restaurant's dish.
-        return query(request, '''SELECT o.id, o.created_at, o.status, SUM(i.quantity*i.unit_price_paise) AS total_paise,
+        # changed_at is when the last status change was saved. It is empty for orders from before such times were recorded.
+        return query(request, '''SELECT o.id, o.created_at, o.status,
+                        (SELECT max(e.occurred_at) FROM order_events e WHERE e.order_id=o.id) AS changed_at, SUM(i.quantity*i.unit_price_paise) AS total_paise,
                         json_agg(json_build_object('menu_id',i.menu_id,'name',m.name,'quantity',i.quantity) ORDER BY i.menu_id) AS items
                         FROM orders o JOIN order_items i ON o.id=i.order_id LEFT JOIN menu m ON m.id=i.menu_id
                         GROUP BY o.id, o.created_at, o.status ORDER BY o.id DESC''')

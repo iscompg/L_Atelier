@@ -11,9 +11,9 @@ BEST = re.compile(r"\b(?:best|busiest|highest|strongest|top|peak|most)\b", re.I)
 HELLO = ("Hello! I can answer questions about stock, the kitchen, staff and sales, look ahead where the records allow it, "
          "simulate a change, and look up your restaurant documents. I only read records; I never change them.")
 
-IMPORTING = ("Owners and managers add records under Data & Documents, on the Restaurant Data page: download the template for what you want to add, such as past sales, stock or "
+IMPORTING = ("Owners and managers add records under Settings → Restaurant Data: download the template for what you want to add, such as past sales, stock or "
              "the menu, fill it in, upload it, check the preview, and confirm. Nothing is saved until you confirm.")
-NO_SALES = "There are no sales records yet. An owner or manager can import past sales under Data & Documents."
+NO_SALES = "There are no sales records yet. An owner or manager can import past sales under Settings → Restaurant Data."
 
 # A question about another restaurant is answered from this one's records only, and says so.
 OTHER_PLACE = re.compile(r"\b(?:other|another|different|second|sister|all (?:the|our)|every) (?:restaurants?|branch(?:es)?|locations?|sites?|outlets?)\b|\brestaurant\s+(?:#\s*)?\d+\b", re.I)
@@ -21,7 +21,7 @@ ONLY_HERE = "I can only see this restaurant's records, so this is about yours."
 # A restaurant named in the question: a few capitalised words around a word that names a place to eat. App page names are not restaurants.
 NAMED_PLACE = re.compile(r"\b((?:[A-Z][\w'&.-]*\s+){0,3}(?:Bistro|Cafe|Café|Restaurant|Diner|Dhaba|Brasserie|Eatery|Branch|Outlet|Trattoria|Canteen)(?:\s+[A-Z0-9][\w-]*)?)")
 PAGES = re.compile(r"^(?:The\s+)?Restaurant\s+(?:Data|Documents|Simulator)$|^(?:The|This|Our|My|A)\s+\w+$")
-DATA = "Data & Documents → Restaurant Data"
+DATA = "Settings → Restaurant Data"
 
 
 def elsewhere(message, current, mine):
@@ -54,7 +54,7 @@ REFUSALS = [
     (re.compile(r"\b(?:approve|reject|dismiss|acknowledge|resolve|alerts?|proposals?|suggestions?)\b", re.I),
      "I can't decide on suggestions or alerts; nothing was changed. A person can approve or dismiss them under Alerts & Approvals."),
     (re.compile(r"\b(?:day off|evening off|night off|time off|shifts?|rota|roster|staff|chef|waiters?|servers?|managers?|hire|fire|sack|promote|reassign|send \w+ home|available|availability)\b", re.I),
-     f"I can't change staff or availability; I only read your records, so nothing was changed. Staff details are updated by importing your staff list under {DATA}."),
+     f"I can't change staff or availability; I only read your records, so nothing was changed. You can mark someone available or away yourself under Team; other details come from your staff list under {DATA}."),
     (re.compile(r"\b(?:prices?|menu|dish(?:es)?|recipes?)\b", re.I),
      f"I can't change the menu, prices or recipes; nothing was changed. They are updated by importing the menu or recipe file under {DATA}."),
     (re.compile(r"\b(?:orders?|tickets?|cancel)\b", re.I),
@@ -73,10 +73,10 @@ PROVIDE = [
     (re.compile(r"^(?:sales records|demand records)"), f"Past sales can be imported under {DATA}."),
     (re.compile(r"^(?:a forecast for the dates|revenue expectations)"), f"Past sales can be imported under {DATA}; Expected Sales needs a long run of them, up to recent days."),
     (re.compile(r"^(?:a stock record for|a record of|inventory records)"), f"To track an ingredient, add it to your stock list under {DATA}."),
-    (re.compile(r"^a recorded shift"), f"Shifts cannot be entered in L'Atelier yet; who is available comes from the staff list under {DATA}."),
+    (re.compile(r"^a recorded shift"), f"Shifts cannot be entered in L'Atelier yet; mark who is here under Team."),
     (re.compile(r"^staff records"), f"You can import your staff list under {DATA}."),
     (re.compile(r"^kitchen records"), f"You can import your kitchen stations and menu under {DATA}."),
-    (re.compile(r"^a matching document passage"), "You can add the document under Data & Documents → Restaurant Documents."),
+    (re.compile(r"^a matching document passage"), "You can add the document under Settings → Restaurant Documents."),
 ]
 
 
