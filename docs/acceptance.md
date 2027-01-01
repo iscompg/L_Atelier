@@ -105,7 +105,7 @@ Write "as expected" or what differed beside each number.
 
 | No. | Who | Do | Expected | Status |
 |---|---|---|---|---|
-| H1 | Owner | Restaurant Data, Add data, Menu: download the filled example, change one price to a word, and check the file | The problem stands beside its row and says what to write. Nothing is saved | **pending** |
+| H1 | Owner | Restaurant Data, Add data, Menu: choose a file with one new dish (a dish number not yet on the menu) whose price is a word, and check the file | The problem stands beside its row and says what to write. Nothing is saved | **pending** |
 | H2 | Owner | Correct that price, check again and save | The new dish is on Menu with the right price | **pending** |
 | H3 | Owner | Restaurant Simulator: "Find our limit" | The limit fits your experience of a busy evening, or you note how far it is off | **pending** |
 | H4 | Owner or manager | Smart Planning: plan tonight's service | The steps under "Do now" are the ones you would do first | **pending** |
