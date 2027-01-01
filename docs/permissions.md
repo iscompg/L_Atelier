@@ -44,12 +44,13 @@ Expected behaviour; the browser checks (`frontend/e2e/browser.mjs`, 9.4 checks) 
 | Restaurant details (`PUT /setup/profile`) | 403 | yes | 403 | 403 | 403 | 403 |
 | Readiness (`GET /setup/readiness`) | 403 | yes | yes | 403 | 403 | 403 |
 | Alerts & Approvals | 403 | yes | yes | 403 | 403 | 403 |
+| Mark a team member here or away (`PATCH /staff/{id}`) | 403 | yes | yes | 403 | 403 | 403 |
 
 ## Onboarding a restaurant
 
 1. **The administrator registers it** (Settings → Platform Administration → Register a restaurant): name, location, cuisine, hours and the owner. For a new owner, give a username: the console shows an activation link **once** (only its digest is kept). Send it privately.
 2. **The owner opens the link** (`/#/activate?token=…`), sees the restaurant and role, chooses a password (12+ characters) and is signed in. An owner who already has an account enters its current password instead.
-3. **The owner completes the details and brings in data** under Data & Documents → Restaurant Data. *Getting started* lists what is required (details, kitchen stations, menu, stock, recipes, team) and optional (tables, suppliers, sales history), each with a count and a plain-language hint. Imports use the existing validation: map columns, *Validate and preview*, read the errors or the preview, then *Save import*. Nothing is saved before that.
+3. **The owner completes the details and brings in data** under Settings → Restaurant Data. *Getting started* lists what is required (details, kitchen stations, menu, stock, recipes, team) and optional (tables, suppliers, sales history), each with a count and a plain-language hint. Imports use the existing validation: map columns, *Validate and preview*, read the errors or the preview, then *Save import*. Nothing is saved before that.
 4. **The owner invites the team** under Settings → Account & Access → *Invite someone new*. Each person gets their own link and role.
 5. **Readiness** shows *Ready to run* when every required item is in place.
 

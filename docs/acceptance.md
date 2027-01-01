@@ -98,6 +98,22 @@ Preview: http://127.0.0.1:5190, with invented data and its own accounts. Section
 | Owner: compare the amounts to order on Inventory, in Smart Planning ("Manage low stock") and in the answer to "What should I reorder?". Are they the same? | person **pending** (automatic: passed) |
 | Owner: add a small file under Restaurant Data | person **pending** |
 
+## H. Phase 10B.1 on its preview (not live, not the demonstration)
+
+Preview: http://127.0.0.1:5191, with invented data and the accounts of the 5190 preview. None of these checks has been done by a person yet.
+
+| Check | Status |
+|---|---|
+| Browser suite: six roles, both themes, 360 to 1920 px | passed automatically, 2027-01-01 |
+| Owner: download the filled example for Menu, change a price to a word, and add it. Is it clear what to correct? | person **pending** |
+| Owner: "How many orders can we handle?" Does the answer fit your experience of a busy evening? | person **pending** |
+| Owner or manager: make a plan for tonight. Are the steps under "Do now" really the urgent ones? | person **pending** |
+| Manager: mark someone away and back. Do Overview and Alerts follow? | person **pending** |
+| Kitchen, on a tablet: work one service with your own station chosen | person **pending** |
+| Waiter, on a phone: notice a finished order without asking the kitchen | person **pending** |
+| A Hindi speaker: ask ten questions of your own. Is the line "Understood as" right? | person **pending** |
+| Screen reader (NVDA or VoiceOver): add a file, and run the capacity check | person **pending** |
+
 ## Reporting
 
 For each account, send: the site (live or demonstration), the account's role and restaurant, the date, "as expected" or what differed at which step, and a screenshot of any problem. Leave out passwords.

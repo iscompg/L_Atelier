@@ -17,6 +17,8 @@ Phases 9.5 and 9.5.1, released on 2026-12-23 as `v0.12.2`: shorter, plainer Ask 
 
 Phase 10B.0 and its corrections, 10B.0.1, both merged into `main` on 2026-12-25 (not released or installed; proposed as `v0.14.0`): everyday questions, planning by goal, guided scenarios and simulator, and one design for every page. Before a release: the checks in section G of [acceptance.md](acceptance.md), and a trial with restaurant staff. See [client-experience.md](client-experience.md). Phase 10B.0.2 (look, movement, conversation) is on its own branch and waits for review.
 
+Phase 10B.0.2 (look, movement, finder, spoken answers) was merged into `main` through pull request #17. Phase 10B.1 (everyday work: files, service pages, planning by urgency, capacity check, Hindi on trial) is on branch `phase-10b1-professional-experience`, not merged. Neither is released. Before a release: sections G and H of [acceptance.md](acceptance.md), a Hindi speaker, and a trial with restaurant staff.
+
 Phase 9.4, released on 2026-12-23 as `v0.12.1`: platform administrators, controlled restaurant registration and invitations, everyday page names, summary-first answers and a local demonstration instance. See [permissions.md](permissions.md) and [navigation.md](navigation.md).
 
 Phase 9, released on 2026-12-22 as `v0.12.0` (with corrections 9.1 and the visual redesign 9.2):
