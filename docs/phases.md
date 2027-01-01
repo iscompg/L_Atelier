@@ -2656,7 +2656,7 @@ Screenshots (invented data): [docs/screenshots/10b1](screenshots/10b1).
 
 ## Phase 10B.2: product quality and release readiness, 2027-01-01
 
-Branch `phase-10b2-product-quality`, from `9253465` (`main` with pull request #18, CI passed). **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained.
+Branch `phase-10b2-product-quality`, from `9253465` (`main` with pull request #18, CI passed); merged into `main` through pull request #19 on 2027-01-01 (`b3972da`). **Not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained.
 
 Every page of all six roles was opened at 1440 px (light) and 390 px (dark), photographed, and checked with axe-core for accessibility. Only real problems were changed; the design stays as it is.
 
@@ -2712,7 +2712,7 @@ On throwaway data in a real browser: registration and invitations (administrator
 
 ## Phase 10B.3: corrections from the first acceptance review, 2027-01-02
 
-The owner reviewed the answers of Ask L'Atelier by hand (check G1) and asked for improvements. G1 counts as reviewed, **not passed**; every other check in sections G and H is still pending. Same branch and pull request as Phase 10B.2: not merged, not released, and not on the live or demonstration site.
+The owner reviewed the answers of Ask L'Atelier by hand (check G1) and asked for improvements. G1 counts as reviewed, **not passed**; every other check in sections G and H is still pending. Branch `phase-10b2-product-quality`, pushed after pull request #19 was merged: **not merged, not released**, and not on the live or demonstration site.
 
 | Asked for | Changed |
 |---|---|
@@ -2743,7 +2743,7 @@ The written answers, security rules, permissions and database are unchanged, apa
 
 ## Release `v0.14.0`, prepared 2026-12-31, not approved
 
-Phases 10B.0 to 10B.1 (and 10B.2 once merged) since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
+Phases 10B.0 to 10B.2 (and 10B.3 once merged) since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
 
 **Before tagging**
 1. A person does the checks in sections G and H of [acceptance.md](acceptance.md) on the preview.
