@@ -29,7 +29,7 @@ WORDS = {roman: words.split() for roman, words in {
 TO_ROMAN = {w: roman for roman, words in WORDS.items() for w in words}
 # Everyday Latin spellings of the same words.
 SPELLING = {w: right for right, words in {
-    "kya": "kyaa", "kaun": "kon kaunsa kaunsi kaunse konsa konsi konse", "kitna": "kitni kitne ktna", "kyun": "kyu kyo kyon", "hai": "hain he h", "aaj": "aj", "beeta": "bita beete pichla pichle pichli", "aane": "agla agle agli", "wala": "wale wali",
+    "kya": "kyaa", "kaun": "kon kaunsa kaunsi kaunse konsa konsi konse", "kitna": "kitni kitne ktna", "kyun": "kyu kyo kyon", "hai": "hain he h", "aaj": "aj", "beeta": "bita beete pichla pichle pichli last", "aane": "next agla agle agli", "wala": "wale wali",
     "hafta": "hafte week", "mahina": "mahine month", "saman": "samaan maal ingredients ingredient", "khatam": "khatm khtm", "bacha": "bachi bache bachta pada padi pade", "chahiye": "chahie chaiye chahiya", "mangana": "mangwana mangwau mangau mangwaye mangaye mangaun mangwaun mangayein mangwayein mangaana", "kharidna": "kharidu kharide kharidte kharida",
     "order": "orders", "aaya": "aaye aayi aya aye ayi", "ruka": "ruke ruki ruk rukey atka atke fasa fase blocked stuck", "baaki": "baki pending waiting", "der": "deri slow", "pehle": "pahle phle", "banana": "banau banaye", "bikri": "sale sales bikree", "kamai": "revenue dhanda dhandha galla aamdani amdani business collection", "kamaya": "kamaye kamayi", "paisa": "paise rupaye rupay",
     "bika": "bike biki", "bikta": "bikti bikte", "zyada": "jyada zada jada", "munafa": "profit fayda nuksan nuksaan", "log": "logo", "waiter": "waiters", "chef": "chefs", "kaafi": "kafi enough", "kitchen": "rasoi", "taiyar": "tayar taiyaar ready", "taiyari": "tayari", "barbad": "waste wastage",
@@ -42,7 +42,7 @@ SPELLING = {w: right for right, words in {
 MARKERS = {*"kya kyaa kaun kon kaunsa kaunsi kaunse konsa kitna kitni kitne kab kyun kyu kyon kaise kaisa kaisi kahan hai hain aaj kal parson abhi kam khatam bacha bachi bache chahiye chaiye mangana mangwana kharidna aaya aaye aayi ruka ruke atka atke baaki baki deri pehle pahle "
            "bikri bika bike biki bikta bikti sabse zyada jyada munafa kamai rasoi taiyar taiyari liye barbad agar bheed dhyan dikkat zaroori nahi nahin sakta sakte hoga hogi honge thi hua hui raha rahe rahi theek thik batao bataiye dikhao karna karun karu karo kijiye namaste "
            "namaskar shukriya dhanyavad samjhao mein hum humne hamara hamare mujhe saman samaan pichle agle hafte mahine dusre doosre chawal wala wale kardo mangwao mangwa karein aur chutti daam keemat badha badhao hata hatao ko jaye likh khana fenkna phenkna chhutti saal badhi ghati koi kuch kis kisse kisne kisko apna apne apni hamein tha rha rhi rhe hota hoti hote wali aise yeh woh lekin bhai bhi nahii aate aati aata bana banta banti bante padi pade bhej "
-           "yadi mile milega jaldi kaunsaa konsi konse shaam sham subah dikkat chinta fikar mangaye mangwaye karna karta karte karti sakti gaya gayi gaye purana purani naya dhanda dhandha kami agla agli pichli lagta lagti milta milti aayega aayegi aayenge yaar zara jara isko usko inko abtak bolo lagao hoti hua".split()}
+           "ka ki ke kar yadi mile milega jaldi kaunsaa konsi konse shaam sham subah dikkat chinta fikar mangaye mangwaye karna karta karte karti sakti gaya gayi gaye purana purani naya dhanda dhandha kami agla agli pichli lagta lagti milta milti aayega aayegi aayenge yaar zara jara isko usko inko abtak bolo lagao hoti hua".split()}
 # One of those is enough when the text has none of these: everyday English words that are not also Hindi.
 ENGLISH = {*"the a an is are was were do does did how what which who why when where can could should would will my our your we i it its this that these those of for in on at from with and or any much many have has had show tell give there if about not no please".split()}
 ALONE = {"namaste", "namaskar", "shukriya", "dhanyavad", "dhanyawad", "kyun", "kyon", "batao"}
@@ -98,7 +98,7 @@ def sound(word):
 
 def bare(text):
     """Devanagari without the dots that people leave out: ज़ and ज are typed for the same word."""
-    return unicodedata.normalize("NFD", text).replace("़", "")
+    return unicodedata.normalize("NFD", text).replace("़", "").translate(str.maketrans("०१२३४५६७८९", "0123456789"))
 
 
 PLAIN = {bare(w): roman for w, roman in TO_ROMAN.items()}
@@ -152,6 +152,13 @@ def mentioned(text, names):
     return found
 
 
+DAY_SOUNDS = {sound(latin(bare(w)) if DEVANAGARI.match(w) else w): day for w, day in DAY_OF.items()}
+
+
+def weekday(word):
+    return DAY_SOUNDS.get(sound(word), "")
+
+
 def period(w):
     """The time a question names, in English; 'kal' alone is both yesterday and tomorrow, so its tense decides, or the person does."""
     s = set(w)
@@ -171,7 +178,7 @@ def period(w):
             return ("last " if "beeta" in s else "next " if "aane" in s or "hoga" in s else "this ") + name
     if "weekend" in s:
         return "this weekend"
-    if day := next((DAY_OF[x] for x in w if x in DAY_OF), ""):
+    if day := next((d for x in w if (d := weekday(x))), ""):
         return day.capitalize()
     return "today" if s & {"aaj", "abhi", "raat", "shaam"} else ""
 
@@ -245,7 +252,7 @@ def translate(text, names=(), stations=()):
         if thing or station:
             return f"What about {thing or station}?", False
         rest = [x for x in w[1:] if x not in ("ka", "ko", "mein", "ne", "hai", "hoga", "tha")]
-        if rest and all(x in ("kal", "parson", "aaj", "beeta", "aane", "hafta", "mahina", "weekend", *DAY_OF) for x in rest) and when:
+        if rest and all(x in ("kal", "parson", "aaj", "beeta", "aane", "hafta", "mahina", "weekend") or weekday(x) for x in rest) and when:
             return (None, True) if settle else (f"What about {when}?", False)
         if has("waiter", "chef"):
             return f"What about the {'chefs' if 'chef' in s else 'waiters'}?", False

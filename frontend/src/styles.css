@@ -102,7 +102,7 @@ button.nav-head { cursor: pointer; } button.nav-head:hover:not(:disabled) { colo
 .scrim { display: none; }
 .appbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(16px, 3vw, 40px); background: color-mix(in srgb, var(--bg) 82%, transparent); position: sticky; top: 0; z-index: 15; backdrop-filter: saturate(1.3) blur(14px); }
 .crumbs { display: flex; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crumbs strong { color: var(--ink); font-weight: 600; }
+.crumbs strong { color: var(--ink); font-weight: 600; } .crumb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .crumb-sep { margin-left: 8px; }
 .appbar-tools { display: flex; align-items: center; gap: 10px; }
 .profile { display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 4px; }
@@ -148,7 +148,7 @@ main { min-width: 0; display: flex; flex-direction: column; }
 .notice.tone-warn { border-color: color-mix(in srgb, var(--warn) 25%, transparent); }
 .notice.tone-bad { border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
 .notice.tone-info { border-color: color-mix(in srgb, var(--info) 22%, transparent); }
-.notice .btn { margin-left: 6px; }
+.notice .btn { margin-left: 6px; } .notice-step { margin-top: 10px; } .notice-step .btn { margin-left: 0; }
 .empty { color: var(--muted); margin: 6px 0; padding: 18px; text-align: center; border: 1px dashed var(--line-2); border-radius: var(--radius-sm); background: var(--surface-2); }
 .loading { color: var(--muted); display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
 .loading-label { display: flex; align-items: center; gap: 8px; font-size: .86rem; }
@@ -181,6 +181,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
 .btn-danger:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
 .btn-icon { padding: 8px; min-width: 40px; }
 .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px 18px; align-items: start; }
+.form.wide { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
 .form > .btn, .form > .row { align-self: start; margin-top: 26px; }
 .form + .fold { margin-top: 16px; } .card:has(> .fold:first-child) { padding-block: 10px; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -214,7 +215,8 @@ dialog.confirm .row { justify-content: flex-end; margin-top: 16px; }
 /* Tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+td.actions > .btn-ghost:first-child, td.actions > .row > .btn-ghost:first-child { margin-left: -16px; }
 tbody tr:last-child td { border-bottom: 0; }
 th { font-size: .78rem; color: var(--muted); font-weight: 600; white-space: nowrap; background: var(--surface-2); letter-spacing: .02em; }
 th .sort { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; padding: 6px 0; text-transform: inherit; letter-spacing: inherit; }
@@ -359,6 +361,7 @@ tbody tr { transition: background-color var(--quick) var(--ease); } tbody tr:hov
 /* Readiness checklist */
 .checklist { list-style: none; margin: 8px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .checklist li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.check-text { flex: 1; min-width: 0; }
 .checklist li .badge { flex: none; min-width: 72px; justify-content: center; }
 
 /* Answers: summary first, then supporting detail */
@@ -424,7 +427,7 @@ fieldset { border: 0; margin: 0 0 18px; padding: 0; min-width: 0; } legend { fon
 }
 #result { scroll-margin-top: 80px; }
 .anchor { position: absolute; }
-@media (max-width: 900px) { .card-head a:not(.btn) { min-height: 44px; display: inline-flex; align-items: center; } }
+@media (max-width: 900px) { .card-head a:not(.btn, .round-link) { min-height: 44px; display: inline-flex; align-items: center; } }
 
 /* Phase 10B.0.2: movement. One highlight that slides, cards that lift and catch the light, figures that settle. */
 @keyframes grow-x { from { transform: scaleX(0); } } @keyframes grow-y { from { transform: scaleY(0); } }
@@ -458,7 +461,7 @@ dialog[open] { animation: rise .32s var(--ease); } dialog[open]::backdrop { anim
 .finder { flex: none; } .finder-mark { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--cta); color: var(--cta-ink); }
 .finder-text { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 kbd { font: 600 .7rem/1 var(--sans); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 6px; white-space: nowrap; }
-.appbar-tools { min-width: 0; justify-content: flex-end; flex: none; } .appbar .btn { white-space: nowrap; } .crumbs { flex: 1 1 0; } .crumbs strong { overflow: hidden; text-overflow: ellipsis; }
+.appbar-tools { min-width: 0; justify-content: flex-end; flex: none; } .appbar .btn { white-space: nowrap; } .crumbs { flex: 1 1 0; } .crumbs strong { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; } /* the page you are on is never the part that is cut */
 .btn.take-order { white-space: nowrap; }
 dialog.command { border: 0; padding: 0; background: transparent; color: var(--ink); width: min(620px, calc(100vw - 28px)); max-height: none; margin: 12vh auto auto; overflow: visible; }
 dialog.command::backdrop { background: var(--scrim); backdrop-filter: blur(6px); }
@@ -496,6 +499,7 @@ dialog.command::backdrop { background: var(--scrim); backdrop-filter: blur(6px);
 @media (max-width: 1180px) { .span-7, .span-5 { grid-column: span 12; } .span-4, .span-3 { grid-column: span 6; } .finder kbd { display: none; } }
 @media (max-width: 1500px) { .theme-switch .theme-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 @media (max-width: 1600px) { .appbar .profile-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .finder { min-width: 0; } }
+@media (max-width: 1600px) { .crumb:nth-of-type(3), .crumb:nth-of-type(3) + .crumb-sep { display: none; } }
 @media (max-width: 1280px) { .crumbs span { display: none; } }
 @media (max-width: 1100px) { .finder-text { display: none; } .finder { padding-right: 5px; } }
 
@@ -560,8 +564,17 @@ dialog.command::backdrop { background: var(--scrim); backdrop-filter: blur(6px);
 @media (max-width: 1000px) { .loads { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 560px) { .loads { grid-template-columns: minmax(0, 1fr); } }
 .loads li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); } .loads .meter, .loads .muted { grid-column: 1 / -1; } .loads .muted { font-size: .86rem; } .loads .btn { grid-column: 1 / -1; justify-self: start; margin: 0 -8px -6px; }
 .loads .over .meter span { background: var(--series-b); } .loads .ok .meter span { background: var(--series-a); }
-.anchored { scroll-margin-top: 90px; } .read-as { margin: 0; font-size: .86rem; } .reply-tools { gap: 4px; margin-left: -18px; } .areas { margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+.anchored { scroll-margin-top: 90px; } .read-as { margin: 0; font-size: .86rem; } .reply-tools { gap: 4px; margin-left: -18px; } .areas { margin-top: 0; }
 @media (max-width: 900px) { th button { min-height: 40px; } }
 @media (max-width: 640px) { .finished li { grid-template-columns: 1fr auto; } .finished li span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } .drop input { flex-basis: 100%; } .trend-head .chips { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .drop { transition: none; } }
 @media print { .choices, .related, .todo .btn, .page-head .btn, form, details { display: none !important; } .card { break-inside: avoid; box-shadow: none; } }
+
+/* Phones: less scrolling, and nothing squeezed beside a button (Phase 10B.2). */
+@media (max-width: 640px) {
+  .checklist li { flex-wrap: wrap; gap: 6px 10px; } .check-text { flex: 1 0 100%; order: 2; } .checklist li > .btn { order: 1; margin-left: auto; } .checklist li .badge { align-self: center; }
+  .table-wrap td { grid-template-columns: minmax(84px, 32%) 1fr; } .table-wrap td.actions { grid-template-columns: 1fr; padding-top: 8px; } .table-wrap td.actions::before { content: none; } .table-wrap td.actions:empty { display: none; }
+  .table-wrap td.actions > .btn { justify-self: start; }
+  .attention li { padding: 9px 0; gap: 2px 12px; } .attention a { min-height: 40px; }
+  .welcome { gap: 16px; } .prompt { padding: 11px 15px; min-height: 50px; } .prompts { gap: 8px; }
+}

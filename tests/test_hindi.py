@@ -80,3 +80,21 @@ def test_a_hindi_follow_up_keeps_the_subject(ask):
 def test_the_examples_on_the_page_are_understood(ask, text):
     a = ask(text)
     assert a["read_as"] and a["spoken"] and a["completion"] in ("complete", "partial")
+
+
+@pytest.mark.parametrize("text,english", [
+    ("mangvaana kya hai aaj", "What should I reorder?"), ("पनीर टिक्का में क्या क्या पड़ता है?", "What goes into Paneer Tikka?"), ("ऑर्डर ५ कैंसिल कर दो", "Cancel order 5."),
+    ("agar do waiter na aaye to", "What if we are two waiters short?"), ("next week kitna bikega", "What will sales be next week?"), ("paneer ka stock 20 kilo kar dena", "Buy Paneer."), ("शनिवार को कौन काम पर है?", "Who is working on Saturday?"), ("ravivar ko kaun aayega", "Who is working on Sunday?"), ("aur chicken?", "What about Chicken?"), ("chicken kisse kharidte hain", "Who supplies Chicken?"), ("पिछले महीने कितना कमाया?", "What were sales last month?")])
+def test_spellings_dish_names_digits_and_follow_ups(text, english):
+    assert hindi.read(text, ["Paneer", "Chicken", "Rice", "Paneer Tikka"], ["Grill"]).english == english
+
+
+@pytest.mark.parametrize("text", ["Chicken left?", "stock", "rice kam", "Who is the chef today?", "do we need paneer", "Order Hum Tum combo for the staff", "me and the chef are here"])
+def test_a_little_hindi_does_not_make_an_english_question_hindi(text):
+    assert hindi.language(text) == ("hinglish" if text == "rice kam" else None)
+
+
+def test_a_follow_up_uses_the_ingredient_of_the_answer_before(ask):
+    first = ask("chicken kitna bacha hai")
+    then = ask("kitna mangwana chahiye", context=first["context"])
+    assert [p["topic"] for p in then["parts"]] == ["reorder"] and "Chicken" in then["reply"] and "Paneer" not in then["reply"]

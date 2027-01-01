@@ -190,10 +190,12 @@ def order_queue(state, args):
     if items:
         plan = build_plan(records, items, allocate(records, items, "most_orders"), "queue", "")
         start = [x.subject.removeprefix("Order ") for x in plan.start]
+        # An order open for a day or more is usually one that nobody closed, so it is never the one to start next without a look.
+        stale = conn.exec_driver_sql(f"SELECT o.id FROM orders o WHERE o.status='pending' AND {VALID} AND o.created_at::timestamptz < now() - interval '1 day'").scalars().all()
         # Stock and slots only; the staffing minimum is reported by the Staff Agent.
         out.add("startable", "all", (f"With current stock and free slots, {len(start)} of {len(items)} pending orders can start now: "
                 f"{', '.join(start)}." if start else f"With current stock and free slots, none of the {len(items)} pending orders can start now."),
-                count=len(start), pending=len(items), orders=", ".join(start))
+                count=len(start), pending=len(items), orders=", ".join(start), stale=", ".join(x for x in start if int(x) in stale))
         for d in plan.deferred:
             out.add("deferred", d.subject.removeprefix("Order "), f"{d.subject} has to wait for {', '.join(d.waiting_for)}.", waiting_for=", ".join(d.waiting_for))
     return out.answer()

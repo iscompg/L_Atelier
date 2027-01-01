@@ -327,7 +327,8 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 9 | Web app, secure browser sessions, database roles, deployment configuration | Complete, released as `v0.12.0`; not deployed publicly |
 | 10B.0 | Client experience: everyday questions, planning by goal, guided scenarios and simulator, one design for every page ([what each page is for](docs/client-experience.md)) | Merged into `main` with its corrections (10B.0.1); not released or installed |
 | 10B.0.2 | New look and movement, finder, spoken answers, labelled AI advice | Merged into `main`; not released or installed |
-| 10B.1 | Everyday work: files with templates and clear corrections, service pages, plans by urgency, capacity check, Hindi on trial | On a branch; not merged or released |
+| 10B.1 | Everyday work: files with templates and clear corrections, service pages, plans by urgency, capacity check, Hindi on trial | Merged into `main`; not released |
+| 10B.2 | Product quality: every page reviewed for six roles, direct answers, better Hindi (still on trial), accessibility | On a branch; not merged or released |
 | Later | Public deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).

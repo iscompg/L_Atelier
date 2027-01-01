@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, message, onUnauthorized } from "./api/client";
 import { clearMemo, setMemoScope } from "./lib/memo";
 import type { Me } from "./api/types";
@@ -203,10 +203,10 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
   return (
     <SessionContext.Provider value={session}>
       <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("page-title")?.focus(); }}>Skip to content</a>
-      <div className="topbar">
+      <header className="topbar">
         <Brand />
         <Button aria-expanded={drawer} aria-controls="sidebar" onClick={() => setDrawer(!drawer)}><Icon name="menuIcon" />Menu</Button>
-      </div>
+      </header>
       <div className={"shell" + (collapsed ? " collapsed" : "")}>
         {drawer && <div className="scrim" aria-hidden="true" onClick={() => setDrawer(false)} />}
         <nav ref={menu} id="sidebar" className={"sidebar glide" + (drawer ? " open" : "")} aria-label="Main">
@@ -245,7 +245,7 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
         </nav>
         <main id="main">
           <header className="appbar">
-            <div className="crumbs">{[current?.name, here && here.group !== here.label ? here.group : null].filter(Boolean).map((c) => <span key={c}>{c}<span aria-hidden="true" className="crumb-sep">/</span></span>)}{here && <strong>{here.label}</strong>}</div>
+            <div className="crumbs">{[current?.name, here && here.group !== here.label ? here.group : null].filter(Boolean).map((c) => <Fragment key={c}><span className="crumb" title={c!}>{c}</span><span aria-hidden="true" className="crumb-sep">/</span></Fragment>)}{here && <strong>{here.label}</strong>}</div>
             <div className="appbar-tools">
               <CommandBar items={items} go={go} />
               {role && role !== "kitchen_staff" && page !== "orders" && <a className="btn btn-primary take-order" href="#/orders"><Icon name="new-restaurant" /><span>Take an order</span></a>}

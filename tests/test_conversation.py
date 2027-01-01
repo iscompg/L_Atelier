@@ -1,4 +1,5 @@
 """Phase 10B.0.2: spoken summaries, small talk and general advice. No test here needs a running model."""
+import re
 import pytest
 
 from app.llm import advice, compose, intent
@@ -55,7 +56,7 @@ def test_a_plain_answer_gets_no_second_wording(ask):  # noqa: F811
 def test_explain_that_simply_turns_the_summary_into_the_answer(ask):  # noqa: F811
     first = ask("Are we ready for tonight?")
     again = ask("explain that simply", context=first["context"])
-    assert again["reply"] == first["spoken"] and again["spoken"] is None and again["details"]
+    assert again["reply"].startswith("You can open") and first["spoken"].startswith("You can open") and "at least 4 kg" in again["reply"] and again["spoken"] is None and again["details"]
 
 
 def test_advice_is_labelled_works_once_and_only_for_the_person_who_asked(ask, monkeypatch):  # noqa: F811
@@ -140,3 +141,18 @@ def test_kitchen_language_is_not_mistaken_for_law_or_food_safety(text):
 
 def test_an_allergy_question_says_to_check_and_not_to_guess(ask):  # noqa: F811
     assert "don't serve the dish if you aren't sure" in ask("A guest has a nut allergy, what can I serve?")["reply"]
+def test_an_order_nobody_closed_is_never_the_one_to_start_next(db_engine, ask):  # noqa: F811
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE orders SET created_at=now() - interval '3 days' WHERE id=3")
+    a = ask("Which order should we start next?")
+    assert "check" in a["spoken"].lower() and "still needed" in a["spoken"] and "Start order 3" not in a["reply"]
+    with db_engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE orders SET created_at=now() - interval '5 minutes' WHERE id=3")
+    fresh = ask("Which order should we start next?")
+    assert fresh["spoken"].startswith("Order 3 is next") and "still needed" not in fresh["reply"]
+
+
+def test_the_answer_comes_before_the_background(ask):  # noqa: F811
+    a = ask("Who is available today?")["reply"]
+    assert re.match(r"\d+ of \d+", a) and "No shift is recorded" in a
+    assert "general ideas" in ask("How can I improve?")["reply"]

@@ -73,10 +73,10 @@ function Restaurants({ list }: { list: Resource<PlatformRestaurant[]> }) {
       <Card title="Registered restaurants">
         <Async res={list} label="Loading restaurants">{(rows) => (
           <DataTable rows={rows} rowKey={(r) => r.id} caption="Registered restaurants" empty="No restaurants registered yet." search={(r) => `${r.name} ${r.owners.join(" ")}`} columns={[
-            { key: "id", label: "No.", align: "right" }, { key: "name", label: "Name" }, { key: "location", label: "Location", value: (r) => r.location ?? "–" },
+            { key: "name", label: "Name" }, { key: "id", label: "No.", align: "right" }, { key: "location", label: "Location", value: (r) => r.location ?? "–" },
             { key: "owners", label: "Owner", value: (r) => r.owners.join(", ") || "None yet" },
             { key: "members", label: "People", align: "right" }, { key: "open_invitations", label: "Open invitations", align: "right" },
-            { key: "invite", label: "", value: () => "", render: (r) => r.owners.length ? null : <OwnerInviteButton busy={reinvite.busy} send={(u) => void reinvite.go(r.id, u)} /> },
+            { key: "actions", label: "Actions", value: () => "", render: (r) => r.owners.length ? null : <OwnerInviteButton busy={reinvite.busy} send={(u) => void reinvite.go(r.id, u)} /> },
           ]} />
         )}</Async>
         {reinvite.error && <Notice tone="bad">{reinvite.error}</Notice>}

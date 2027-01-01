@@ -88,6 +88,12 @@ describe("service pages", () => {
     await waitFor(() => expect(screen.queryByText(/^Order 2/)).toBeNull());
     expect(screen.getByText("Start next").closest("strong")!.textContent).toContain("Order 3");
   });
+  it("never hints at an order left open since an earlier day", async () => {
+    window.location.hash = "/kitchen";
+    server("kitchen_staff", { ...kitchen, "GET /orders": [order(1, "pending", 3000, [1, "Tikka"]), order(3, "pending", 10, [1, "Tikka"])], "GET /analytics/operations/bottlenecks": [] });
+    render(<App />);
+    expect((await screen.findByText("Start next")).closest("strong")!.textContent).toContain("Order 3");
+  });
   it("tells waiting staff which orders the kitchen has just finished", async () => {
     window.location.hash = "/orders";
     server("service_staff", { "GET /orders": [order(8, "completed", 40, [1, "Tikka"], 5), order(9, "completed", 90, [2, "Dal"], 50), order(7, "completed", 40, [2, "Dal"])], "GET /menu": [] });

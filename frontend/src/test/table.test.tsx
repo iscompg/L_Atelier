@@ -35,6 +35,11 @@ describe("DataTable", () => {
     expect(screen.getByText("No dishes yet.")).toBeTruthy();
   });
 
+  it("names a column of buttons, and does not offer to sort it", () => {
+    render(<DataTable rows={rows.slice(0, 2)} columns={[...columns, { key: "actions", label: "Actions", value: () => "", render: () => <button>Remove</button> }]} />);
+    expect(within(screen.getByRole("columnheader", { name: "Actions" })).queryByRole("button")).toBeNull();
+  });
+
   it("labels each cell for the narrow-screen card layout", () => {
     render(<DataTable rows={rows.slice(0, 1)} columns={columns} />);
     expect(screen.getAllByRole("cell").map((c) => c.getAttribute("data-label"))).toEqual(["Dish", "Price"]);

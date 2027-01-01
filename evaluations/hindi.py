@@ -20,7 +20,7 @@ from app.main import create_app
 from evaluations.assistant import state
 
 DIR = Path(__file__).parent
-TIMES = {"today": "today", "yesterday": "yesterday", "tomorrow": "tomorrow", "last week": "last week", "last month": "last month", "next week": "the next 7 days"}
+TIMES = {"today": "today", "yesterday": "yesterday", "tomorrow": "tomorrow", "last week": "last week", "last month": "last month", "next week": "the next 7 days", "saturday": "saturday", "this month": "this month"}
 
 
 def send(client, question, context=None):

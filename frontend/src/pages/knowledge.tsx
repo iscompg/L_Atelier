@@ -77,7 +77,7 @@ function Documents() {
               </Advanced></div>
             )}
             <Card title="Documents">
-              <DataTable rows={c.documents} rowKey={(d) => d.id} caption="Documents" search={(d) => d.name} empty="No documents yet." columns={[
+              <DataTable rows={c.documents} rowKey={(d) => d.id} caption="Documents" search={(d) => d.name} empty={editor ? "No documents yet. Add your house rules, recipes or cleaning steps above, and L'Atelier can quote them when someone asks." : "No documents yet. An owner or manager can add house rules, recipes or cleaning steps here."} columns={[
                 { key: "name", label: "Document" }, { key: "audience", label: "Visible to", render: (d) => AUDIENCE[d.audience] ?? d.audience },
                 { key: "indexed_at", label: "Searchable", render: (d) => (d.indexed_at ? `Since ${dateTime(d.indexed_at)}` : <Badge tone="warn">Not yet</Badge>) },
                 ...(editor ? [{ key: "actions", label: "Actions", value: () => "", render: (d: Doc) => (
@@ -122,7 +122,7 @@ function Memory() {
       {editing && options.data && <MemoryForm key={editing === "new" ? "new" : editing.id} options={options.data} row={editing === "new" ? null : editing} done={(text) => { setEditing(null); setNotice(text); records.reload(); }} cancel={() => setEditing(null)} />}
       <Card title="Your saved preferences">
         <Async res={records}>{(rows) => (
-          <DataTable rows={rows} rowKey={(r) => r.id} caption="Saved preferences" search={(r) => `${r.text} ${r.kind}`} empty="No preferences saved." columns={[
+          <DataTable rows={rows} rowKey={(r) => r.id} caption="Saved preferences" search={(r) => `${r.text} ${r.kind}`} empty="Nothing saved yet. For example: “We close the grill at 10 pm” or “Keep extra paneer for weekends”. Choose New preference to add one." columns={[
             { key: "text", label: "Preference" }, { key: "kind", label: "Type", render: (r) => words(r.kind) }, { key: "audience", label: "Visible to", render: (r) => AUDIENCE[r.audience] ?? r.audience },
             { key: "state", label: "State", value: (r) => (r.expired ? 2 : r.approved_at ? 0 : 1), render: (r) => r.expired ? <Badge tone="neutral">Expired</Badge> : r.approved_at ? <Badge tone="good">Approved</Badge> : <Badge tone="warn">Awaiting approval</Badge> },
             { key: "expires_at", label: "Expires", render: (r) => dateTime(r.expires_at) },

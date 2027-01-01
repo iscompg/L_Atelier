@@ -23,12 +23,8 @@ const COMPLETION: Record<string, [string, Tone]> = {
   unauthorized: ["Not allowed for your role", "bad"], clarify: ["Needs clarifying", "info"],
 };
 const AGENT_STATE: Record<string, string> = { not_required: "Not needed", complete: "Done", partial: "Partly done", failed: "Failed", missing: "No records", unauthorized: "Not allowed", timeout: "Timed out" };
-const START: [string, string[]][] = [
-  ["Service now", ["What needs attention right now?", "Are any orders blocked?", "How busy is the kitchen?"]],
-  ["Stock and staff", ["Which ingredients should we reorder?", "Who is available today?"]],
-  ["Sales and demand", ["What will demand look like next week?", "What were our best-selling dishes last month?"]],
-];
-/** The four areas L'Atelier knows about, as questions for the one conversation. It picks the right reports itself. */
+const START = ["What needs attention right now?", "Which ingredients should we reorder?", "Who is available today?", "What will demand look like next week?"];
+/** The areas L'Atelier knows about, as questions for the one conversation. It picks the right reports itself. The first chip shows questions drawn from this restaurant's records. */
 const AREAS: [string, string, string[]][] = [
   ["Kitchen", "kitchen", ["Are any orders blocked?", "Which station is busiest?", "Which order should we start next?"]],
   ["Stock", "inventory", ["Which ingredients should we reorder?", "How much paneer do we have?", "How can we reduce waste?"]],
@@ -61,7 +57,7 @@ export default function Manager() {
   const [area, setArea] = useState(0);
   const stopper = useRef<AbortController | null>(null);
   const suggested = useResource("assistant-suggestions", () => api<S["Suggestions"]>("/agents/assistant/suggestions", { timeoutMs: 10_000 }));
-  const start: [string, string[]][] = suggested.data?.questions.length ? [["Suggested for your restaurant", suggested.data.questions]] : START;
+  const areas: [string, string, string[]][] = [["Suggested", "spark", suggested.data?.questions.length ? suggested.data.questions.slice(0, 4) : START], ...AREAS];
   const ask = useAction(async (question: string) => {
     const context = [...turns].reverse().find((t) => t.answer)?.answer?.context ?? null;
     setTurns((all) => [...all, { question }]);
@@ -103,14 +99,10 @@ export default function Manager() {
         {turns.length === 0 && (
           <Card className="welcome">
             <div className="welcome-head"><span className="orb" aria-hidden="true" /><h2>What would you like to know?</h2>
-              <p className="muted" style={{ margin: "4px 0 0" }}>Write the way you talk. You can follow up with "why?", "and tomorrow?" or "explain that simply". Hindi and Hinglish are on trial: common questions work, and each answer shows how yours was understood.</p></div>
-            {start.map(([group, qs]) => (
-              <div key={group} className="stack" style={{ gap: 6 }}><strong style={{ fontSize: ".84rem" }}>{group}</strong>
-                <div className="prompts">{qs.map((q) => <button key={q} className="prompt lit" onClick={() => send(q)}><span>{q}</span><Icon name="arrow" /></button>)}</div></div>
-            ))}
-            <div className="stack areas" style={{ gap: 8 }}>
-              <div className="chips" role="group" aria-label="Questions by area">{AREAS.map(([name, icon], i) => <button type="button" key={name} className="chip" aria-pressed={area === i} onClick={() => setArea(i)}><Icon name={icon} />{name}</button>)}</div>
-              <div className="prompts" lang={area === 4 ? "hi" : undefined}>{AREAS[area][2].filter((q) => !start.some(([, qs]) => qs.includes(q))).map((q) => <button key={q} className="prompt lit" onClick={() => send(q)}><span>{q}</span><Icon name="arrow" /></button>)}</div>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Write the way you talk. Follow up with "why?" or "explain that simply". Hindi and Hinglish are on trial: each answer shows how your question was understood.</p></div>
+            <div className="stack areas" style={{ gap: 12 }}>
+              <div className="chips" role="group" aria-label="Questions by area">{areas.map(([name, icon], i) => <button type="button" key={name} className="chip" aria-pressed={area === i} onClick={() => setArea(i)}><Icon name={icon} />{name}</button>)}</div>
+              <div className="prompts" lang={area === areas.length - 1 ? "hi" : undefined}>{areas[area][2].map((q) => <button key={q} className="prompt lit" onClick={() => send(q)}><span>{q}</span><Icon name="arrow" /></button>)}</div>
             </div>
           </Card>
         )}

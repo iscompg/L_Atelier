@@ -224,7 +224,7 @@ function GettingStarted({ add }: { add: (dataset: string) => void }) {
           const row = (i: Readiness["items"][number]) => (
             <li key={i.key} className={i.ready ? "done" : ""}>
               <Badge tone={i.ready ? "good" : i.required ? "warn" : "neutral"}>{i.ready ? "Done" : i.required ? "Needed" : "Optional"}</Badge>
-              <span style={{ flex: 1 }}><strong>{i.label}</strong>{i.ready && i.key !== "profile" && <span className="muted"> · {plural(i.count, "record")}</span>}<br />
+              <span className="check-text"><strong>{i.label}</strong>{i.ready && i.key !== "profile" && <span className="muted"> · {plural(i.count, "record")}</span>}<br />
                 <span className="muted">{i.ready ? DATASETS[i.key]?.enables ?? "Your restaurant's name, place and opening hours." : i.required ? i.hint : DATASETS[i.key]?.enables ?? i.hint}</span></span>
               {i.key in DATASETS && <Button variant={i.ready || !i.required ? "ghost" : "secondary"} onClick={() => add(i.key)} aria-label={`${i.ready ? "Add more to" : "Add"} ${i.label}`}>{i.ready ? "Add more" : "Add"}</Button>}
             </li>
@@ -504,8 +504,8 @@ function Access() {
   return (
     <Card title="Who can use this restaurant">
       <Async res={people}>{(rows) => <DataTable rows={rows} rowKey={(p) => p.user_id} caption="People with access" columns={[
-        { key: "user_id", label: "User number", align: "right" }, { key: "username", label: "Username" }, { key: "role", label: "Role", value: (p) => words(p.role) },
-        { key: "actions", label: "", value: () => "", render: (p) => p.role === "owner" ? null : (
+        { key: "username", label: "Username" }, { key: "role", label: "Role", value: (p) => words(p.role) }, { key: "user_id", label: "User number", align: "right" },
+        { key: "actions", label: "Actions", value: () => "", render: (p) => p.role === "owner" ? null : (
           <ConfirmButton label="Remove access…" title={`Remove ${p.username}'s access?`} body={`${p.username} will no longer be able to open this restaurant. You can give access again later.`} confirm="Remove access" busy={revoke.busy} onConfirm={() => void revoke.go(p.user_id)} />
         ) },
       ]} />}</Async>
@@ -551,7 +551,7 @@ function Invitations() {
           { key: "username", label: "Username" }, { key: "role", label: "Role", value: (i) => words(i.role) },
           { key: "state", label: "State", value: state, render: (i) => <Badge tone={state(i) === "open" ? "info" : state(i) === "accepted" ? "good" : "neutral"}>{words(state(i))}</Badge> },
           { key: "expires_at", label: "Valid until", render: (i) => dateTime(i.expires_at) },
-          { key: "actions", label: "", value: () => "", render: (i) => state(i) !== "open" || i.role === "owner" ? null : <Button variant="ghost" busy={revoke.busy} onClick={() => void revoke.go(i.id)}>Withdraw</Button> },
+          { key: "actions", label: "Actions", value: () => "", render: (i) => state(i) !== "open" || i.role === "owner" ? null : <Button variant="ghost" busy={revoke.busy} onClick={() => void revoke.go(i.id)}>Withdraw</Button> },
         ]} />
       )}</Async>
       {revoke.error && <Notice tone="bad">{revoke.error}</Notice>}
