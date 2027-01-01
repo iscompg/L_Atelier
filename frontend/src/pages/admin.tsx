@@ -4,9 +4,10 @@ import type { Alert, ImportResult, Member, Monitor, MonitorConfig, Proposal, Rea
 import { InvitationLink } from "./platform";
 import { DataTable } from "../components/table";
 import { Advanced, Async, Badge, ConfirmButton, Button, Card, Field, Grid, List, Notice, Page, Pairs, Stat, Tabs, type Tone } from "../components/ui";
-import { columnName, DATASETS, explain, guess } from "../lib/datasets";
-import { dateTime, day, plural, words, tidy } from "../lib/format";
+import { columnName, DATASETS, exampleRows, explain, guess, inRupees, prepare, templateHeaders } from "../lib/datasets";
+import { dateTime, day, paise, plural, words, tidy } from "../lib/format";
 import { readBase64, useAction, useResource } from "../lib/hooks";
+import { download, toCsv } from "../lib/share";
 import { isManager, useSession } from "../session";
 
 export default function Admin({ route }: { route: string }) {
@@ -204,7 +205,7 @@ function Setup() {
     <Page title="Restaurant Data" intro="Bring in your menu, stock, recipes, team and past sales, one file at a time. Every file is checked and shown to you before anything is saved.">
       <Tabs label="Section" value={tab} onChange={setTab} tabs={[{ id: "start", label: "Getting started" }, { id: "import", label: "Add data" }, { id: "quality", label: "Check my data" }, { id: "history", label: "Past imports" }]} />
       {tab === "start" && <GettingStarted add={(d) => { setDataset(d); setTab("import"); }} />}
-      {tab === "import" && <Importer key={dataset} start={dataset} />}
+      {tab === "import" && <Importer key={dataset} start={dataset} next={(d) => setDataset(d)} />}
       {tab === "quality" && <Quality />}
       {tab === "history" && <History />}
     </Page>
@@ -274,7 +275,7 @@ function ProfileForm({ saved }: { saved: () => void }) {
 
 const MAX_UPLOAD = 512 * 1024;
 
-function Importer({ start }: { start: string }) {
+function Importer({ start, next }: { start: string; next: (dataset: string) => void }) {
   const config = useResource("setupcfg", () => api<SetupConfig>("/setup/configuration"));
   const [dataset, setDataset] = useState(start);
   const [source, setSource] = useState<{ headers: string[]; rows: string[][]; name: string } | null>(null);
@@ -293,15 +294,15 @@ function Importer({ start }: { start: string }) {
     setSource({ ...parsed, name: file.name });
     setMapping(Object.fromEntries(fields.map((f) => [f, guess(dataset, f, parsed.headers)])));
   });
-  const body = () => ({ restaurant_id: config.data!.restaurant.id, headers: source!.headers, mapping, rows: source!.rows });
+  const [unit, setUnit] = useState<"rupees" | "paise" | null>(null);
+  const [over, setOver] = useState(false);
+  const rupees = (unit ?? (inRupees(mapping.price_paise ?? "") ? "rupees" : "paise")) === "rupees";
+  const ready = source ? prepare(dataset, mapping, source, rupees) : { rows: [], notes: [] };
+  const sample = !!source && exampleRows(dataset).some((e) => source.rows.some((r) => e.every((v) => r.includes(v))));
+  const body = () => ({ restaurant_id: config.data!.restaurant.id, headers: source!.headers, mapping, rows: ready.rows });
   const check = useAction(async () => { reset(); setPreview(await api<ImportResult>(`/setup/imports/${dataset}/preview`, { method: "POST", body: body(), timeoutMs: 120_000 })); });
   const commit = useAction(async () => { setSaved(await api<ImportResult>(`/setup/imports/${dataset}/commit`, { method: "POST", body: body(), timeoutMs: 120_000 })); setPreview(null); });
-  const template = () => {
-    const url = URL.createObjectURL(new Blob([fields.join(",") + "\n"], { type: "text/csv" }));
-    const a = Object.assign(document.createElement("a"), { href: url, download: `${dataset}.csv` });
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const template = (filled: boolean) => download(`${filled ? "example-" : ""}${dataset.replace(/_/g, "-")}.csv`, toCsv([templateHeaders(dataset, fields), ...(filled ? exampleRows(dataset) : [])]));
   const open = fields.filter((f) => !mapping[f]);
   return (
     <Async res={config} label="Loading">
@@ -317,8 +318,14 @@ function Importer({ start }: { start: string }) {
           </Step>
           {dataset && <Step no={2} title="Choose your file">
             <p className="muted" style={{ marginTop: 0 }}>A CSV or Excel (.xlsx) file up to 512 KB, with one line of column names on top and at most {["sales_history", "order_log"].includes(dataset) ? "5,000" : "500"} rows. It needs these columns:</p>
-            <DataTable rows={fields} rowKey={(f) => f} caption="Columns the file needs" columns={[{ key: "name", label: "Column", value: (f) => columnName(dataset, f) }, { key: "field", label: "Name in the template", value: (f) => f }, { key: "example", label: "Example", value: (f) => info?.columns[f]?.[1] || "–" }]} />
-            <div className="row" style={{ marginTop: 12 }}><Button onClick={template}>Download an empty template</Button><input type="file" aria-label="Your file" accept=".csv,.xlsx" style={{ flex: "1 1 240px", width: "auto" }} onChange={(e) => e.target.files?.[0] && void read.go(e.target.files[0])} /></div>
+            <DataTable rows={fields} rowKey={(f) => f} caption="Columns the file needs" columns={[{ key: "name", label: "Column", value: (f) => columnName(dataset, f) }, { key: "example", label: "Example", value: (f) => info?.columns[f]?.[1] || "–" }]} />
+            <div className="row" style={{ marginTop: 12 }}><Button onClick={() => template(false)}>Download an empty template</Button><Button variant="ghost" onClick={() => template(true)}>Download a filled example</Button></div>
+            <p className="muted" style={{ margin: "8px 0 0" }}>Both open in Excel and Google Sheets. Write dates as 30/11/2026 and prices in rupees.</p>
+            <label className={"drop" + (over ? " over" : "")} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
+              onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files[0]) void read.go(e.dataTransfer.files[0]); }}>
+              <span><strong>Choose your filled file</strong><span className="muted"> or drop it here</span></span>
+              <input type="file" aria-label="Your file" accept=".csv,.xlsx" onClick={(e) => { e.currentTarget.value = ""; }} onChange={(e) => e.target.files?.[0] && void read.go(e.target.files[0])} />
+            </label>
             {read.busy && <p className="muted" role="status">Reading the file…</p>}
             {read.error && <Notice tone="bad" title="The file could not be read.">{read.error}</Notice>}
             {source?.rows.length === 0 && <Notice tone="info">The file has column names but no rows below them.</Notice>}
@@ -330,12 +337,15 @@ function Importer({ start }: { start: string }) {
                 <Field key={f} label={columnName(dataset, f)}><select value={mapping[f] ?? ""} onChange={(e) => { setMapping({ ...mapping, [f]: e.target.value }); reset(); }}><option value="" disabled>Choose a column</option>{source.headers.map((h) => <option key={h} value={h}>{h}</option>)}</select></Field>
               ))}
             </div>
+            {dataset === "menu" && mapping.price_paise && <div className="form" style={{ marginTop: 12 }}><Field label="The prices in this file are in"><select value={rupees ? "rupees" : "paise"} onChange={(e) => { setUnit(e.target.value as "rupees" | "paise"); reset(); }}><option value="rupees">Rupees (240 is ₹240)</option><option value="paise">Paise (24000 is ₹240)</option></select></Field></div>}
+            <div className="stack file-notes">{sample && <Notice tone="warn" title="These look like our example rows.">Replace them with your own before you save.</Notice>}
+            {ready.notes.length > 0 && <Notice tone="info" title="Please check how your file is read:"><List items={ready.notes} /></Notice>}</div>
             <div className="row" style={{ marginTop: 14 }}><Button variant="primary" busy={check.busy} disabled={open.length > 0} onClick={() => void check.go()}>Check the file</Button><span className="muted">Nothing is saved yet.</span></div>
             {check.error && <Notice tone="bad" title="The file could not be checked.">{check.error}</Notice>}
           </Step>}
-          {preview && <Step no={4} title={preview.errors.length ? "Correct the file" : "Look it over and save"}><ImportOutcome dataset={dataset} result={preview} rows={source?.rows.length ?? 0} commit={() => void commit.go()} busy={commit.busy} /></Step>}
+          {preview && <Step no={4} title={preview.errors.length ? "Correct the file" : "Look it over and save"}><ImportOutcome dataset={dataset} result={preview} source={source} mapping={mapping} commit={() => void commit.go()} busy={commit.busy} /></Step>}
           {commit.error && <Notice tone="bad" title="Nothing was saved.">{commit.error}</Notice>}
-          {saved && (saved.errors.length ? <ImportOutcome dataset={dataset} result={saved} rows={source?.rows.length ?? 0} /> : <Notice tone="good" title="Saved.">{saved.status === "already_applied" ? "This file had already been added, so nothing changed." : `${plural(saved.added, "row")} added to ${info?.title ?? words(dataset)}.`} <Button variant="ghost" onClick={() => { setDataset(""); setSource(null); reset(); }}>Add something else</Button></Notice>)}
+          {saved && (saved.errors.length ? <ImportOutcome dataset={dataset} result={saved} source={source} mapping={mapping} /> : <Notice tone="good" title="Saved.">{saved.status === "already_applied" ? "This file had already been added, so nothing changed." : `${plural(saved.added, "row")} added to ${info?.title ?? words(dataset)}.`} <Next after={dataset} add={(d) => { if (d === dataset) { setSource(null); reset(); } else next(d); }} /></Notice>)}
         </>
       )}
     </Async>
@@ -346,12 +356,27 @@ function Step({ no, title, children }: { no: number; title: string; children: Re
   return <section className="card guide-step" aria-label={`Step ${no}: ${title}`}><span className="step-no" aria-hidden="true">{no}</span><div style={{ minWidth: 0 }}><h2>{title}</h2>{children}</div></section>;
 }
 
-function ImportOutcome({ dataset, result, rows, commit, busy }: { dataset: string; result: ImportResult; rows: number; commit?: () => void; busy?: boolean }) {
+/** What to add after a saved file: the next needed part that is still missing, in the order the parts build on each other. */
+function Next({ after, add }: { after: string; add: (dataset: string) => void }) {
+  const ready = useResource("next-step", () => api<Readiness>("/setup/readiness"));
+  const open = ready.data?.items.find((i) => i.required && !i.ready && i.key in DATASETS && i.key !== after);
+  if (!ready.data) return null;
+  return open ? <Button onClick={() => add(open.key)}>Next: {open.label}</Button>
+    : <>{ready.data.ready && "Everything needed is in place. "}<a href="#/overview">Open Overview</a> <Button variant="ghost" onClick={() => add("")}>Add something else</Button></>;
+}
+
+function ImportOutcome({ dataset, result, source, mapping, commit, busy }: { dataset: string; result: ImportResult; source: { headers: string[]; rows: string[][] } | null; mapping: Record<string, string>; commit?: () => void; busy?: boolean }) {
+  const rows = source?.rows.length ?? 0;
+  // Row 1 of the file holds the column names, so the first record is row 2.
+  const line = (row: number) => source?.rows[row - 2] ?? [], shown = Object.keys(mapping).slice(0, 3);
+  const save = () => download(`correct-${dataset.replace(/_/g, "-")}.csv`, toCsv([[...source!.headers, "Problem"], ...result.errors.map((e) => [...line(e.row), explain(dataset, e.message)])]));
   if (result.errors.length)
     return (
       <>
-        <Notice tone="bad" title={`${plural(result.error_count, "row")} need correcting.`}>Nothing was saved. Correct them in your file, then choose the file again.</Notice>
-        <DataTable rows={result.errors} rowKey={(e, i) => `${e.row}-${i}`} pageSize={10} caption="Rows with errors" columns={[{ key: "row", label: "Row in your file", align: "right" }, { key: "error", label: "What to correct", value: (e) => explain(dataset, e.error) }]} />
+        <Notice tone="bad" title={`${plural(result.error_count, "row")} ${result.error_count === 1 ? "needs" : "need"} correcting.`}>Nothing was saved. Correct {result.error_count === 1 ? "it" : "them"} in your file, then choose the file again.</Notice>
+        <DataTable rows={result.errors} rowKey={(e, i) => `${e.row}-${i}`} pageSize={10} caption="Rows with errors" columns={[{ key: "row", label: "Row in your file", value: (e) => e.row, render: (e) => `Row ${e.row}` }, { key: "message", label: "What to correct", value: (e) => explain(dataset, e.message) },
+          ...shown.map((f) => ({ key: f, label: columnName(dataset, f).replace(/\s*\(.*\)$/, ""), value: (e: ImportResult["errors"][number]) => line(e.row)[source?.headers.indexOf(mapping[f]) ?? -1] || "empty" }))]} />
+        {source && <div className="row" style={{ marginTop: 12 }}><Button onClick={save}>Download these rows with the problem</Button>{result.error_count > result.errors.length && <span className="muted">The first {result.errors.length} are listed.</span>}</div>}
       </>
     );
   if (result.status === "already_applied") return <Notice tone="info">This file has already been added. Nothing would change.</Notice>;
@@ -361,7 +386,7 @@ function ImportOutcome({ dataset, result, rows, commit, busy }: { dataset: strin
     <>
       <p style={{ marginTop: 0 }}>All {plural(rows, "row")} are fine: {result.added} new, {result.unchanged} already stored. Nothing is saved yet. These are the first ones:</p>
       {result.warnings.map((w) => <Notice key={w} tone="warn">{w}</Notice>)}
-      <DataTable rows={preview} rowKey={(_, i) => i} caption="Preview" pageSize={8} columns={keys.map((k) => ({ key: k, label: columnName(dataset, k), value: (r: Record<string, unknown>) => (r[k] == null ? "" : String(r[k])) }))} />
+      <DataTable rows={preview} rowKey={(_, i) => i} caption="Preview" pageSize={8} columns={keys.map((k) => ({ key: k, label: columnName(dataset, k), value: (r: Record<string, unknown>) => (r[k] == null ? "" : k === "price_paise" ? paise(Number(r[k])) : k === "available" ? (Number(r[k]) ? "yes" : "no") : tidy(String(r[k]))) }))} />
       {commit && <div className="row" style={{ marginTop: 14 }}><Button variant="primary" busy={busy} onClick={commit}>Save {plural(result.added, "new row")}</Button></div>}
     </>
   );
@@ -574,7 +599,7 @@ function NewRestaurant() {
           <Button variant="primary" type="submit" busy={make.busy}>Send request</Button>
         </form>
         {make.error && <Notice tone="bad">{make.error}</Notice>}
-        <List items={["After approval, add the menu, stations, stock, recipes and staff under Settings → Restaurant Data."]} />
+        <List items={["After approval, add the menu, stations, stock, recipes and team under Restaurant Data. Templates and examples are there."]} />
       </Card>}
     </Page>
   );

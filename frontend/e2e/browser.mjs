@@ -957,6 +957,170 @@ await check("9.2 sidebar collapses to icons and expands again; keyboard can reac
   return `collapsed ${Math.round(narrow)} px, expanded ${Math.round(wide)} px; link names kept for screen readers`;
 });
 
+// Phase 10B.1: the everyday workflows. Each check signs in and works from its own records, so this part can run on its own stack.
+const upload = async (name, text) => {
+  const file = join(outDir, name);
+  writeFileSync(file, text);
+  const { root } = await send("DOM.getDocument", { depth: -1 });
+  const { nodeId } = await send("DOM.querySelector", { nodeId: root.nodeId, selector: "input[type=file]" });
+  await send("DOM.setFileInputFiles", { nodeId, files: [file] });
+};
+await check("10B.1 a file with mistakes: each problem stands beside its row; the corrected file reads rupees and is saved", async () => {
+  await signIn("owner");
+  await pickTheme("Light");
+  await page.go("/setup");
+  await page.click("Add data");
+  await page.waitText("What do you want to add");
+  await page.fill("Data for", "menu");
+  await page.waitText("Download a filled example");
+  await upload("menu.csv", "Dish number,Dish name,Price in rupees,Preparation time in minutes,Station number\n901,Test Kheer,ninety,8,1\n902,Test Lassi,80,4,1\n");
+  await page.waitText("Match the columns");
+  await page.click("Check the file");
+  await page.waitText("1 row needs correcting");
+  const row = await js(`[...document.querySelectorAll('tbody tr')].map((r) => r.innerText.replace(/\\s+/g, ' ')).find((t) => t.includes('Row 2'))`);
+  if (!/Test Kheer/.test(row ?? "")) throw new Error("the row is not shown: " + row);
+  await js(`void document.querySelector('.notice.tone-bad, .notice.tone-warn, .notice').scrollIntoView({ block: 'center' })`); await sleep(700);
+  await page.shot("10b1-import-problem");
+  await upload("menu2.csv", "Dish number,Dish name,Price in rupees,Preparation time in minutes,Station number\n901,Test Kheer,\"₹1,090.50\",8,1\n");
+  await page.waitText("is read as ₹1,090.5");
+  await page.click("Check the file");
+  await page.waitText("Look it over and save");
+  await page.click("Save 1 new row");
+  await page.outcome("1 row added to Menu");
+  const saved = await js(`fetch('/api/menu').then((r) => r.json()).then((m) => m.find((d) => d.id === 901)?.price_paise)`);
+  if (saved !== 109050) throw new Error("saved price " + saved);
+  return `${row} → saved as ${saved} paise`;
+});
+await check("10B.1 Overview: a day of the week can be chosen; its orders are told in words", async () => {
+  await page.go("/overview");
+  await page.waitText("Choose a day to see how it went");
+  await js(`[...document.querySelectorAll('.column-pick')].at(-1).click()`);
+  await page.waitText("Today: (no orders|\\d+ orders?)");
+  await js(`void document.querySelector('.columns').scrollIntoView({ block: 'center' })`); await sleep(700);
+  await page.shot("10b1-overview");
+  return (await page.text()).match(/Today: [^\n]+/)?.[0];
+});
+await check("10B.1 Team: one person is marked away and back, and the roster follows", async () => {
+  await page.go("/staff");
+  await page.waitText("Team members");
+  const name = await js(`[...document.querySelectorAll('button')].find((b) => /^Mark .* as not available$/.test(b.getAttribute('aria-label') ?? '')).getAttribute('aria-label').slice(5, -17)`);
+  const state = () => js(`fetch('/api/staff').then((r) => r.json()).then((s) => s.find((p) => p.name === ${JSON.stringify(name)}).available)`);
+  await page.click(`Mark ${name} as not available`);
+  await page.click(`Mark ${name} as available`);
+  await sleep(600);
+  if (!(await state())) throw new Error("not back");
+  return name + ": away, then back";
+});
+await check("10B.1 Inventory: an ingredient that arrived opens the delivery form with its amount; the shopping list names suppliers", async () => {
+  await page.go("/inventory");
+  await page.waitText("Below the reorder level");
+  if (!(await js(`!![...document.querySelectorAll('button')].find((b) => b.textContent === 'It arrived')`))) return "nothing is below its reorder level in this data";
+  await js(`[...document.querySelectorAll('button')].find((b) => b.textContent === 'It arrived').click()`);
+  await sleep(400);
+  const filled = await js(`({ q: document.querySelector('input[name=quantity]').value, i: document.querySelector('select[name=ingredient]').selectedOptions[0].text })`);
+  if (!(Number(filled.q) > 0)) throw new Error(JSON.stringify(filled));
+  await page.shot("10b1-inventory");
+  return `${filled.i}: ${filled.q}`;
+});
+await check("10B.1 Kitchen: one station at a time", async () => {
+  await page.go("/kitchen");
+  await page.waitText("All stations|No open tickets");
+  if (!(await js(`!!document.querySelector('[aria-label="Show one station"]')`))) return "no open tickets in this data";
+  const n = await js(`document.querySelectorAll('.ticket').length`);
+  await js(`document.querySelectorAll('[aria-label="Show one station"] button')[1].click()`);
+  await page.waitText("Portions|No open ticket for this station|To cook in total");
+  const few = await js(`document.querySelectorAll('.ticket').length`);
+  await page.shot("10b1-kitchen-station");
+  await js(`document.querySelectorAll('[aria-label="Show one station"] button')[0].click()`);
+  if (few > n) throw new Error(`${n} -> ${few}`);
+  return `${n} tickets in all, ${few} at one station`;
+});
+await check("10B.1 Smart Planning: steps in order of urgency with who does them; a tick is counted", async () => {
+  await page.go("/agents");
+  await page.waitText("tonight");
+  await js(`document.querySelector('[role=group][aria-label=Goals] button').click()`);
+  await page.outcome("What to do|Nothing to do right now", 90000);
+  const groups = await js(`[...document.querySelectorAll('.when-group h3')].map((h) => h.firstChild.textContent.trim())`);
+  const order = ["Do now", "Today", "When there is time"];
+  if (!groups.length || groups.some((g, i) => i && order.indexOf(g) < order.indexOf(groups[i - 1]))) throw new Error(groups.join());
+  await js(`document.querySelector('.ticks input').click()`);
+  await page.waitText("1 of \\d+ done");
+  await js(`void document.querySelector('.todo').scrollIntoView({ block: 'center' })`); await sleep(700);
+  await page.shot("10b1-planning");
+  return groups.join(", ");
+});
+await check("10B.1 Restaurant Simulator: the limit is found, a rate is taken over, and two kept runs are compared", async () => {
+  await page.go("/twin");
+  await page.click("Find our limit");
+  await page.outcome("In this simulation the kitchen (keeps up|falls behind)[^\n]*");
+  const verdict = (await page.text()).match(/In this simulation the kitchen [^\n]*/)[0];
+  await sleep(900);
+  await page.shot("10b1-simulator-limit");
+  const badge = await js(`document.querySelectorAll('.loads li')[3].querySelector('.badge').textContent`);
+  await page.click("Look closer at 20 orders an hour");
+  await page.click("Run the simulation");
+  await page.outcome("your restaurant keeps up|the kitchen falls behind\\.|No order could start");
+  const closer = await js(`document.querySelector('#result .verdict').textContent`);
+  if (/keeps up/.test(closer) !== (badge === "Keeps up")) throw new Error(`the card says ${badge}, the run says ${closer}`);
+  await page.click("Keep this run to compare");
+  await page.fill("Expected orders", "quiet");
+  await js(`void (window.__old = document.querySelector('#result'))`);
+  await page.click("Run the simulation");
+  for (let i = 0; i < 80 && !(await js(`!!document.querySelector('#result') && document.querySelector('#result') !== window.__old`)); i++) await sleep(150);
+  await page.click("Keep this run too");
+  await page.waitText("Runs you kept \\(2\\)");
+  await js(`[...document.querySelectorAll('h2')].find((h) => h.textContent.startsWith('Runs you kept')).scrollIntoView()`);
+  await sleep(300);
+  await page.shot("10b1-simulator-compare");
+  return verdict;
+});
+await check("10B.1 Ask L'Atelier: a Hindi and a Hinglish question are answered in kind, with how they were understood", async () => {
+  await page.go("/assistant");
+  const ask = async (q) => { await js(`(() => { const el = document.querySelector('#question'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(q)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.form.requestSubmit(); })()`); };
+  await page.waitText("What would you like to know");
+  await ask("कौन सा सामान खत्म हो रहा है?");
+  await page.waitText("Understood as:", 30000);
+  const hindi = await js(`document.querySelector('[lang=hi] .spoken')?.textContent`);
+  if (!/[\u0900-\u097f]/.test(hindi ?? "")) throw new Error("no Hindi reply: " + hindi);
+  for (let i = 0; i < 100 && (await js(`!!document.querySelector('.ask-btn[aria-busy=true], .ask-btn .spinner')`)); i++) await sleep(100);
+  await ask("aaj kaun available hai?");
+  for (let i = 0; i < 100 && (await js(`document.querySelectorAll('.read-as').length`)) < 2; i++) await sleep(200);
+  const mixed = await js(`document.querySelector('[lang=hi-Latn] .spoken')?.textContent`);
+  if (!mixed) throw new Error("no Hinglish reply");
+  await page.shot("10b1-hindi");
+  return `${hindi} / ${mixed}`;
+});
+for (const [w, h, mobile] of [[1920, 1080, false], [1440, 900, false], [1024, 768, false], [768, 1024, true], [414, 896, true], [360, 740, true]])
+  await check(`10B.1 ${w}px: every owner page, nothing scrolls sideways or is cut off; tap targets on phones`, async () => {
+    await viewport(w, h, mobile);
+    const bad = [];
+    try {
+      const pages = await js(`__t.links().then(() => [...document.querySelectorAll('nav#sidebar a.nav-link')].map((a) => a.getAttribute('href').slice(2)))`);
+      for (const id of pages) {
+        await page.go("/" + id);
+        for (let i = 0; i < 60 && (await js(`!!document.querySelector('.loading')`)); i++) await sleep(100);
+        await sleep(200);
+        const r = await js(`({ over: document.documentElement.scrollWidth - window.innerWidth, cut: [...document.querySelectorAll('main .btn, main .chip, main .badge, main h2')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible').map((e) => e.textContent.trim().slice(0, 30)).slice(0, 3),
+          small: ${mobile} ? [...document.querySelectorAll('main button, main .btn, main .drop')].filter((e) => e.offsetParent && e.getBoundingClientRect().height < 36).map((e) => e.textContent.trim().slice(0, 24) + ' ' + Math.round(e.getBoundingClientRect().height)).slice(0, 3) : [] })`);
+        if (r.over > 0 || r.cut.length || r.small.length) bad.push(`${id}: ${JSON.stringify(r)}`);
+        if (w === 360 || w === 1440) await page.shot(`10b1-${w}-${id}`);
+      }
+      if (bad.length) throw new Error(bad.join(" | "));
+      return `${pages.length} pages`;
+    } finally { await viewport(1440, 900); }
+  });
+await check("10B.1 waiting staff cannot change who is available; the server refuses it", async () => {
+  const id = await js(`fetch('/api/staff').then((r) => r.json()).then((s) => s.find((p) => p.available).id)`);
+  const same = `{ method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: '{"available":true}' }`;
+  if ((await statusOf(`/staff/${id}`, same)) !== 200) throw new Error("the same request is refused for the owner too, so this check would prove nothing");
+  await signOut();
+  await signIn("service");
+  const status = await statusOf(`/staff/${id}`, same);
+  await signOut();
+  if (status !== 403) throw new Error("status " + status);
+  return "owner 200, waiting staff 403";
+});
+
 // Session expiry and outage.
 await check("an expired session returns to sign-in with an explanation", async () => {
   await signIn("owner");

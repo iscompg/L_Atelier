@@ -545,3 +545,23 @@ dialog.command::backdrop { background: var(--scrim); backdrop-filter: blur(6px);
 }
 @media (prefers-reduced-motion: reduce) { .lit:hover, .btn:hover:not(:disabled), .nav-link:hover .icon, .round-link:hover, .choice:hover:not(:disabled), .related a:hover, .quick a:hover, .chip:hover { transform: none !important; } .orb, .auth::before, .auth::after { animation: none; } }
 @media print { .finder, .take-order { display: none; } }
+/* Phase 10B.1: everyday tasks */
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); } .chip .icon { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+.drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 14px; padding: 18px; border: 1.5px dashed var(--line-2); border-radius: var(--radius-sm); cursor: pointer; transition: border-color var(--quick) var(--ease), background-color var(--quick) var(--ease); }
+.drop:hover, .drop.over, .drop:focus-within { border-color: var(--accent); background: var(--accent-soft); } .drop input { width: auto; max-width: 100%; flex: 0 1 260px; }
+.file-notes:not(:empty) { margin-top: 14px; } .finished { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; } .finished li { display: grid; grid-template-columns: minmax(84px, auto) minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); } .finished li:last-child { border-bottom: 0; }
+.station-pick { margin-bottom: 16px; } .next-up { margin-left: 8px; padding: 2px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-size: .76rem; font-weight: 600; white-space: nowrap; } .elsewhere { opacity: .62; }
+.columns li { position: relative; } .column-pick { position: absolute; inset: -4px 0; border: 0; padding: 0; background: transparent; border-radius: 10px; cursor: pointer; } .column-pick:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+.columns .picked .column-label { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; } .day-note { margin: 12px 0 0; font-size: .88rem; min-height: 1.4em; }
+.trend-head { justify-content: space-between; margin-bottom: 12px; }
+.when-group + .when-group { margin-top: 24px; } .when-group h3 { margin: 0 0 12px; } .when-group h3 .muted { font-weight: 400; font-size: .87rem; margin-left: 6px; }
+.plan-steps.ticks > li { grid-template-columns: 24px 1fr; } .plan-steps.ticks > li::before { content: none; } .plan-steps.ticks input { width: 20px; height: 20px; margin: 2px 0 0; } .ticked strong { text-decoration: line-through; } .ticked > div { opacity: .68; }
+.loads { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1000px) { .loads { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 560px) { .loads { grid-template-columns: minmax(0, 1fr); } }
+.loads li { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); } .loads .meter, .loads .muted { grid-column: 1 / -1; } .loads .muted { font-size: .86rem; } .loads .btn { grid-column: 1 / -1; justify-self: start; margin: 0 -8px -6px; }
+.loads .over .meter span { background: var(--series-b); } .loads .ok .meter span { background: var(--series-a); }
+.anchored { scroll-margin-top: 90px; } .read-as { margin: 0; font-size: .86rem; } .reply-tools { gap: 4px; margin-left: -18px; } .areas { margin-top: 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { th button { min-height: 40px; } }
+@media (max-width: 640px) { .finished li { grid-template-columns: 1fr auto; } .finished li span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; } .drop input { flex-basis: 100%; } .trend-head .chips { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .drop { transition: none; } }
+@media print { .choices, .related, .todo .btn, .page-head .btn, form, details { display: none !important; } .card { break-inside: avoid; box-shadow: none; } }

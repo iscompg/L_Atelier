@@ -1,11 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { NavItem } from "../nav";
 import { Icon } from "./icons";
 
 /** Words people use for a page besides its name. */
 const ALSO: Record<string, string> = {
-  overview: "home start dashboard today", operations: "warnings approve decisions", assistant: "chat ai question help", orders: "new order take order cancel", kitchen: "tickets cook", inventory: "stock ingredients delivery waste reorder",
-  menu: "dishes recipes suppliers tables", staff: "people shifts waiter chef", sales: "revenue history best sellers", forecasting: "forecast demand", agents: "plan goals tonight", "what-if": "what if rush late supplier",
+  overview: "home start dashboard today aaj आज", operations: "warnings approve decisions", assistant: "chat ai question help poocho sawal पूछो सवाल", orders: "new order take order cancel ऑर्डर", kitchen: "tickets cook rasoi रसोई", inventory: "stock ingredients delivery waste reorder saamaan maal सामान स्टॉक",
+  menu: "dishes recipes suppliers tables vyanjan मेन्यू", staff: "people shifts waiter chef karmchari log कर्मचारी", sales: "revenue history best sellers bikri बिक्री", forecasting: "forecast demand", agents: "plan goals tonight yojana योजना", "what-if": "what if rush late supplier",
   twin: "simulation digital twin", scheduling: "order of work queue", setup: "import upload data profile", knowledge: "files house rules", memory: "remember", account: "password users invite access", platform: "admin restaurants",
 };
 
@@ -18,14 +18,15 @@ export function CommandBar({ items, go }: { items: NavItem[]; go: (to: string) =
   const canAsk = items.some((i) => i.id === "assistant");
   const show = () => { const d = ref.current; if (!d || d.open) return; setText(""); setAt(0); if (typeof d.showModal === "function") d.showModal(); else d.setAttribute("open", ""); };
   const hide = () => { const d = ref.current; if (d?.open) { if (typeof d.close === "function") d.close(); else d.removeAttribute("open"); } };
-  useEffect(() => {
+  // Before the page is shown, so that no key press is lost between seeing the page and listening for it.
+  useLayoutEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); show(); } };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
   const rows = useMemo(() => {
     const q = text.trim().toLowerCase();
-    const pages = items.filter((i) => !q || q.split(/\s+/).every((w) => `${i.label} ${i.group} ${ALSO[i.id] ?? ""}`.toLowerCase().includes(w))).map((i) => ({ to: i.id, icon: i.id, title: i.label, note: i.group === i.label ? "" : i.group }));
+    const pages = items.filter((i) => !q || q.split(/\s+/).every((w) => `${i.label} ${i.group} ${i.why} ${ALSO[i.id] ?? ""}`.toLowerCase().includes(w))).map((i) => ({ to: i.id, icon: i.id, title: i.label, note: i.why }));
     const ask = canAsk && q.length > 2 ? [{ to: "assistant?ask=" + encodeURIComponent(text.trim().slice(0, 400)), icon: "assistant", title: `Ask: “${text.trim()}”`, note: "L'Atelier answers from your records" }] : [];
     // A sentence is a question; a word or two is a page.
     return q.split(/\s+/).length > 2 ? [...ask, ...pages] : [...pages, ...ask];

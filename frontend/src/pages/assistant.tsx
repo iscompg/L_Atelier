@@ -8,6 +8,7 @@ import { num, tidy, words } from "../lib/format";
 import { routeParam, useAction, useResource } from "../lib/hooks";
 import { useKept } from "../lib/memo";
 import { calm } from "../lib/motion";
+import { copyText } from "../lib/share";
 
 type Answer = S["AssistantAnswer"];
 type Length = Answer["detail"];
@@ -26,6 +27,14 @@ const START: [string, string[]][] = [
   ["Service now", ["What needs attention right now?", "Are any orders blocked?", "How busy is the kitchen?"]],
   ["Stock and staff", ["Which ingredients should we reorder?", "Who is available today?"]],
   ["Sales and demand", ["What will demand look like next week?", "What were our best-selling dishes last month?"]],
+];
+/** The four areas L'Atelier knows about, as questions for the one conversation. It picks the right reports itself. */
+const AREAS: [string, string, string[]][] = [
+  ["Kitchen", "kitchen", ["Are any orders blocked?", "Which station is busiest?", "Which order should we start next?"]],
+  ["Stock", "inventory", ["Which ingredients should we reorder?", "How much paneer do we have?", "How can we reduce waste?"]],
+  ["Team", "staff", ["Who is available today?", "Do we have enough people for tonight?", "Who is working tomorrow?"]],
+  ["Sales", "sales", ["What were our best-selling dishes last month?", "What will demand look like next week?", "How are sales compared with last month?"]],
+  ["हिन्दी / Hinglish", "assistant", ["आज किस चीज़ पर ध्यान देना है?", "Kaunsa saamaan khatam ho raha hai?", "Aaj kaun available hai?"]],
 ];
 const AGENT_TONE: Record<string, Tone> = { complete: "good", executed: "good", partial: "warn", failed: "bad", missing: "warn", unauthorized: "bad", timeout: "bad" };
 
@@ -49,6 +58,7 @@ export default function Manager() {
   const [memory, setMemory] = useState(false);
   const [length, setLength] = useState<Length>(chosenLength);
   const chooseLength = (v: Length) => { chosenLength = v; setLength(v); };
+  const [area, setArea] = useState(0);
   const stopper = useRef<AbortController | null>(null);
   const suggested = useResource("assistant-suggestions", () => api<S["Suggestions"]>("/agents/assistant/suggestions", { timeoutMs: 10_000 }));
   const start: [string, string[]][] = suggested.data?.questions.length ? [["Suggested for your restaurant", suggested.data.questions]] : START;
@@ -93,11 +103,15 @@ export default function Manager() {
         {turns.length === 0 && (
           <Card className="welcome">
             <div className="welcome-head"><span className="orb" aria-hidden="true" /><h2>What would you like to know?</h2>
-              <p className="muted" style={{ margin: "4px 0 0" }}>Write the way you talk. You can follow up with "why?", "and tomorrow?" or "explain that simply".</p></div>
+              <p className="muted" style={{ margin: "4px 0 0" }}>Write the way you talk. You can follow up with "why?", "and tomorrow?" or "explain that simply". Hindi and Hinglish are on trial: common questions work, and each answer shows how yours was understood.</p></div>
             {start.map(([group, qs]) => (
               <div key={group} className="stack" style={{ gap: 6 }}><strong style={{ fontSize: ".84rem" }}>{group}</strong>
                 <div className="prompts">{qs.map((q) => <button key={q} className="prompt lit" onClick={() => send(q)}><span>{q}</span><Icon name="arrow" /></button>)}</div></div>
             ))}
+            <div className="stack areas" style={{ gap: 8 }}>
+              <div className="chips" role="group" aria-label="Questions by area">{AREAS.map(([name, icon], i) => <button type="button" key={name} className="chip" aria-pressed={area === i} onClick={() => setArea(i)}><Icon name={icon} />{name}</button>)}</div>
+              <div className="prompts" lang={area === 4 ? "hi" : undefined}>{AREAS[area][2].filter((q) => !start.some(([, qs]) => qs.includes(q))).map((q) => <button key={q} className="prompt lit" onClick={() => send(q)}><span>{q}</span><Icon name="arrow" /></button>)}</div>
+            </div>
           </Card>
         )}
         {turns.map((t, i) => (
@@ -156,6 +170,8 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
   const next = [...new Map(answer.parts.map((p) => CONTINUE[p.topic]).filter(Boolean).map((n) => [n.to, n])).values()].slice(0, 2);
   const id = useId();
   const [more, setMore] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async () => setCopied((await copyText([answer.spoken, answer.reply].filter(Boolean).join("\n\n").replace(/\*\*/g, ""))) ? "Copied" : "Copying is not allowed here");
   const sure = [
     ...(answer.completion === "complete" ? [] : [`${label}.`]),
     ...(kinds.has("forecast") ? ["Expected sales are estimates with a range, not records."] : []),
@@ -169,7 +185,8 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
         <div className="speaker"><span className="avatar" aria-hidden="true">L</span>L'Atelier</div>
         {answer.completion !== "complete" && <Badge tone={tone}>{label}</Badge>}{[...kinds].filter((k) => k !== "observed").map((k) => <Kind key={k} kind={k} />)}
       </div>
-      {answer.spoken && <AnswerText className="reply md spoken" text={answer.spoken} />}
+      {answer.read_as && <p className="muted read-as">Understood as: {answer.read_as}</p>}
+      {answer.spoken && <div lang={answer.language === "en" ? undefined : answer.language === "hi" ? "hi" : "hi-Latn"}><AnswerText className="reply md spoken" text={answer.spoken} /></div>}
       <AnswerText className={"reply md" + (answer.spoken ? " facts" : "")} text={more && answer.details ? answer.details : answer.reply} />
       {answer.advice_key && (
         <section className="advice" aria-label="General advice" aria-busy={!advice && waiting}>
@@ -178,7 +195,10 @@ function Reply({ answer, advice, waiting }: { answer: Answer; advice?: Advice; w
             : <p className="muted" style={{ margin: 0 }}>{advice?.status === "refused" ? "The AI's advice did not pass our checks, so it is not shown. Try asking in another way." : "The AI model is not available right now. Your records can still be asked about."}</p>}
         </section>
       )}
-      {answer.details && <div><Button variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? "Show less" : "View details"}</Button></div>}
+      <div className="row reply-tools">
+        {answer.details && <Button variant="ghost" onClick={() => setMore((m) => !m)} aria-expanded={more}>{more ? "Show less" : "View details"}</Button>}
+        <Button variant="ghost" onClick={() => void copy()}>{copied ?? "Copy answer"}</Button>
+      </div>
       {answer.recommendations.length > 0 && (
         <section className="recs" aria-labelledby={id + "todo"}>
           <h3 id={id + "todo"} className="answer-head">What you could do</h3>

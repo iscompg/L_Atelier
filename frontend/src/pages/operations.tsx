@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { api, type S } from "../api/client";
-import type { KitchenStation, MenuItem, Order, OrderLine, PlannedShift, Recipe, Records, StaffMember, StockItem, StockMovement, Supplier, TableRow } from "../api/types";
+import type { KitchenStation, MenuItem, Monitor, Order, OrderLine, PlannedShift, Recipe, Records, StaffMember, StockItem, StockMovement, Supplier, TableRow } from "../api/types";
 import { DataTable } from "../components/table";
 import { Advanced, Async, Badge, Button, Card, Empty, Field, Grid, Kind, Notice, Page, Related, Stat, Tabs, type Tone } from "../components/ui";
 import { dateTime, isToday, plural, minutes, paise, pct, qty, since, time, words } from "../lib/format";
 import { routeParam, useAction, useNow, useResource } from "../lib/hooks";
+import { useKept } from "../lib/memo";
+import { copyText } from "../lib/share";
 import { isManager, useSession } from "../session";
 import { BLOCK } from "./overview";
 
@@ -21,6 +23,9 @@ const status = (s: string) => <Badge tone={STATUS_TONE[s] ?? "neutral"}>{words(s
 
 const CANCEL_REASONS = ["customer_request", "out_of_stock", "kitchen_delay", "entry_mistake", "other"] as const;
 
+/** How often the pages used during service read the records again. */
+const SERVICE_MS = 20_000;
+
 function Orders() {
   const { role } = useSession();
   const orders = useResource("orders", () => api<Order[]>("/orders"));
@@ -29,7 +34,8 @@ function Orders() {
   const [done, setDone] = useState<string | null>(null);
   const [filter, setFilter] = useState<"open" | "all">("open");
   const [find, setFind] = useState("");
-  const now = useNow(60_000, orders.reload);
+  const now = useNow(SERVICE_MS, orders.reload);
+  const finished = (orders.data ?? []).filter((o) => o.status === "completed" && o.changed_at && now - new Date(o.changed_at).getTime() < 30 * 60_000).sort((a, b) => b.changed_at!.localeCompare(a.changed_at!));
   const canCreate = role !== "kitchen_staff";
   const place = useAction(async () => {
     const items = Object.entries(lines).filter(([, n]) => n > 0).map(([id, n]) => ({ menu_id: Number(id), quantity: n }));
@@ -75,6 +81,12 @@ function Orders() {
             </form>
           )}
         </Async>
+      )}
+      {canCreate && finished.length > 0 && (
+        <Card title={`Just finished by the kitchen (${finished.length})`}>
+          <ul className="finished" aria-label="Orders finished in the last 30 minutes">{finished.slice(0, 8).map((o) => <li key={o.id}><strong>Order {o.id}</strong><span>{dishes(o)}</span><span className="muted">{since(o.changed_at, now)}{now - new Date(o.changed_at!).getTime() < 60_000 ? "" : " ago"}</span></li>)}</ul>
+          <p className="muted" style={{ margin: "10px 0 0" }}>From the last 30 minutes. Whether an order was served is not recorded.</p>
+        </Card>
       )}
       <Card title={filter === "open" ? "Open orders" : "All orders"} actions={<div className="row"><Tabs label="Which orders" value={filter} onChange={setFilter} tabs={[{ id: "open", label: "Open" }, { id: "all", label: "All" }]} /><Button variant="ghost" onClick={orders.reload}>Refresh</Button></div>}>
         <Async res={orders} label="Loading orders">
@@ -133,38 +145,51 @@ function Kitchen() {
   const stations = useResource("stations", () => api<S["Station"][]>("/analytics/operations/kitchen"));
   const blocks = useResource("blocks", () => api<S["Block"][]>("/analytics/operations/bottlenecks"));
   const refresh = () => { orders.reload(); stations.reload(); blocks.reload(); };
-  const now = useNow(60_000, refresh);
+  const recipes = useResource("recipes", () => api<Records<Recipe>>("/operations/recipes"));
+  const [station, setStation] = useKept<number | null>("kitchen.station", null);
+  const now = useNow(SERVICE_MS, refresh);
+  const placeOf = new Map((recipes.data?.records ?? []).map((r) => [r.menu_id, r.station_id]));
+  const here = (i: OrderLine) => station === null || placeOf.get(i.menu_id) === station;
   return (
-    <Page title="Kitchen" intro="Open tickets, oldest first. Starting one takes its ingredients and a place at its station. Updates every minute." actions={<Button onClick={refresh}>Refresh</Button>}>
+    <Page title="Kitchen" intro="Open tickets, oldest first. Starting one takes its ingredients and a place at its station. Updates by itself every 20 seconds." actions={<Button onClick={refresh}>Refresh</Button>}>
       <div>
         <Async res={orders} label="Loading tickets">
           {(all) => {
-            const open = all.filter((o) => o.status === "pending" || o.status === "preparing").sort((a, b) => a.created_at.localeCompare(b.created_at));
+            const every = all.filter((o) => o.status === "pending" || o.status === "preparing").sort((a, b) => a.created_at.localeCompare(b.created_at));
+            const open = every.filter((o) => (o.items ?? []).some(here));
             const blocked = new Map((blocks.data ?? []).map((b) => [b.order_id, b]));
+            // The oldest waiting order that nothing holds back. Only a hint: the kitchen decides.
+            const next = blocks.data ? open.find((o) => o.status === "pending" && !blocked.has(o.id))?.id : undefined;
             const column = (title: string, list: Order[], none: string) => (
               <section aria-label={title}><h2 style={{ marginBottom: 10 }}>{title} ({list.length})</h2>{list.length === 0 ? <Empty>{none}</Empty> : <div className="tickets">{list.map(ticket)}</div>}</section>
             );
             const ticket = (o: Order) => (
                   <article key={o.id} className={`ticket lit wait-${age(o.created_at, now)}` + (o.status === "preparing" ? " preparing" : blocked.has(o.id) ? " blocked" : "")} aria-label={`Order ${o.id}`}>
-                    <div className="ticket-head"><strong>Order {o.id}</strong><span className="wait" title={`Placed ${dateTime(o.created_at)}`}>{since(o.created_at, now)}</span></div>
+                    <div className="ticket-head"><strong>Order {o.id}{o.id === next && <span className="next-up">Start next</span>}</strong><span className="wait" title={`Placed ${dateTime(o.created_at)}`}>{since(o.created_at, now)}</span></div>
                     <div className="ticket-meta"><span>Placed {isToday(o.created_at, now) ? time(o.created_at) : dateTime(o.created_at)}</span><span>{plural((o.items ?? []).reduce((n, i) => n + i.quantity, 0), "item")}</span></div>
                     <ul className="ticket-lines" aria-label={`Dishes in order ${o.id}`}>
-                      {(o.items ?? []).map((i) => <li key={i.menu_id}><strong>{i.quantity} ×</strong> {dishName(i)}</li>)}
+                      {(o.items ?? []).map((i) => <li key={i.menu_id} className={here(i) ? undefined : "elsewhere"}><strong>{i.quantity} ×</strong> {dishName(i)}</li>)}
                     </ul>
                     {blocked.has(o.id) && <Notice tone="warn" title="Cannot start yet:">{BLOCK[blocked.get(o.id)!.reason](blocked.get(o.id)!.resource)}.</Notice>}
                     <OrderActions order={o} changed={refresh} />
                   </article>
             );
             const portions = new Map<string, number>();
-            for (const o of open) for (const i of o.items ?? []) portions.set(dishName(i), (portions.get(dishName(i)) ?? 0) + i.quantity);
-            return open.length === 0 ? <Empty>No open tickets. New orders appear here on their own.</Empty> : (
+            for (const o of open) for (const i of (o.items ?? []).filter(here)) portions.set(dishName(i), (portions.get(dishName(i)) ?? 0) + i.quantity);
+            const pick = (stations.data?.length ?? 0) > 1 && placeOf.size > 0 && (
+              <div className="chips station-pick" role="group" aria-label="Show one station">
+                {[{ id: null as number | null, name: "All stations" }, ...stations.data!].map((s) => <button type="button" key={s.id ?? 0} className="chip" aria-pressed={station === s.id} onClick={() => setStation(s.id)}>{s.name} <strong>{s.id === null ? every.length : every.filter((o) => (o.items ?? []).some((i) => placeOf.get(i.menu_id) === s.id)).length}</strong></button>)}
+              </div>
+            );
+            return open.length === 0 ? <div className="stack">{every.length > 0 && pick}<Empty>{every.length ? "No open ticket for this station." : "No open tickets. New orders appear here on their own."}</Empty></div> : (
               <>
+              {pick}
               <p className="key-row muted"><span className="swatch wait-short" />Waiting under 15 min<span className="swatch wait-long" />15 to 30 min<span className="swatch wait-late" />Over 30 min</p>
               <div className="board">
                 {column("Waiting to start", open.filter((o) => o.status === "pending"), "Nothing is waiting.")}
                 {column("Being prepared", open.filter((o) => o.status === "preparing"), "Nothing is being prepared.")}
               </div>
-              <section className="all-day" aria-label="Portions in all open tickets"><strong>To cook in total</strong><ul>{[...portions].sort((a, b) => b[1] - a[1]).map(([name, n]) => <li key={name}><strong>{n}</strong> {name}</li>)}</ul></section>
+              <section className="all-day" aria-label={station === null ? "Portions in all open tickets" : "Portions for this station"}><strong>To cook in total</strong><ul>{[...portions].sort((a, b) => b[1] - a[1]).map(([name, n]) => <li key={name}><strong>{n}</strong> {name}</li>)}</ul></section>
               </>
             );
           }}
@@ -198,6 +223,22 @@ function Inventory() {
   const moves = useResource(lead ? "moves" : null, () => api<Records<StockMovement> | StockMovement[]>("/operations/movements"));
   const suppliers = useResource(lead ? "suppliers" : null, () => api<Records<Supplier>>("/operations/suppliers"));
   const [kind, setKind] = useState<"delivery" | "waste">("delivery");
+  const [entry, setEntry] = useState({ ingredient: "", quantity: "" });
+  const [recording, setRecording] = useState(routeParam("record") !== "");
+  const [copied, setCopied] = useState<string | null>(null);
+  /** Opens the delivery form with the ingredient and the amount to order filled in; the person corrects what really arrived. */
+  const receive = (r: S["Shortage"]) => {
+    setKind("delivery"); setRecording(true); setSaved(null);
+    setEntry({ ingredient: String(stock.data?.find((s) => s.ingredient === r.ingredient)?.id ?? ""), quantity: String(Number(r.order_quantity ?? r.reorder_quantity)) });
+    setTimeout(() => { const box = document.getElementById("record"); box?.scrollIntoView?.({ block: "start" }); box?.querySelector<HTMLInputElement>("input[name=quantity]")?.focus({ preventScroll: true }); }, 60);
+  };
+  const from = (name: string) => { const id = stock.data?.find((s) => s.ingredient === name)?.id; return (suppliers.data?.records ?? []).filter((s) => s.ingredient_id === id).sort((a, b) => (a.lead_days ?? 99) - (b.lead_days ?? 99))[0]; };
+  const copyList = async (rows: S["Shortage"][]) => {
+    const groups = new Map<string, string[]>();
+    for (const r of rows) { const who = from(r.ingredient)?.name ?? "No supplier recorded"; groups.set(who, [...(groups.get(who) ?? []), `- ${r.ingredient}: ${qty(r.order_quantity ?? r.reorder_quantity, r.unit)}`]); }
+    const ok = await copyText([...groups].map(([who, lines]) => `${who}\n${lines.join("\n")}`).join("\n\n"));
+    setCopied(ok ? "Shopping list copied. Paste it into a message to your supplier." : "The list could not be copied. Your browser does not allow it here.");
+  };
   const [saved, setSaved] = useState<string | null>(null);
   const record = useAction(async (form: FormData) => {
     const get = (k: string) => String(form.get(k) ?? "").trim();
@@ -218,19 +259,22 @@ function Inventory() {
     e.preventDefault();
     setSaved(null);
     const form = e.currentTarget;
-    void record.go(new FormData(form)).then((ok) => ok && form.reset());
+    void record.go(new FormData(form)).then((ok) => { if (ok) { form.reset(); setEntry({ ingredient: "", quantity: "" }); } });
   };
   const movementRows = (m: Records<StockMovement> | StockMovement[]) => (Array.isArray(m) ? m : m.records);
   return (
     <Page title="Inventory" intro="What is in stock, what to reorder, and every delivery and waste entry. Recording one changes the stock level straight away.">
       <Async res={short} label="Checking reorder levels">
         {(rows) => rows.length === 0 ? <Notice tone="good">Every ingredient is at or above its reorder level.</Notice> : (
-          <Card title={`Below the reorder level (${rows.length})`}>
+          <Card title={`Below the reorder level (${rows.length})`} actions={lead && <Button onClick={() => void copyList(rows)}>Copy shopping list</Button>}>
+            {copied && <Notice tone={copied.startsWith("Shopping") ? "good" : "warn"}>{copied}</Notice>}
             <DataTable rows={rows} rowKey={(r) => r.ingredient} caption="Ingredients below reorder level" columns={[
               { key: "ingredient", label: "Ingredient" },
               { key: "quantity", label: "In stock", align: "right", value: (r) => Number(r.quantity), render: (r) => qty(r.quantity, r.unit) },
               { key: "reorder_level", label: "Reorder level", align: "right", value: (r) => Number(r.reorder_level), render: (r) => qty(r.reorder_level, r.unit) },
               { key: "order_quantity", label: "Order now", align: "right", value: (r) => Number(r.order_quantity ?? r.reorder_quantity), render: (r) => <strong>{qty(r.order_quantity ?? r.reorder_quantity, r.unit)}</strong> },
+              ...(lead ? [{ key: "supplier", label: "From", value: (r: S["Shortage"]) => { const s = from(r.ingredient); return s ? `${s.name}${s.lead_days === null ? "" : `, ${plural(s.lead_days, "day")}`}` : "Not recorded"; } },
+                { key: "actions", label: "Actions", value: () => "", render: (r: S["Shortage"]) => <Button onClick={() => receive(r)} aria-label={`Record a delivery of ${r.ingredient}`}>It arrived</Button> }] : []),
             ]} />
             <p className="muted" style={{ marginBottom: 0 }}>“Order now” covers the open orders and brings the ingredient back to its reorder level.</p>
           </Card>
@@ -256,16 +300,16 @@ function Inventory() {
         </Async>
       </Card>
       {lead && (
-        <div className="card" id="record"><Advanced title="Record a delivery or waste" open={routeParam("record") !== "" || undefined}>
+        <div className="card" id="record"><Advanced title="Record a delivery or waste" open={recording || undefined}>
           <Tabs label="Movement type" value={kind} onChange={setKind} tabs={[{ id: "delivery", label: "Delivery" }, { id: "waste", label: "Waste" }]} />
           <form className="form" onSubmit={submit} style={{ marginTop: 12 }}>
             <Field label="Ingredient">
-              <select name="ingredient" required defaultValue="">
+              <select name="ingredient" required value={entry.ingredient} onChange={(e) => setEntry({ ...entry, ingredient: e.target.value })}>
                 <option value="" disabled>Choose</option>
                 {(stock.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.ingredient} ({s.unit})</option>)}
               </select>
             </Field>
-            <Field label="Quantity"><input name="quantity" type="number" min="0.000001" step="any" required inputMode="decimal" /></Field>
+            <Field label="Quantity"><input name="quantity" type="number" min="0.000001" step="any" required inputMode="decimal" value={entry.quantity} onChange={(e) => setEntry({ ...entry, quantity: e.target.value })} /></Field>
             <Field label={kind === "delivery" ? "Received at" : "Thrown away at"} hint="Leave empty for now."><input name="occurred" type="datetime-local" /></Field>
             {kind === "waste" ? (
               <Field label="Reason"><select name="reason" required>{WASTE.map((r) => <option key={r} value={r}>{words(r)}</option>)}</select></Field>
@@ -343,7 +387,13 @@ function Menu() {
 }
 
 function Staff() {
+  const { role: mine } = useSession();
+  const monitor = useResource(isManager(mine) ? "monitor" : null, () => api<Monitor>("/monitor"));
   const staff = useResource("staff", () => api<StaffMember[]>("/staff"));
+  const mark = useAction(async (person: StaffMember) => {
+    await api(`/staff/${person.id}`, { method: "PATCH", body: { available: !person.available } });
+    staff.reload(); monitor.reload();
+  });
   const shifts = useResource("shifts", () => api<Records<PlannedShift>>("/operations/shifts"));
   const now = useNow();
   const name = (id: number) => staff.data?.find((s) => s.id === id)?.name ?? `Staff ${id}`;
@@ -360,15 +410,18 @@ function Staff() {
         <>
           <div className="kpis" role="group" aria-label="Available now by role">
             {[...new Set(all.map((s) => s.role))].map((r) => {
-              const here = all.filter((s) => s.role === r && s.available).length;
-              return <Stat key={r} label={words(r)} value={`${here} of ${all.filter((s) => s.role === r).length}`} hint="marked available" tone={here ? "neutral" : "warn"} />;
+              const here = all.filter((s) => s.role === r && s.available).length, least = monitor.data?.config?.staffing[r];
+              return <Stat key={r} label={words(r)} value={`${here} of ${all.filter((s) => s.role === r).length}`} hint={least === undefined ? "marked available" : here < least ? `${least - here} short of your minimum of ${least}` : `meets your minimum of ${least}`} tone={least === undefined ? (here ? "neutral" : "warn") : here < least ? "bad" : "good"} />;
             })}
           </div>
           <Grid min={340}>
             <Card title="Team members" actions={shifts.data?.source === "synthetic" && <Kind kind="synthetic" />}>
+              {mark.error && <Notice tone="bad">{mark.error}</Notice>}
               <DataTable rows={[...all].sort((a, b) => b.available - a.available)} rowKey={(r) => r.id} pageSize={8} caption="Team members" search={(r) => `${r.name} ${r.role}`} empty="No team is recorded. Add it under Restaurant Data." columns={[
                 { key: "name", label: "Name" }, { key: "role", label: "Role", render: (r) => words(r.role) }, { key: "available", label: "Now", render: (r) => <Badge tone={r.available ? "good" : "neutral"}>{r.available ? "Available" : "Not available"}</Badge> },
+                { key: "actions", label: "Change", value: () => "", render: (r) => <Button variant="ghost" disabled={mark.busy} aria-label={`Mark ${r.name} as ${r.available ? "not available" : "available"}`} onClick={() => void mark.go(r)}>{r.available ? "Mark away" : "Mark available"}</Button> },
               ]} />
+              <p className="muted" style={{ marginBottom: 0 }}>Change this when someone arrives, leaves or calls in sick. Alerts, plans and simulations use it straight away.</p>
             </Card>
             <Card title="Today's and coming shifts">
               <Async res={shifts}>{(r) => {
