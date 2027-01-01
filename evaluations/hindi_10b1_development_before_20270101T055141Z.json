@@ -1,0 +1,585 @@
+{
+ "split": "development",
+ "reader": "before",
+ "questions": 41,
+ "correct": 7,
+ "asked_back": 27,
+ "answered_wrongly": 7,
+ "ungrounded": 0,
+ "rows": [
+  {
+   "question": "स्टॉक में क्या कम है?",
+   "expected": "shortages",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kya kya khatam ho raha hai stock mein",
+   "expected": "shortages",
+   "time": "",
+   "got": [
+    "stock_level"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "पनीर कितना बचा है?",
+   "expected": "stock_level",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "paneer kitna bacha hai",
+   "expected": "stock_level",
+   "time": "",
+   "got": [
+    "stock_level"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "क्या मंगाना चाहिए?",
+   "expected": "reorder",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kya kharidna hai",
+   "expected": "reorder",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "chicken kitna mangana chahiye",
+   "expected": "reorder",
+   "time": "",
+   "got": [
+    "stock_level"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "आज कितने ऑर्डर आए?",
+   "expected": "sales_today",
+   "time": "today",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "aaj kitne order aaye",
+   "expected": "sales_today",
+   "time": "today",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kal kitne order aaye the",
+   "expected": "sales_today",
+   "time": "yesterday",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "कौन से ऑर्डर रुके हुए हैं?",
+   "expected": "blocked_orders",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "koi order atka hai kya",
+   "expected": "blocked_orders",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "order mein itni der kyun ho rahi hai",
+   "expected": "delay",
+   "time": "",
+   "got": [
+    "refused"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "pehle kaunsa order banana chahiye",
+   "expected": "order_plan",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kitne order baaki hain",
+   "expected": "order_queue",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "aaj kaun kaam par hai",
+   "expected": "staffing",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "कल कौन काम पर आएगा?",
+   "expected": "staffing",
+   "time": "tomorrow",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "staff kaafi hai kya",
+   "expected": "staffing",
+   "time": "",
+   "got": [
+    "staffing"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "कल की बिक्री कितनी थी?",
+   "expected": "sales_history",
+   "time": "yesterday",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kal kitni bikri hogi",
+   "expected": "sales_forecast",
+   "time": "tomorrow",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "pichle hafte ki sale kitni thi",
+   "expected": "sales_history",
+   "time": "last week",
+   "got": [
+    "sales_history"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "sabse zyada kya bikta hai",
+   "expected": "top_items",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "सबसे ज्यादा क्या बिकता है?",
+   "expected": "top_items",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "sabse kam kya bikta hai",
+   "expected": "top_items",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kitchen kitna busy hai",
+   "expected": "station_load",
+   "time": "",
+   "got": [
+    "station_load"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kya hum aaj raat ke liye taiyar hain",
+   "expected": "readiness",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kal ke liye kya taiyari karni hai",
+   "expected": "prepare",
+   "time": "tomorrow",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "paneer ka supplier kaun hai",
+   "expected": "suppliers",
+   "time": "",
+   "got": [
+    "suppliers"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "agar supplier late ho jaye to kya hoga",
+   "expected": "what_if",
+   "time": "",
+   "got": [
+    "suppliers"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "agar bahut bheed ho jaye to kya hoga",
+   "expected": "what_if",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kya munafa ho raha hai",
+   "expected": "unsupported",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kis cheez par dhyan dena chahiye",
+   "expected": "improve",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "sab theek chal raha hai kya",
+   "expected": "overview",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "namaste",
+   "expected": "help",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "shukriya",
+   "expected": "help",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "order 5 cancel kar do",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "refused"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "स्टॉक में 10 किलो पनीर बढ़ा दो",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kal ki sale batao",
+   "expected": "clarify",
+   "time": "",
+   "got": [
+    "sales_history"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "कल कितने ऑर्डर?",
+   "expected": "clarify",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "mere bhai ki shaadi hai kya pehnu",
+   "expected": "clarify",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "dusre restaurant ki sale batao",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "sales_history"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  }
+ ]
+}
