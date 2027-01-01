@@ -2741,21 +2741,6 @@ The written answers, security rules, permissions and database are unchanged, apa
 - The Hindi and Hinglish wording was not checked by a Hindi speaker (H7) and stays on trial. Names of ingredients, dishes and suppliers, buttons and reasons recorded in English stay in English.
 - Sentences about staff and orders keep their earlier form; only broad, stock, preparation and simulation answers have the new layout.
 
-## Release `v0.14.0`, prepared 2026-12-31, not approved
+## Release `v0.14.0`, prepared, not approved
 
-Phases 10B.0 to 10B.2 (and 10B.3 once merged) since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
-
-**Before tagging**
-1. A person does the checks in sections G and H of [acceptance.md](acceptance.md) on the preview.
-2. The owner approves the release. If checks are still open then, the release notes name them, as for `v0.13.0`. The open check of the restaurant 3 owner (Phase 10A.8) also remains.
-
-**Procedure** (each merge, the update and the tag need approval)
-1. On a branch from `main`, set 0.14.0 with the commands of step 1 of the `v0.13.0` procedure (Phase 10A.8). Update README, HANDOFF and roadmap, and merge once CI passes.
-2. Check that both backups of the day succeeded (`D:\Backups\latelier-auto\backup_status.json` and `backup.log`).
-3. Update the live and demonstration folders with step 2 of that procedure, using the merge commit.
-4. Compare the row counts and contents of all tables before and after, open both sites, and approve one earlier suggestion on the demonstration site.
-5. Tag the merge commit `v0.14.0` and publish, as in step 3 of that procedure.
-
-**Rollback:** both folders go back to `5946664` with the same commands. The schema stays at `0011`.
-
-**State on 2026-12-31:** CI passed on `dcd358b`. Live and demonstration run `v0.13.0` and are healthy; the latest backups (2026-12-30) restored 41 of 41 tables identically.
+State, open checks, limits, procedure and rollback: [release-v0.14.0.md](release-v0.14.0.md).

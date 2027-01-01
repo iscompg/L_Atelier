@@ -94,7 +94,7 @@ Write "as expected" or what differed beside each number.
 
 | No. | Who | Do | Expected | Status |
 |---|---|---|---|---|
-| G1 | Owner | Ask L'Atelier: ask three questions of your own | Each first sentence answers the question, and the figures match the pages | **reviewed by the owner, improvements requested, not fully passed** (2027-01-02). The corrections are in [phases.md](phases.md#phase-10b3-corrections-from-the-first-acceptance-review-2027-01-02); to be checked again |
+| G1 | Owner | Ask L'Atelier: ask three questions of your own | Each first sentence answers the question, and the figures match the pages | **reviewed by the owner, improvements requested, not fully passed** (2027-01-02). The corrections are in [phases.md](phases.md#phase-10b3-corrections-from-the-first-acceptance-review-2027-01-02); the owner accepted them as implemented; the check itself is still to be repeated |
 | G2 | Owner | Note the amount to order for one ingredient on Inventory, in Smart Planning ("Manage low stock") and in the answer to "What should I reorder?" | The same amount three times | **pending** |
 | G3 | Owner | Try a Scenario: "Fewer customers than usual", no new orders | The result is marked as simulated, and no order or stock figure has changed afterwards | **pending** |
 | G4 | Waiter, on a phone | Take an order for two dishes. Place a second one and cancel it with a reason | Both are listed correctly, without sideways scrolling | **pending** |
