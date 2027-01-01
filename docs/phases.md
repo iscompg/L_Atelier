@@ -2710,7 +2710,38 @@ On throwaway data in a real browser: registration and invitations (administrator
 - The uncommitted design work in the `design-toolkit` folder (third-party component libraries) was preserved and not merged: it adds dependencies and needs its own decision.
 - The limits of Phase 10B.1 still hold: the capacity check is a simulation, and shifts cannot be entered.
 
-### Release `v0.14.0`, prepared 2026-12-31, not approved
+## Phase 10B.3: corrections from the first acceptance review, 2027-01-02
+
+The owner reviewed the answers of Ask L'Atelier by hand (check G1) and asked for improvements. G1 counts as reviewed, **not passed**; every other check in sections G and H is still pending. Same branch and pull request as Phase 10B.2: not merged, not released, and not on the live or demonstration site.
+
+| Asked for | Changed |
+|---|---|
+| Short summary, ranked issues and cards for broad questions | "How is my restaurant performing?" was not understood without the language model. It now gives one or two sentences, up to six cards and a ranked list, each item with what would help |
+| No repeated recommendations | "What you could do" appears only for a suggestion that the answer does not contain already |
+| Compact tables for stock and purchases | One table with what is left, the level to keep, the amount to order, the supplier and the earliest arrival |
+| Tonight is not tomorrow | Questions about today or tonight first say whether stock covers the open orders, then what to order for later. Arrival comes from the recorded lead time; without one it says "Not recorded". Smart Planning for tonight says the same |
+| Wrong "Plan tomorrow's preparation" | The button follows the day asked about: tonight, tomorrow or the weekend, and none for other days |
+| Hindi and Hinglish answered in kind | The whole layout, the notes and the follow-up questions are in the language of the question; the English text is folded. "Aaj raat ke liye" is no longer lost. When something is not in the records, the English sentence stays visible, because it names what is missing |
+| Simulations | Compared with an ordinary period in bars and figures, then what it means and what would help. The ordinary period is named as an assumption |
+| Evidence kept, plain status words | Full text, sources, figures and steps are all still there, folded. "Partly answered" became "Some information is missing"; each missing record is explained in a sentence |
+| Nothing invented | The layout is built from the same facts as the text, never by a model. If one figure is not in the evidence, the layout is dropped and the plain answer shown. Missing sales, shifts and forecasts are named as missing |
+
+The written answers, security rules, permissions and database are unchanged, apart from the sentences about tonight and the new lead times. Files: `app/llm/present.py`, `frontend/src/components/answer.tsx`, `tests/test_answer_layout.py`.
+
+| Check | Result |
+|---|---|
+| Backend tests | whole suite once (1 of 740 failed, corrected), then all assistant, Hindi, goal and layout tests again; 23 are new. The final version runs in CI |
+| Frontend tests, types, lint | 84 passed (9 new); clean |
+| Browser suite | 82 passed, 1 of them new: four answers at desktop and phone size |
+| Everyday questions in English, two sets (67) | 67 correct, every figure in the evidence |
+| Hindi sets, 41 / 30 / 25 / 60 | 41 / 30 / 24 / 60, as before |
+
+**Limits**
+- The "tonight" need counts open orders only. Bookings and expected guests are not recorded, and the answer says so.
+- The Hindi and Hinglish wording was not checked by a Hindi speaker (H7) and stays on trial. Names of ingredients, dishes and suppliers, buttons and reasons recorded in English stay in English.
+- Sentences about staff and orders keep their earlier form; only broad, stock, preparation and simulation answers have the new layout.
+
+## Release `v0.14.0`, prepared 2026-12-31, not approved
 
 Phases 10B.0 to 10B.1 (and 10B.2 once merged) since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
 

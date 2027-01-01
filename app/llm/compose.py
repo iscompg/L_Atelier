@@ -238,7 +238,28 @@ def reorder(ask, v):
         head = ("Below the reorder level, an ingredient can run out before the next delivery arrives, and dishes that need it "
                 "would have to come off the menu. " + head)
     shared = f"\nAll from {sources[0].values['supplier']}, which delivers in {sources[0].values['lead']}." if same else ""
+    if now := for_today(ask, v, low):
+        head = f"{now}\n\n{head}"
     return head + "\n" + bullets(lines) + shared + "\n\nThese amounts cover open orders and restore the reorder levels; they do not allow for new orders."
+
+
+def for_today(ask, v, buy):
+    """For a question about today or tonight: what open orders need now, and that a delivery with a lead time comes later. Empty for any other day."""
+    if not ask.when or ask.when.direction != "now":
+        return ""
+    now = "tonight" if re.search(r"\b(?:tonight|evening|dinner)\b", ask.text, re.I) else "today"
+    needs = [f for f in v.all("stock_need", ask.records.ingredients)]
+    if short := [f.subject for f in needs if f.values["short"]]:
+        text = f"For {now}, you don't have enough {join(short)} for the open orders."
+    else:
+        text = f"For {now}, stock covers what open orders need." if needs else f"For {now}, no open order needs stock."
+    late = {}
+    for f in buy:
+        if (s := v.one("supplier", [f.subject])) and s.values["days"]:
+            late.setdefault((s.values["days"], s.values["lead"]), []).append(f.subject)
+    for (days, lead), names in sorted(late.items()):
+        text += f" {join(names)} ordered now {'arrives' if len(names) == 1 else 'arrive'} {'tomorrow' if days == 1 else 'in ' + lead} at the earliest, not {now}."
+    return text
 
 
 def suppliers(ask, v):
@@ -572,8 +593,9 @@ def prepare(ask, v):
         return ""
     target, low, lines = ask.when, v.low(), []
     label = f"{target.label}{f' ({day(target.start)})' if target.start and target.start == target.end and target.label in ('tomorrow', 'today', 'the day after tomorrow') or target.label.endswith('day') and target.start else ''}" if target else "the next service"
+    now = for_today(ask, v, v.buy())
     if buy := v.buy():
-        lines.append("**Buy first**: " + join(f"{amount(f)} of {f.subject}" for f in buy) + ". That covers open orders and restores the reorder level.")
+        lines.append(f"**{'Order for the coming days' if now else 'Buy first'}**: " + join(f"{amount(f)} of {f.subject}" for f in buy) + ". That covers open orders and restores the reorder level.")
     if dishes := v.all("portions"):
         lines.append("**Stock covers**: " + join(f"{num(f.values['portions'])} {f.subject}" for f in dishes) + ". Each dish is counted on its own, so shared ingredients run out sooner.")
     if v.one("orders") and (v.one("orders").values["pending"] or v.one("orders").values["preparing"]):
@@ -591,7 +613,7 @@ def prepare(ask, v):
         lines.append("**Team**: " + join(f"{num(f.values['available'])} of {count(f.values['total'], f.subject)}" for f in roles) + " are marked available now"
                      + (f"; no shift is recorded for {span(target.start, target.end)}." if target and target.start and v.one("no_shift") else "."))
     head = f"For {label}, start with stock: {join(f.subject for f in low)} {'is' if len(low) == 1 else 'are'} low." if low else f"For {label}, start with stock: open orders would take {join(f.subject for f in buy)} below the reorder level." if buy else f"For {label}, stock is in good shape: nothing is below its reorder level."
-    return head + "\n" + bullets(lines)
+    return (f"{now}\n\n" if now else "") + head + "\n" + bullets(lines)
 
 
 # Sales

@@ -323,7 +323,8 @@ def translate(text, names=(), stations=()):
     if has("bheed") and (has("hoga", "aayega", "rahega", "rahegi") or has("kitna")) and when in ("tomorrow", "this weekend", "next week", "today"):
         return f"How busy will {when} be?", False
     if has("mangana", "kharidna", "mangwa") or has("lena", "lana", "dena") and has("chahiye", "kya", "kitna"):
-        return f"How much {thing} should we order?" if thing else "How much should we order?" if "kitna" in s else "What should I reorder?", False
+        night = " for tonight" if has("raat", "shaam") and when == "today" else " for today" if when == "today" and has("liye") else ""
+        return (f"How much {thing} should we order" if thing else "How much should we order" if "kitna" in s else "What should I reorder") + night + "?", False
     if has("waiter", "chef", "staff", "log", "manager", "shift") or re.search(r"\b(?:kaun|koi)\b.*\b(?:kaam|duty|aaya|aayega|available|free|present|chutti|hazir|maujood|bimar|gaayab)\b", line):
         if settle:
             return None, True
@@ -381,6 +382,26 @@ def joined(items, hi):
 REASON = {"insufficient_stock": ("{} काफ़ी नहीं है", "{} kaafi nahi hai"), "station_full": ("{} भरा हुआ है", "{} bhara hua hai")}
 
 
+# Follow-up questions in the language of the conversation: each reads back as the English one.
+FOLLOW_UPS = {
+    "What should I reorder first?": ("क्या मंगाना चाहिए?", "Kya mangana chahiye?"), "Are any orders blocked?": ("कौन से ऑर्डर रुके हैं?", "Kaunse order ruke hain?"),
+    "What if we have a rush?": ("अगर अचानक भीड़ हो जाए तो?", "Agar achanak bheed ho jaye to?"), "Which orders should we start first?": ("पहले कौन सा ऑर्डर बनाना है?", "Pehle kaunsa order banana hai?"),
+    "What are we running out of?": ("कौन सा सामान कम है?", "Kaunsa saman kam hai?"), "Do we have enough staff?": ("क्या स्टाफ़ काफ़ी है?", "Kya staff kaafi hai?"),
+    "Are we ready for tonight?": ("क्या आज रात के लिए सब तैयार है?", "Kya aaj raat ke liye sab taiyar hai?"), "Can the kitchen take more orders?": ("किचन कितना व्यस्त है?", "Kitchen kitna busy hai?"),
+    "What are our best sellers?": ("सबसे ज़्यादा क्या बिकता है?", "Sabse zyada kya bikta hai?"), "Are we ready for tomorrow?": ("क्या आने वाले कल के लिए सब तैयार है?", "Kya aane wale kal ke liye sab taiyar hai?"),
+    "What needs my attention right now?": ("अभी किस चीज़ पर ध्यान देना है?", "Abhi kis cheez par dhyan dena hai?"), "Which ingredients are running low?": ("कौन सा सामान कम है?", "Kaunsa saman kam hai?"),
+    "What if we have fewer customers?": ("अगर ग्राहक कम हों तो?", "Agar customer kam ho to?"), "What sales can we expect this week?": ("अगले हफ़्ते कितनी बिक्री होगी?", "Agle hafte kitni bikri hogi?"),
+    "Which month was strongest?": ("पिछले महीने कितनी बिक्री हुई?", "Pichle mahine kitni bikri hui?"),
+}
+
+
+def follow_up(text, lang):
+    """A suggested question in the language of the conversation; an unlisted one stays as it is."""
+    if m := re.fullmatch(r"Who supplies (.+)\?", text):
+        return f"{m[1]} कौन देता है?" if lang == "hi" else f"{m[1]} kaun deta hai?"
+    return FOLLOW_UPS[text][0 if lang == "hi" else 1] if text in FOLLOW_UPS else text
+
+
 ROLES = {"waiter": "वेटर", "chef": "शेफ", "manager": "मैनेजर"}
 
 
@@ -403,6 +424,9 @@ def speak(lang, asks, facts, completion, english):
         say(*{"Hello": ("नमस्ते! ऑर्डर, सामान, किचन, टीम या बिक्री के बारे में पूछें।", "Namaste! Order, saman, kitchen, team ya bikri ke baare mein poochhein."),
               "Thank you": ("आपका स्वागत है। और कुछ पूछना हो तो बताइए।", "Aapka swagat hai. Aur kuch poochhna ho to bataiye.")}[english])
         return out[0]
+    if any(a.topic == "unsupported" and re.search(r"allerg|gluten|vegan", a.text, re.I) for a in asks):
+        say("एलर्जी की जानकारी यहाँ दर्ज नहीं है। **हर चीज़ किचन से पूछें, और पक्का न हो तो डिश न परोसें।**", "Allergy ki jaankari yahan darj nahi hai. **Har cheez kitchen se poochhein, aur pakka na ho to dish na parosein.**")
+        return out[0]
     if completion not in ("complete", "partial"):
         say("इसका जवाब आपके रिकॉर्ड में नहीं मिला। नीचे अंग्रेज़ी में लिखा है कि क्या नहीं है।", "Iska jawab aapke record mein nahi mila. Neeche English mein likha hai ki kya nahi hai.")
         return out[0]
@@ -418,8 +442,8 @@ def speak(lang, asks, facts, completion, english):
         if not rows and not names:
             say("कोई भी सामान तय मात्रा से कम नहीं है।", "Koi bhi saman tay matra se kam nahi hai.")
         if "reorder" in topics:
-            for f in v.buy(names)[:3]:
-                say(f"{f.subject} मंगाएँ: {num(f.values['order'])} {f.values['unit']}।", f"{f.subject} mangaiye: {num(f.values['order'])} {f.values['unit']}.")
+            if buy := [f.subject for f in v.buy(names)[:5]]:  # the amounts are worked out, not recorded, so they stand in the table
+                say(f"{joined(buy, hi)} मंगाएँ।", f"{joined(buy, hi)} mangaiye.")
     if topics & {"order_queue", "blocked_orders", "order_plan"} | broad and (o := v.one("orders")):
         p = o.values
         if "order_queue" in topics or not v.all("blocked"):
@@ -459,6 +483,18 @@ def speak(lang, asks, facts, completion, english):
             say("इसका अनुमान लगाने के लिए बिक्री के रिकॉर्ड काफ़ी नहीं हैं।", "Iska anumaan lagane ke liye bikri ke record kaafi nahi hain.")
     if "station_load" in topics and (f := v.one("slots")):
         say(f"किचन में {num(f.values['total'])} में से {num(f.values['free'])} जगह खाली हैं।", f"Kitchen mein {num(f.values['total'])} mein se {num(f.values['free'])} jagah khali hain.")
+    if "waste" in topics:
+        for f in v.all("waste")[:3]:
+            say(f"पिछले {num(f.values['days'])} दिनों में {num(f.values['quantity'])} {f.values['unit']} {f.subject} फेंका गया।", f"Pichle {num(f.values['days'])} dinon mein {num(f.values['quantity'])} {f.values['unit']} {f.subject} phenka gaya.")
+        if f := v.one("no_waste"):
+            say(f"पिछले {num(f.values['days'])} दिनों में कोई बर्बादी दर्ज नहीं हुई। जो फेंका जाए उसे Inventory पेज पर लिखें, तब वजह दिखेगी।", f"Pichle {num(f.values['days'])} dinon mein koi barbadi darj nahi hui. Jo phenka jaye use Inventory page par likhein, tab wajah dikhegi.")
+    dishes = [n for a in asks for n in a.records.dishes]
+    if "recipes" in topics and dishes:
+        for f in v.all("recipe", dishes)[:3]:
+            say(f"{f.subject} की एक प्लेट में लगता है: {f.values['uses'].replace(' and ', ' और ')}।", f"{f.subject} ki ek plate mein lagta hai: {f.values['uses'].replace(' and ', ' aur ')}.")
+    if "recipes" in topics:
+        for f in v.all("portions", dishes)[:4]:
+            say(f"{f.subject}: अभी {num(f.values['portions'])} प्लेट बन सकती हैं; सबसे पहले {f.values['limit']} ख़त्म होगा।", f"{f.subject}: abhi {num(f.values['portions'])} plate ban sakti hain; sabse pehle {f.values['limit']} khatam hoga.")
     if "suppliers" in topics:
         for f in v.all("supplier", names)[:3]:
             say(f"{f.subject}: {f.values['supplier']} से आता है।", f"{f.subject}: {f.values['supplier']} se aata hai.")

@@ -91,7 +91,7 @@ describe("answers", () => {
         facts: [{ kind: "forecast_units", subject: "Paneer", values: { units: 4 }, evidence: 0 }], recommendations: [{ action: "Reorder paneer.", evidence_index: 0 }],
         parts: [{ text: "stock", topic: "inventory", when: null, status: "partial", missing: ["supplier lead time"] }],
         participants: [{ agent: "inventory", status: "complete", tasks: ["stock"], tools: ["stock_report"], evidence: [0], elapsed_ms: 30 }],
-        evidence: [{ source: "inventory", detail: "Paneer 1 kg, reorder at 2 kg", citation: null }], approved_context: [], conflicts: [], revisions: [], checks: [], limitations: [],
+        evidence: [{ source: "inventory", detail: "Paneer 1 kg, reorder at 2 kg", citation: null }], approved_context: [], conflicts: [], revisions: [], checks: [], limitations: [], layout: null, notes: ["Not in your records: supplier lead time."],
         agent_trace: [{ node: "inventory", outcome: "complete", tool: "stock_report", elapsed_ms: 30 }],
       }];
       return [404, { detail: "Not found" }];
@@ -102,12 +102,12 @@ describe("answers", () => {
     const order = [...reply.querySelectorAll("p, h3, summary")].map((e) => e.textContent ?? "");
     const at = (t: string) => order.findIndex((x) => x.includes(t));
     expect(at("Paneer is below")).toBeLessThan(at("What you could do"));
-    const sure = within(reply).getByLabelText("How sure this is");
+    const sure = within(reply).getByLabelText("Please note");
     const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(after(within(reply).getByText("What you could do"), sure)).toBe(true);
-    expect(after(sure, within(reply).getByText(/Sources and evidence/))).toBe(true);
-    expect(at("Sources and evidence")).toBeLessThan(at("How we found your answer"));
-    expect(within(reply).getByText("Not in the records: supplier lead time")).toBeTruthy();
+    expect(after(sure, within(reply).getByText(/Where this comes from/))).toBe(true);
+    expect(at("Where this comes from")).toBeLessThan(at("How we found your answer"));
+    expect(within(reply).getByText("Not in your records: supplier lead time.")).toBeTruthy();
     const advanced = reply.querySelector("details.advanced") as HTMLDetailsElement;
     expect(advanced.open).toBe(false);
     expect(within(advanced).getByText(/Inventory · Done/)).toBeTruthy();

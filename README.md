@@ -329,6 +329,7 @@ HANDOFF.md      Current state, rules and known issues for developers
 | 10B.0.2 | New look and movement, finder, spoken answers, labelled AI advice | Merged into `main`; not released or installed |
 | 10B.1 | Everyday work: files with templates and clear corrections, service pages, plans by urgency, capacity check, Hindi on trial | Merged into `main`; not released |
 | 10B.2 | Product quality: every page reviewed for six roles, direct answers, better Hindi (still on trial), accessibility | On a branch; not merged or released |
+| 10B.3 | Corrections from the first acceptance review: answers as summary, ranked issues, tables and comparisons; tonight told apart from tomorrow's deliveries | On the same branch; acceptance still open |
 | Later | Public deployment. Multi-agent RL is not recommended with the data available | Not started |
 
 More detail is in [docs/roadmap.md](docs/roadmap.md).
