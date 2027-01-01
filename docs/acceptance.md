@@ -84,35 +84,36 @@ Steps marked **(demo only)** change records. Do not do them on the live site.
 2. Check the menu. Expected: only **Platform Administration** and **Account & Access**. Register nothing.
 3. Sign out and press Back, as in step 8 of section A.
 
-## G. Phases 10B.0 to 10B.0.2 on their preview (not live, not the demonstration)
+## G and H. Phases 10B.0 to 10B.2 on their preview (not live, not the demonstration)
 
-Preview: http://127.0.0.1:5190, with invented data and its own accounts. Sections A to F stay as they are and still apply to the live and demonstration sites.
+Preview: **http://127.0.0.1:5191**, on this computer, with invented data and its own accounts. It holds everything since `v0.13.0`, so each check is done once, here. Allow about 45 minutes. **No person has done any of these checks yet.** The automatic checks are in [phases.md](phases.md).
 
-| Check | Status |
-|---|---|
-| Browser suite: six roles, both themes, 360 to 1920 px | passed automatically, 2026-12-25 (10B.0.1) and 2026-12-31 (10B.0.2) |
-| Owner: ask three questions of your own. Are the answers right and clear? | person **pending** |
-| Owner or manager: make a plan for tonight, and try "Fewer customers than usual" with no new orders | person **pending** |
-| Kitchen, on a tablet or phone: start and complete an order | person **pending** |
-| Waiter, on a phone: take an order and cancel it | person **pending** |
-| Owner: compare the amounts to order on Inventory, in Smart Planning ("Manage low stock") and in the answer to "What should I reorder?". Are they the same? | person **pending** (automatic: passed) |
-| Owner: add a small file under Restaurant Data | person **pending** |
+Write "as expected" or what differed beside each number.
 
-## H. Phase 10B.1 on its preview (not live, not the demonstration)
+**G. Everyday use**
 
-Preview: http://127.0.0.1:5191, with invented data and the accounts of the 5190 preview. None of these checks has been done by a person yet.
+| No. | Who | Do | Expected | Status |
+|---|---|---|---|---|
+| G1 | Owner | Ask L'Atelier: ask three questions of your own | Each first sentence answers the question, and the figures match the pages | **pending** |
+| G2 | Owner | Note the amount to order for one ingredient on Inventory, in Smart Planning ("Manage low stock") and in the answer to "What should I reorder?" | The same amount three times | **pending** |
+| G3 | Owner | Try a Scenario: "Fewer customers than usual", no new orders | The result is marked as simulated, and no order or stock figure has changed afterwards | **pending** |
+| G4 | Waiter, on a phone | Take an order for two dishes. Place a second one and cancel it with a reason | Both are listed correctly, without sideways scrolling | **pending** |
+| G5 | Kitchen, on a tablet or phone | Start the order of G4 and complete it | It moves from "Waiting to start" to "Being prepared", then disappears | **pending** |
+| G6 | Waiter, on a phone | Stay on Orders while G5 is done | "Just finished by the kitchen" names the order within about 20 seconds | **pending** |
 
-| Check | Status |
-|---|---|
-| Browser suite: six roles, both themes, 360 to 1920 px | passed automatically, 2027-01-01 |
-| Owner: download the filled example for Menu, change a price to a word, and add it. Is it clear what to correct? | person **pending** |
-| Owner: "How many orders can we handle?" Does the answer fit your experience of a busy evening? | person **pending** |
-| Owner or manager: make a plan for tonight. Are the steps under "Do now" really the urgent ones? | person **pending** |
-| Manager: mark someone away and back. Do Overview and Alerts follow? | person **pending** |
-| Kitchen, on a tablet: work one service with your own station chosen | person **pending** |
-| Waiter, on a phone: notice a finished order without asking the kitchen | person **pending** |
-| A Hindi speaker: ask ten questions of your own. Is the line "Understood as" right? | person **pending** |
-| Screen reader (NVDA or VoiceOver): add a file, and run the capacity check | person **pending** |
+**H. Setting up, planning and Hindi**
+
+| No. | Who | Do | Expected | Status |
+|---|---|---|---|---|
+| H1 | Owner | Restaurant Data, Add data, Menu: choose a file with one new dish (a dish number not yet on the menu) whose price is a word, and check the file | The problem stands beside its row and says what to write. Nothing is saved | **pending** |
+| H2 | Owner | Correct that price, check again and save | The new dish is on Menu with the right price | **pending** |
+| H3 | Owner | Restaurant Simulator: "Find our limit" | The limit fits your experience of a busy evening, or you note how far it is off | **pending** |
+| H4 | Owner or manager | Smart Planning: plan tonight's service | The steps under "Do now" are the ones you would do first | **pending** |
+| H5 | Manager | Team: mark someone away, look at Overview, mark them back | "Team available" follows both times | **pending** |
+| H6 | Kitchen | Kitchen: choose one station | Only that station's orders are shown. "Start next" is never an order from an earlier day | **pending** |
+| H7 | A Hindi speaker | Ask ten questions of your own in Hindi or Hinglish, two of them follow-ups ("aur chicken?") | "Understood as" is right. Note every question where it is not, word for word | **pending** |
+| H8 | A screen reader user (NVDA or VoiceOver) | Sign in, take an order, read the access list under Account & Access | Everything can be reached and has a name | **pending** |
+| H9 | Administrator, and a person without a restaurant | Sign in with each account | The administrator sees only Platform Administration and Account & Access; the other person sees only Request a Restaurant and Account & Access | **pending** |
 
 ## Reporting
 

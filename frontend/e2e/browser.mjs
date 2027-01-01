@@ -992,10 +992,13 @@ await check("10B.1 a file with mistakes: each problem stands beside its row; the
   return `${row} → saved as ${saved} paise`;
 });
 await check("10B.1 Overview: a day of the week can be chosen; its orders are told in words", async () => {
+  // A week without any order shows one sentence instead of seven empty columns, so this check places one.
+  const placed = await js(`fetch('/api/orders', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Latelier-CSRF': '1' }, body: JSON.stringify({ items: [{ menu_id: 4, quantity: 1 }] }) }).then(async (r) => r.status + ' ' + (r.ok ? '' : await r.text()))`);
+  if (!/^20/.test(placed)) throw new Error("no order placed: " + placed);
   await page.go("/overview");
   await page.waitText("Choose a day to see how it went");
   await js(`[...document.querySelectorAll('.column-pick')].at(-1).click()`);
-  await page.waitText("Today: (no orders|\\d+ orders?)");
+  await page.waitText("Today: \\d+ orders?");
   await js(`void document.querySelector('.columns').scrollIntoView({ block: 'center' })`); await sleep(700);
   await page.shot("10b1-overview");
   return (await page.text()).match(/Today: [^\n]+/)?.[0];
@@ -1089,6 +1092,39 @@ await check("10B.1 Ask L'Atelier: a Hindi and a Hinglish question are answered i
   if (!mixed) throw new Error("no Hinglish reply");
   await page.shot("10b1-hindi");
   return `${hindi} / ${mixed}`;
+});
+await check("10B.2 the open page is always named in full in the top bar, and every table column has a name", async () => {
+  const pages = await js(`__t.links().then(() => [...document.querySelectorAll('nav#sidebar a.nav-link')].map((a) => a.getAttribute('href').slice(2)))`), bad = [];
+  for (const id of pages) {
+    await page.go("/" + id);
+    for (let i = 0; i < 60 && (await js(`!!document.querySelector('.loading')`)); i++) await sleep(100);
+    await sleep(150);
+    const r = await js(`(() => { const c = document.querySelector('.crumbs strong'); return { cut: !c || c.scrollWidth > c.clientWidth + 1, unnamed: [...document.querySelectorAll('main th')].filter((t) => !t.textContent.trim()).length }; })()`);
+    if (r.cut || r.unnamed) bad.push(id + JSON.stringify(r));
+  }
+  if (bad.length) throw new Error(bad.join(" | "));
+  return `${pages.length} pages`;
+});
+await check("10B.2 Ask L'Atelier on a phone: the question box is on the first screen and a Hindi follow-up keeps its subject", async () => {
+  await viewport(390, 844, true);
+  try {
+    await page.go("/orders"); await page.go("/assistant");
+    if (await js(`!!document.querySelector('.turn')`)) await page.click("New conversation");
+    await page.waitText("What would you like to know");
+    await sleep(400);
+    const bottom = await js(`document.querySelector('.composer').getBoundingClientRect().bottom`);
+    if (bottom > 844) throw new Error("the question box ends at " + bottom);
+    const ask = async (q) => { await js(`(() => { const el = document.querySelector('#question'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, ${JSON.stringify(q)}); el.dispatchEvent(new Event('input', { bubbles: true })); el.form.requestSubmit(); })()`); };
+    for (const [n, q] of ["chicken kitna bacha hai", "kitna mangwana chahiye"].entries()) {
+      for (let i = 0; i < 100 && (await js(`!!document.querySelector('.ask-btn[aria-busy=true], .ask-btn .spinner')`)); i++) await sleep(100);
+      await ask(q);
+      for (let i = 0; i < 100 && (await js(`document.querySelectorAll('.read-as').length`)) < n + 1; i++) await sleep(200);
+    }
+    const said = await js(`[...document.querySelectorAll('.turn.assistant')].at(-1).textContent`);
+    if (!/Chicken/.test(said) || /\*\*Paneer|Paneer: order/.test(said)) throw new Error(said.slice(0, 300));
+    await page.shot("10b2-phone-follow-up");
+    return "box ends at " + Math.round(bottom);
+  } finally { await viewport(1440, 900); }
 });
 for (const [w, h, mobile] of [[1920, 1080, false], [1440, 900, false], [1024, 768, false], [768, 1024, true], [414, 896, true], [360, 740, true]])
   await check(`10B.1 ${w}px: every owner page, nothing scrolls sideways or is cut off; tap targets on phones`, async () => {

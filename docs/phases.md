@@ -2596,7 +2596,7 @@ Limits before many restaurants use it: one local model answers one request at a 
 
 ## Phase 10B.1: everyday work, 2027-01-01
 
-Branch `phase-10b1-professional-experience`, from `5a3795c` (`main` with pull request #17). **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained, no earlier evaluation rerun for a better figure.
+Branch `phase-10b1-professional-experience`, from `5a3795c` (`main` with pull request #17). Merged into `main` through pull request #18 (`9253465`) on 2027-01-01. **Not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained, no earlier evaluation rerun for a better figure.
 
 | Area | What is new |
 |---|---|
@@ -2654,12 +2654,68 @@ Screenshots (invented data): [docs/screenshots/10b1](screenshots/10b1).
 - Marking someone away changes who counts as present now. Shifts still cannot be entered.
 - Ticks in a plan and kept simulation runs last until you sign out.
 
+## Phase 10B.2: product quality and release readiness, 2027-01-01
+
+Branch `phase-10b2-product-quality`, from `9253465` (`main` with pull request #18, CI passed). **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained.
+
+Every page of all six roles was opened at 1440 px (light) and 390 px (dark), photographed, and checked with axe-core for accessibility. Only real problems were changed; the design stays as it is.
+
+| Found | Changed |
+|---|---|
+| The top bar cut off the name of the open page behind a long restaurant name | The open page is always named in full |
+| Two question lists on Ask L'Atelier repeated each other and pushed the question box off a phone's first screen | One list, by area; the question box is on the first screen |
+| Kitchen and Ask L'Atelier suggested starting an order left open for weeks | An order open for more than a day is never "next". The answer asks whether it is still needed |
+| Answers repeated their own list, and some did not start with the answer | The opening gives the point, the list the figures: 42 to 148 words where it was 48 to 177 for the same questions. "Are any orders blocked?" starts with yes or no |
+| Columns of buttons had no name for screen readers, and the phone's top bar was outside every landmark | Both corrected; axe reports nothing on any page checked |
+| On phones: squeezed rows in Restaurant Data, stacked buttons in tables, an empty week chart | Text under its button, buttons side by side, one sentence instead of an empty chart |
+| Inventory and Kitchen Order Planning showed the same information twice, or long explanations before the first result | Folded, one click away |
+| "Service staff" on one page, "Waiter" on the next. Empty pages that only said "none" | "Waiter" everywhere. Empty pages say what belongs there |
+
+### Hindi and Hinglish
+
+The 15 questions that the first runs of Phase 10B.1 missed had four causes: Hindi not recognised as Hindi (then the English rules guessed), missing words and spellings, missing command verbs, and no follow-ups. Words are now also compared by sound, so "mangvaana", "mangwana" and "मंगवाना" are one word, and dish names are recognised in Devanagari. "Aur chicken?", "kyun?" and "kitna mangwana chahiye?" continue the conversation.
+
+| Question set | Before | First run with the new rules | After corrections |
+|---|---:|---:|---:|
+| New held-out, 60 (5 of them follow-ups) | 37 (15 asked back, 8 wrong subject or time) | **57** (0 asked back, 3 wrong) | 60 |
+| Tuning set, 62 | not measured | 61 (onion is not stocked in the demo restaurant, and the answer says so) | 61 |
+| Phase 10B.1 sets, 41 / 30 / 25 | 41 / 30 / 24 | 41 / 30 / 24 | 41 / 30 / 24 |
+
+- **The 57 is flattering.** The set was fixed and committed before any rule changed, and its misses were not looked at until the rules were finished. But the same assistant wrote the questions and the rules, in one session, and knew the questions. Read it as "clearly better than before", not as 95% for real users.
+- The local language model was asked to write an independent set. Its Hindi was mostly not Hindi, so the set was thrown away and nothing was scored.
+- The three misses: "last month" and "next week" in English words inside Hindi, and "kar dena" as a command (answered with the stock level; nothing was changed). All three are corrected.
+- **Hindi therefore stays on trial**, and the page says so. What is missing is a Hindi speaker in a restaurant: section H of [acceptance.md](acceptance.md).
+
+The Phase 10B.1 results above are unchanged. Files: `app/llm/hindi.py`, `evaluations/hindi_10b2_*.json`.
+
+### Workflows checked for each role
+
+On throwaway data in a real browser: registration and invitations (administrator, owner, a person without a restaurant), file import, orders from waiter to kitchen, stock and deliveries, availability, expected sales, Smart Planning, scenarios, the simulator and the capacity check. Simulated, forecast and recorded figures each carry their own label. Other restaurants' data and pages of other roles are refused by the server, not only hidden.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Backend tests | 740 tests: 732 passed, 8 skipped. The last correction to the Hindi rules was followed by the Hindi and conversation tests, and by the whole suite in CI |
+| Frontend tests, types, lint | 75 passed; clean |
+| Browser suite, four parts on throwaway data | all 81 passed: the earlier 79, and 2 new ones |
+| Accessibility (axe-core 4.14.1, WCAG 2.2 AA and best practice) | no finding on 49 role and page combinations, each at two sizes, on the pages as they open. A tool finds only part of the problems |
+| Everyday questions in English (113) | 113 correct, every figure in the evidence. Not unseen: this shows that nothing broke |
+| Packages (`npm audit`, runtime) | no known vulnerability |
+| By a person | **pending**, sections G and H of [acceptance.md](acceptance.md) |
+
+**Limits**
+- No person has used this version yet. All figures come from invented data.
+- Result pages were checked by the browser suite, not by axe.
+- The uncommitted design work in the `design-toolkit` folder (third-party component libraries) was preserved and not merged: it adds dependencies and needs its own decision.
+- The limits of Phase 10B.1 still hold: the capacity check is a simulation, and shifts cannot be entered.
+
 ### Release `v0.14.0`, prepared 2026-12-31, not approved
 
-Phases 10B.0 and 10B.0.1 since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
+Phases 10B.0 to 10B.1 (and 10B.2 once merged) since `v0.13.0`. No migration, no new dependency, no model retrained. Nothing below has been done yet.
 
 **Before tagging**
-1. A person does the checks in section G of [acceptance.md](acceptance.md) on the preview.
+1. A person does the checks in sections G and H of [acceptance.md](acceptance.md) on the preview.
 2. The owner approves the release. If checks are still open then, the release notes name them, as for `v0.13.0`. The open check of the restaurant 3 owner (Phase 10A.8) also remains.
 
 **Procedure** (each merge, the update and the tag need approval)

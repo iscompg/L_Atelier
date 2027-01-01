@@ -39,7 +39,7 @@ describe("Ask L'Atelier", () => {
     window.location.hash = "/assistant";
     backend(["You need 2 kg of paneer."]);
     render(<App />);
-    expect(await screen.findByText("Suggested for your restaurant")).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "Suggested" })).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(await screen.findByRole("button", { name: "How much paneer should we order?" }));
     expect(await screen.findByText("You need 2 kg of paneer.")).toBeTruthy();
   });
@@ -48,8 +48,9 @@ describe("Ask L'Atelier", () => {
     window.location.hash = "/assistant";
     backend([], null);
     render(<App />);
-    expect(await screen.findByRole("button", { name: "Are any orders blocked?" })).toBeTruthy();
-    expect(screen.queryByText("Suggested for your restaurant")).toBeNull();
+    expect(await screen.findByRole("button", { name: "Which ingredients should we reorder?" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kitchen", pressed: false }));
+    expect(screen.getByRole("button", { name: "Are any orders blocked?" })).toBeTruthy();
   });
 
   it("stops waiting on request, then asks the same question again on Try again", async () => {

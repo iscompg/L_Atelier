@@ -134,7 +134,7 @@ describe("answer length", () => {
     });
     render(<App />);
     fireEvent.change(await screen.findByLabelText("Answer length"), { target: { value: "brief" } });
-    fireEvent.click(await screen.findByRole("button", { name: "How busy is the kitchen?" }));
+    fireEvent.click(await screen.findByRole("button", { name: "What needs attention right now?" }));
     await screen.findByText("Expect about 23 units tomorrow.");
     expect((sent[0] as { detail: string }).detail).toBe("brief");
     expect(screen.queryByText(/off by 11 units/)).toBeNull();

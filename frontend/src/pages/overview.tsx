@@ -97,8 +97,10 @@ export default function Overview() {
         <Async res={orders} label="Loading orders">{(rows) => (
           <>
             <div className="figure"><strong><Count value={earned} format={(n) => paise(n === earned ? earned : Math.round(n / 100) * 100)} /></strong><span>from orders placed and completed today</span></div>
-            <Columns label="Orders placed on each of the last seven days" rows={week7} picked={pickedDay} onPick={(i) => setPickedDay(pickedDay === i ? null : i)} />
-            <p className="day-note" aria-live="polite">{pickedDay === null ? "Choose a day to see how it went." : dayNote(rows, week7[pickedDay])}</p>
+            {week7.some((d) => d.value) ? <>
+              <Columns label="Orders placed on each of the last seven days" rows={week7} picked={pickedDay} onPick={(i) => setPickedDay(pickedDay === i ? null : i)} />
+              <p className="day-note" aria-live="polite">{pickedDay === null ? "Choose a day to see how it went." : dayNote(rows, week7[pickedDay])}</p>
+            </> : <p className="day-note">No orders were placed in the last seven days.</p>}
           </>
         )}</Async>
       </Card>

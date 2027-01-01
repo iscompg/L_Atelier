@@ -87,7 +87,8 @@ Tried and dropped: letting the local 3B model reword the answers. It passed the 
 Ask in Devanagari ("पनीर कितना बचा है?") or in Latin letters ("paneer kitna bacha hai"). The reply starts in the same script. Above it stands how the question was understood, in English: **check that line first**. The details below are in English.
 
 - "Kal" means both yesterday and tomorrow. If the sentence does not settle it, L'Atelier asks.
-- Common questions about stock, orders, team, sales and the kitchen work. In the last test with new questions, 16 of 25 were understood, 6 were asked back and 3 were answered on another subject ([details](phases.md#hindi-and-hinglish-a-trial-not-a-promise)).
+- Common questions about stock, orders, team, sales and the kitchen work. In the last test, 57 of 60 questions were understood on the first try (37 before Phase 10B.2). The questions were written by the same assistant as the rules, so expect less with your own wording ([details](phases.md#hindi-and-hinglish)).
+- Follow-ups work too: "aur chicken?", "kyun?", "kitna mangwana chahiye?".
 
 ## Everyday questions: results
 

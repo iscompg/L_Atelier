@@ -16,7 +16,6 @@ __pycache__/
 # Editors and coding assistants
 .vscode/
 .idea/
-.claude/
 .codex/
 .cursor/
 

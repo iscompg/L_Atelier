@@ -19,7 +19,7 @@ export const day = (value: string | null | undefined) =>
 export const dateTime = (value: string | null | undefined) =>
   !value ? "–" : new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE });
 export const time = (value: string | null | undefined) => (!value ? "–" : new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: ZONE }));
-export const words = (value: string | null | undefined) => (!value ? "–" : (value.charAt(0).toUpperCase() + value.slice(1)).replace(/_/g, " "));
+export const words = (value: string | null | undefined) => (!value ? "–" : value === "service_staff" ? "Waiter" : (value.charAt(0).toUpperCase() + value.slice(1)).replace(/_/g, " "));
 /** How long ago something happened, in the words a kitchen uses: "12 min", "2 h 5 min", "3 days". */
 export function since(value: string | null | undefined, now = Date.now()) {
   const m = value ? Math.floor((now - new Date(value).getTime()) / 60_000) : NaN;

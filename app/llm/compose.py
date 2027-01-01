@@ -394,18 +394,38 @@ def gaps_in_cover(v):
     return [line(f) for f in v.all("minimum") if not f.values["met"]]
 
 
+def to_start(v):
+    """(orders to start now, orders that could start but are so old that someone should check them first), from the startable fact."""
+    values = v.one("startable").values
+    listed = values["orders"].split(", ") if values["count"] else []
+    old = values.get("stale", "").split(", ")
+    return [o for o in listed if o not in old], [o for o in listed if o in old]
+
+
+def orders_named(ids):
+    return f"order{'s' if len(ids) > 1 else ''} {join(ids)}"
+
+
+def still_needed(ids):
+    return f"{upper(orders_named(ids))} could start too, but {'has' if len(ids) == 1 else 'have'} been open for more than a day: check that {'it is' if len(ids) == 1 else 'they are'} still needed." if ids else ""
+
+
 def order_plan(ask, v):
     s, short, held = v.one("startable"), gaps_in_cover(v), waiting(v)
     if not s:
         return "There are no pending orders to start." if v.one("orders") else ""
-    listed = s.values["orders"].split(", ") if s.values["count"] else []
-    orders = f"order{'s' if len(listed) > 1 else ''} {join(listed)}"
-    if not listed:
+    listed, old = to_start(v)
+    orders = orders_named(listed)
+    if not listed and old:
+        head = (f"Arrange cover first: {'; '.join(short)}. Then check" if short else "Check") + f" {orders_named(old)}: open for more than a day. Stock and free slots cover {'it' if len(old) == 1 else 'them'} if still needed."
+    elif not listed:
         head = "No pending order can start with the current stock and free slots."
     elif short:
         head = f"Arrange cover first: {'; '.join(short)}. Stock and free slots would then allow {orders} to start."
     else:
         head = f"Start {orders}{', oldest first' if len(listed) > 1 else ''}. Stock and free slots cover {'them' if len(listed) > 1 else 'it'}."
+    if listed and old:
+        head += " " + still_needed(old)
     return (head + ("\nThese have to wait:\n" + bullets(held) if held else "")
             + "\n\nThis is only a suggestion." + more(" You can review and approve a full plan on the Smart Planning page."))
 
@@ -448,6 +468,8 @@ def staffing(ask, v):
     shifts, none = v.all("shift", ask.records.roles), v.one("no_shift")
     if none and wants_shift(ask):
         last = f"; the last recorded shift ended on {day(none.values['last'])}" if none.values["last"] else ""
+        if ask.when and ask.when.direction == "now":  # who is here comes first; the empty rota explains where that comes from
+            return f"{text} No shift is recorded for {span(none.values['day'], none.values['end'])}{last}."
         return (f"{text} " if re.match(r"(?:Yes|No|I can't)\b", text) else "") + f"No shift is recorded for {span(none.values['day'], none.values['end'])}{last}." + ("" if re.match(r"(?:Yes|No|I can't)\b", text) else f" {upper(text)}")
     if shifts and not none and wants_shift(ask):
         return rostered(shifts) + " Marked available now: " + text
@@ -513,6 +535,8 @@ def improve(ask, v):
     else:
         text = "Nothing in the current records needs fixing: no ingredient is low, no order is blocked and no station is full."
     unknown = setup(v)
+    if re.search(r"\bimprove\b|\bbetter\b", ask.text, re.I):  # a wish to do better reaches past today's problems
+        return text + "\n\nThat is what today's records show. For general ideas, ask for example \"How can I get more regular customers?\""
     return text + ("\n\nNot known:\n" + bullets(unknown) if unknown else "")
 
 
@@ -871,20 +895,29 @@ def speak(asks, facts):
     low = v.low()
     names, short = join(f.subject for f in low), len(low) > 1
     stock = topic in ("shortages", "reorder")
-    problems = [] if stock else [*stuck, *team]  # the order of concerns(), so this never contradicts the ranked list below it
+    full, simple = low and stock, bool(asks[0].detail.get("simple"))
+    if topic == "order_plan" and not simple:  # the order to start is the answer; what waits is in the list below
+        if not v.one("startable"):
+            return None
+        fresh, old = to_start(v)
+        lead = (f"{upper(orders_named(fresh[:1]))} is next" + (", once you have cover: " + join(team) + "." if team else ": stock and a free slot cover it.") if fresh else
+                f"{upper(orders_named(old))} could start, but check first that {'it is' if len(old) == 1 else 'they are'} still needed." if old else "Nothing can start yet.")
+        return lead + (f" {upper(join(stuck[:2]))}." if stuck else "")
+    if topic == "blocked_orders" and not stuck:
+        return None
+    problems = [] if stock else stuck if topic == "blocked_orders" else [*stuck, *team]  # the order of concerns(), so this never contradicts the ranked list below it
     if not problems and not low:
         return None
     out = []
     if problems:
-        opening = {"readiness": "Not quite yet.", "delay": "Here is what is slowing you down:", "order_plan": "Before you start anything new:"}.get(topic, "Here is what I would look at now:")
-        body = join(problems[:4])
-        out.append(f"{opening} {upper(body) if opening.endswith('.') else body}.")
+        opening = {"readiness": "Not quite yet. ", "blocked_orders": "Yes. " if re.match(r"\W*(?:are|is|do|does|have|has|any)\b", asks[0].text, re.I) else ""}.get(topic, "")
+        out.append(f"{opening}{upper(join(problems[:4]))}.")
     if low and topic not in ("delay", "blocked_orders", "order_plan"):
         first = low[0]
         gone = [f.subject for f in low if not f.values["quantity"]]
         where = "You are also running low on" if problems else "You can open, but you are running low on" if topic == "readiness" else "You are running low on"
         out.append(f"{where} {names}{f', and {join(gone)} has run out completely' if len(gone) == 1 else f', and {join(gone)} have run out completely' if gone else ''}." +
-                   (f" {first.subject} is the most pressing: {have(first)} left, when you want at least {num(first.values['level'])} {first.values['unit']}." if short and first.values["quantity"] else ""))
+                   (f" {first.subject} is the most pressing: {have(first)} left, when you want at least {num(first.values['level'])} {first.values['unit']}." if (full or simple) and short and first.values["quantity"] else ""))
     source = v.one("supplier", [low[0].subject]) if low else None
     out_of = next((f.subject for f in low if not f.values["quantity"]), None)
     missing = f"the missing {gaps[0].subject}" if gaps else ""
@@ -900,7 +933,8 @@ def speak(asks, facts):
     elif low and v.buy():
         out.append(f"I would order {v.buy()[0].subject} first" + (f"; {source.values['supplier']} needs {source.values['lead']} to deliver." if source and v.buy()[0].subject == low[0].subject else "."))
     if stale and topic in ("overview", "delay", "improve"):
-        out.append(f"One more thing: order {stale.subject} has been open for {stale.values['long']}. If nobody is waiting for it, close it, so it stops counting.")
+        if topic != "delay" or simple:  # the list for a delay already says it
+            out.append(f"Order {stale.subject} has been open for {stale.values['long']}: close it if nobody is waiting for it.")
     return " ".join(out)
 
 

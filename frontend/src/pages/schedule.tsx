@@ -51,7 +51,7 @@ export default function Schedule() {
       <Async res={snapshot} label="Reading your current records">
         {(snap) => (
           <Card title="What to plan for">
-            <form className="form" onSubmit={(e) => { e.preventDefault(); void run.go(); }}>
+            <form className="form wide" onSubmit={(e) => { e.preventDefault(); void run.go(); }}>
               <Field label="Orders" hint={`${plural(Object.keys(snap.pending).length, "order")} waiting now.`}><select value={form.when} onChange={(e) => set({ when: e.target.value })}>{Object.entries(WHEN).map(([k, w]) => <option key={k} value={k}>{w.label}</option>)}</select></Field>
               <PracticeField value={form.current} onChange={(current) => set({ current })} />
               <Field label="What matters most"><select value={form.priority} onChange={(e) => set({ priority: e.target.value as Question["priority"] })}><option value="waiting">Shorter waiting</option><option value="completed">Finishing more orders</option></select></Field>
@@ -65,7 +65,7 @@ export default function Schedule() {
       </Async>
       {saved && <span id="result" className="anchor" />}
       {saved && <Result {...saved} fingerprint={snapshot.data} />}
-      {!saved && !run.busy && <Card title="The ways of working"><ul className="list">{(Object.keys(POLICIES) as Policy[]).map((k) => <li key={k}><strong>{POLICIES[k]}.</strong> {HOW[k]}</li>)}</ul></Card>}
+      {!saved && !run.busy && <div className="card"><Advanced title="What each way of working means"><ul className="list">{(Object.keys(POLICIES) as Policy[]).map((k) => <li key={k}><strong>{POLICIES[k]}.</strong> {HOW[k]}</li>)}</ul></Advanced></div>}
       <Replay />
       <Related links={[{ to: "kitchen", label: "Kitchen", why: "Start the next order" }, { to: "twin", label: "Restaurant Simulator", why: "Check a whole service" }]} />
     </Page>

@@ -90,7 +90,7 @@ function Orders() {
       )}
       <Card title={filter === "open" ? "Open orders" : "All orders"} actions={<div className="row"><Tabs label="Which orders" value={filter} onChange={setFilter} tabs={[{ id: "open", label: "Open" }, { id: "all", label: "All" }]} /><Button variant="ghost" onClick={orders.reload}>Refresh</Button></div>}>
         <Async res={orders} label="Loading orders">
-          {() => <DataTable rows={shown} rowKey={(o) => o.id} caption="Orders" empty={filter === "open" ? "No open orders." : "No orders yet."} search={(o) => `${o.id} ${o.status} ${dishes(o)}`}
+          {() => <DataTable rows={shown} rowKey={(o) => o.id} caption="Orders" empty={filter === "open" ? "No open orders. New ones appear here as soon as they are placed." : "No orders yet."} search={(o) => `${o.id} ${o.status} ${dishes(o)}`}
             columns={[
               { key: "id", label: "Order", render: (o) => `#${o.id}` },
               { key: "created_at", label: "Placed", render: (o) => (o.status === "pending" || o.status === "preparing") ? `${since(o.created_at, now)}${now - new Date(o.created_at).getTime() < 60_000 ? "" : " ago"}` : dateTime(o.created_at) },
@@ -158,14 +158,14 @@ function Kitchen() {
             const every = all.filter((o) => o.status === "pending" || o.status === "preparing").sort((a, b) => a.created_at.localeCompare(b.created_at));
             const open = every.filter((o) => (o.items ?? []).some(here));
             const blocked = new Map((blocks.data ?? []).map((b) => [b.order_id, b]));
-            // The oldest waiting order that nothing holds back. Only a hint: the kitchen decides.
-            const next = blocks.data ? open.find((o) => o.status === "pending" && !blocked.has(o.id))?.id : undefined;
+            // The oldest waiting order that nothing holds back. Only a hint: the kitchen decides. One left open since an earlier day is not it.
+            const next = blocks.data ? open.find((o) => o.status === "pending" && !blocked.has(o.id) && now - new Date(o.created_at).getTime() < 86_400_000)?.id : undefined;
             const column = (title: string, list: Order[], none: string) => (
               <section aria-label={title}><h2 style={{ marginBottom: 10 }}>{title} ({list.length})</h2>{list.length === 0 ? <Empty>{none}</Empty> : <div className="tickets">{list.map(ticket)}</div>}</section>
             );
             const ticket = (o: Order) => (
                   <article key={o.id} className={`ticket lit wait-${age(o.created_at, now)}` + (o.status === "preparing" ? " preparing" : blocked.has(o.id) ? " blocked" : "")} aria-label={`Order ${o.id}`}>
-                    <div className="ticket-head"><strong>Order {o.id}{o.id === next && <span className="next-up">Start next</span>}</strong><span className="wait" title={`Placed ${dateTime(o.created_at)}`}>{since(o.created_at, now)}</span></div>
+                    <div className="ticket-head"><strong>Order {o.id}{o.id === next && <>{" "}<span className="next-up">Start next</span></>}</strong><span className="wait" title={`Placed ${dateTime(o.created_at)}`}>{since(o.created_at, now)}</span></div>
                     <div className="ticket-meta"><span>Placed {isToday(o.created_at, now) ? time(o.created_at) : dateTime(o.created_at)}</span><span>{plural((o.items ?? []).reduce((n, i) => n + i.quantity, 0), "item")}</span></div>
                     <ul className="ticket-lines" aria-label={`Dishes in order ${o.id}`}>
                       {(o.items ?? []).map((i) => <li key={i.menu_id} className={here(i) ? undefined : "elsewhere"}><strong>{i.quantity} ×</strong> {dishName(i)}</li>)}
@@ -289,7 +289,7 @@ function Inventory() {
           ))}</ul>
         </Card>
       )}
-      <Card title="All stock">
+      <div className="card"><Advanced title="The same stock as a table" open={!stock.data?.length || undefined}>
         <Async res={stock} label="Loading stock">
           {(rows) => <DataTable pageSize={12} rows={rows} rowKey={(r) => r.id} caption="Stock levels" search={(r) => r.ingredient} empty="No ingredients recorded." columns={[
             { key: "ingredient", label: "Ingredient" },
@@ -298,7 +298,7 @@ function Inventory() {
             { key: "state", label: "State", value: (r) => Number(r.quantity) - Number(r.reorder_level), render: (r) => Number(r.quantity) < Number(r.reorder_level) ? <Badge tone="bad">Reorder</Badge> : <Badge tone="good">Enough</Badge> },
           ]} />}
         </Async>
-      </Card>
+      </Advanced></div>
       {lead && (
         <div className="card" id="record"><Advanced title="Record a delivery or waste" open={recording || undefined}>
           <Tabs label="Movement type" value={kind} onChange={setKind} tabs={[{ id: "delivery", label: "Delivery" }, { id: "waste", label: "Waste" }]} />
@@ -334,7 +334,7 @@ function Inventory() {
       {lead && (
         <Card title="Deliveries and waste">
           <Async res={moves} label="Loading movements">
-            {(m) => <DataTable pageSize={8} rows={movementRows(m)} rowKey={(r) => r.id} caption="Deliveries and waste" search={(r) => `${r.ingredient} ${r.kind} ${r.reference ?? ""} ${r.supplier ?? ""}`} empty="No deliveries or waste recorded yet." columns={[
+            {(m) => <DataTable pageSize={8} rows={movementRows(m)} rowKey={(r) => r.id} caption="Deliveries and waste" search={(r) => `${r.ingredient} ${r.kind} ${r.reference ?? ""} ${r.supplier ?? ""}`} empty="No deliveries or waste recorded yet. Record each delivery above, and the stock level and real delivery times keep themselves up to date." columns={[
               { key: "occurred_at", label: "When", render: (r) => dateTime(r.occurred_at) },
               { key: "ingredient", label: "Ingredient" },
               { key: "kind", label: "Type", render: (r) => <Badge tone={r.kind === "waste" ? "warn" : "info"}>{words(r.kind)}</Badge> },

@@ -9,6 +9,7 @@ export interface Column<T> {
   align?: "right";
 }
 
+/** A column with the key "actions" holds buttons: it is named but cannot be sorted. */
 /** A table with sorting, an optional search box and pages. On narrow screens each row becomes a card (see .table-wrap in styles). */
 export function DataTable<T>({ rows, columns, search, pageSize = 25, empty = "Nothing recorded.", caption, rowKey }: {
   rows: T[]; columns: Column<T>[]; search?: (row: T) => string; pageSize?: number; empty?: ReactNode; caption?: string; rowKey?: (row: T, i: number) => string | number;
@@ -53,9 +54,9 @@ export function DataTable<T>({ rows, columns, search, pageSize = 25, empty = "No
                   const active = sort?.key === c.key;
                   return (
                     <th key={c.key} scope="col" className={c.align === "right" ? "num" : undefined} aria-sort={active ? (sort!.up ? "ascending" : "descending") : undefined}>
-                      <button type="button" className="sort" onClick={() => setSort({ key: c.key, up: active ? !sort!.up : true })}>
+                      {c.key === "actions" ? c.label : <button type="button" className="sort" onClick={() => setSort({ key: c.key, up: active ? !sort!.up : true })}>
                         {c.label}<span aria-hidden="true">{active ? (sort!.up ? " ▲" : " ▼") : ""}</span>
-                      </button>
+                      </button>}
                     </th>
                   );
                 })}
@@ -65,7 +66,7 @@ export function DataTable<T>({ rows, columns, search, pageSize = 25, empty = "No
               {slice.map((r, i) => (
                 <tr key={rowKey ? rowKey(r, i) : i}>
                   {columns.map((c) => (
-                    <td key={c.key} data-label={c.label} className={c.align === "right" ? "num" : undefined}>
+                    <td key={c.key} data-label={c.label} className={c.align === "right" ? "num" : c.key === "actions" ? "actions" : undefined}>
                       {c.render ? c.render(r) : String(value(c, r) ?? "–")}
                     </td>
                   ))}

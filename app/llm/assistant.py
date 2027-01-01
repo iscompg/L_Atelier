@@ -613,7 +613,7 @@ def ask(body: AssistantRequest, request: Request):
             authority(request, ROLES)()
             with bound_queries(request.state.conn, monotonic() + 5):
                 known = reading.catalogue(request.state.conn)
-            native = hindi.read(asked, [*known.ingredients, *known.dishes])
+            native = hindi.read(asked, [*known.ingredients, *known.dishes], known.stations)
             if native.english is None and denied(asked):  # an English command with a few Hindi words
                 native = None
             elif native.english is None:  # asked back at once: the local model reads Hindi too unreliably to guess from
