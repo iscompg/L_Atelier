@@ -7,6 +7,7 @@ import { Icon } from "../components/icons";
 import { Async, Badge, Button, Card, Empty, Kind, Loading, Notice, Page, Related, Stat } from "../components/ui";
 import { day, inr, num, paise, plural, qty, since, time, words, isToday } from "../lib/format";
 import { useNow, useResource, type Resource } from "../lib/hooks";
+import { useKept } from "../lib/memo";
 import { useSession } from "../session";
 
 interface Item { key: string; tone: "bad" | "warn" | "info"; text: ReactNode; to: string; action: string }
@@ -62,6 +63,11 @@ export default function Overview() {
   const slots = (stations.data ?? []).reduce((n, st) => ({ used: n.used + st.occupied, of: n.of + st.capacity }), { used: 0, of: 0 });
   const here = (staff.data ?? []).filter((s) => s.available).length;
 
+  const week7 = week(orders.data ?? [], now), [pickedDay, setPickedDay] = useState<number | null>(null);
+  // The same weekday a week ago, up to this time of day: a fair comparison while today is still running.
+  const weekAgo = now - 7 * 86_400_000, before = (orders.data ?? []).filter((o) => isToday(o.created_at, weekAgo) && new Date(o.created_at).getTime() <= weekAgo).length;
+  const weekday = new Date(now).toLocaleDateString("en-IN", { weekday: "long", ...ZONED });
+
   const service = (
     <div className="bento" key="service">
       <Card className="night span-7" title="Orders right now" actions={<a className="round-link" href="#/orders" aria-label="Open Orders"><Icon name="arrow" /></a>}>
@@ -91,7 +97,8 @@ export default function Overview() {
         <Async res={orders} label="Loading orders">{(rows) => (
           <>
             <div className="figure"><strong><Count value={earned} format={(n) => paise(n === earned ? earned : Math.round(n / 100) * 100)} /></strong><span>from orders placed and completed today</span></div>
-            <Columns label="Orders placed on each of the last seven days" rows={week(rows, now)} />
+            <Columns label="Orders placed on each of the last seven days" rows={week7} picked={pickedDay} onPick={(i) => setPickedDay(pickedDay === i ? null : i)} />
+            <p className="day-note" aria-live="polite">{pickedDay === null ? "Choose a day to see how it went." : dayNote(rows, week7[pickedDay])}</p>
           </>
         )}</Async>
       </Card>
@@ -134,7 +141,7 @@ export default function Overview() {
       </Card>
       {orders.data && (
         <div className="kpis" role="group" aria-label="At a glance">
-          <Stat label="Open orders" value={<Count value={open.length} />} hint={`${plural(today.length, "order")} placed today`} />
+          <Stat label="Open orders" value={<Count value={open.length} />} hint={`${plural(today.length, "order")} placed today${before || today.length ? `, ${before} by this time last ${weekday}` : ""}`} />
           <Stat label="Longest wait" value={oldest ? since(oldest.created_at, now) : "–"} hint={oldest ? `Order ${oldest.id}` : "No order is open"} />
           <Stat label="Ingredients to reorder" value={shortages.data ? <Count value={shortages.data.length} /> : "–"} hint="Below their reorder level" tone={shortages.data?.length ? "warn" : "neutral"} />
           <Stat label="Team available" value={staff.data ? <><Count value={here} /> <small>of {staff.data.length}</small></> : "–"} hint="Marked available now" />
@@ -163,7 +170,14 @@ function greeting(now: number) {
 function week(orders: Order[], now: number) {
   const key = (v: number | string) => new Date(v).toLocaleDateString("en-CA", ZONED);
   return Array.from({ length: 7 }, (_, i) => now - (6 - i) * 86_400_000).map((t, i) => (
-    { label: i === 6 ? "Today" : new Date(t).toLocaleDateString("en-IN", { weekday: "short", ...ZONED }), value: orders.filter((o) => key(o.created_at) === key(t)).length, now: i === 6 }));
+    { label: i === 6 ? "Today" : new Date(t).toLocaleDateString("en-IN", { weekday: "short", ...ZONED }), value: orders.filter((o) => key(o.created_at) === key(t)).length, now: i === 6, time: t }));
+}
+
+/** One day in words, from its own orders. */
+function dayNote(orders: Order[], d: { label: string; time: number }) {
+  const of = orders.filter((o) => isToday(o.created_at, d.time)), finished = of.filter((o) => o.status === "completed"), cancelled = of.filter((o) => o.status === "cancelled").length;
+  const name = d.label === "Today" ? "Today" : new Date(d.time).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", ...ZONED });
+  return of.length ? `${name}: ${plural(of.length, "order")}, ${finished.length} completed for ${paise(finished.reduce((n, o) => n + (o.total_paise ?? 0), 0))}${cancelled ? `, ${cancelled} cancelled` : ""}.` : `${name}: no orders.`;
 }
 
 function TeamNow({ all, shifts, now }: { all: StaffMember[]; shifts?: PlannedShift[]; now: number }) {
@@ -183,14 +197,22 @@ function TeamNow({ all, shifts, now }: { all: StaffMember[]; shifts?: PlannedShi
   );
 }
 
+const RANGES: [number, string][] = [[8, "8 weeks"], [16, "16 weeks"], [52, "1 year"]];
 /** The last recorded weeks. A week that is still running is left out of the line's reading, because it always looks like a drop. */
 function Trend({ rows }: { rows: S["Demand"][] }) {
   const [today] = useState(() => Date.now());
   const sorted = [...rows].sort((a, b) => a.period_start.localeCompare(b.period_start));
-  const whole = sorted.filter((r) => new Date(r.period_start + "T00:00:00").getTime() + 7 * 86_400_000 <= today).slice(-16);
+  const [range, setRange] = useKept("overview.range", 16);
+  const every = sorted.filter((r) => new Date(r.period_start + "T00:00:00").getTime() + 7 * 86_400_000 <= today), whole = every.slice(-range);
   if (whole.length < 2) return <Empty>There is no sales history to show yet. Import past sales under <a href="#/setup">Restaurant Data</a> to see trends and expected sales.</Empty>;
+  const last = whole.at(-1)!, prior = whole.at(-2)!, next = Date.parse(last.period_start) - Date.parse(prior.period_start) === 7 * 86_400_000;
+  const change = Number(prior.units) ? Math.round((100 * (Number(last.units) - Number(prior.units))) / Number(prior.units)) : null;
   return (
     <>
+      <div className="row trend-head">
+        <p style={{ margin: 0 }}>{next && change !== null ? <><strong>{num(last.units, 0)} portions</strong> in the week of {day(last.period_start)}, {change === 0 ? "about the same as" : `${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} than`} the week before.</> : <><strong>{num(last.units, 0)} portions</strong> in the week of {day(last.period_start)}.</>}</p>
+        {every.length > 8 && <div className="chips" role="group" aria-label="Period shown">{RANGES.filter((_, i) => i === 0 || every.length > RANGES[i - 1][0]).map(([n, t]) => <button type="button" key={n} className="chip" aria-pressed={range === n} onClick={() => setRange(n)}>{t}</button>)}</div>}
+      </div>
       <Lines label="Portions sold per week in the recorded sales history" yLabel="Portions sold per week" xLabel={(v) => day(v).replace(/ \d{4}$/, "")} series={[{ name: "Portions sold", tone: "a", points: whole.map((r) => ({ x: r.period_start, y: r.units })) }]} />
       <p className="muted" style={{ margin: "6px 0 0", fontSize: ".86rem" }}>Complete weeks from {day(whole[0].period_start)} to the week of {day(whole.at(-1)!.period_start)}.</p>
     </>

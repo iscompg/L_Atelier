@@ -4,7 +4,7 @@ export interface Membership { id: number; name: string; role: Role }
 export interface Me { id: number; username: string; restaurant_id: number | null; memberships: Membership[]; platform_admin?: boolean }
 export interface Member { user_id: number; username: string; role: Role }
 export interface OrderLine { menu_id: number; name: string | null; quantity: number }
-export interface Order { id: number; created_at: string; status: "pending" | "preparing" | "completed" | "cancelled"; total_paise: number | null; items: OrderLine[] }
+export interface Order { id: number; created_at: string; status: "pending" | "preparing" | "completed" | "cancelled"; total_paise: number | null; items: OrderLine[]; changed_at?: string | null }
 export interface MenuItem { id: number; name: string; price_paise: number; prep_minutes: number; station_id?: number | null }
 export interface StockItem { id: number; ingredient: string; unit: string; quantity: number | string; reorder_level: number | string }
 export interface StaffMember { id: number; name: string; role: string; available: number }
@@ -43,7 +43,7 @@ export interface MemoryOptions { topics: Record<string, string>; options: Record
 export interface SavedRun { id: string; goal_id: string; status: string; updated_at: string }
 export interface SetupConfig { restaurant: { id: number; name: string; location: string | null; cuisine: string | null; operating_hours: string | null }; datasets: Record<string, string[]> }
 export interface ImportResult {
-  status: string; errors: { row: number; error: string }[]; error_count: number; preview?: Record<string, unknown>[]; added: number; unchanged: number; warnings: string[];
+  status: string; errors: { row: number; message: string }[]; error_count: number; preview?: Record<string, unknown>[]; added: number; unchanged: number; warnings: string[];
 }
 export interface Readiness { ready: boolean; missing: string[]; items: { key: string; label: string; required: boolean; count: number; ready: boolean; hint: string }[] }
 export interface StaffInvitation { id: number; username: string; role: Role; created_at: string; expires_at: string; accepted_at: string | null; revoked_at: string | null }

@@ -2575,7 +2575,7 @@ Forecasts are whole portions, a missing forecast is explained in everyday words,
 
 ## Phase 10B.0.2: look, movement and conversation, 2026-12-31
 
-Branch `phase-10b0-2-experience-upgrade`, from `7fbaa29`. **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained. It is not part of the `v0.14.0` proposal below unless that is decided.
+Branch `phase-10b0-2-experience-upgrade`, from `7fbaa29`. Merged into `main` through pull request #17 (`5a3795c`); not released, and not on the live or demonstration site. No migration, no new dependency, no model retrained. It is not part of the `v0.14.0` proposal below unless that is decided.
 
 - **Look.** New colours, round shapes and a card layout for every page; dish tiles with a running bill in Orders; tickets coloured by waiting time and a "to cook in total" bar in Kitchen; stock at a glance in Inventory; dials and seven days of orders on Overview ([design-system.md](design-system.md)).
 - **Movement.** Sliding highlights, page fades, cards that lift. Measured on this computer in headless Chrome at 1440 px: 7 ms per frame in the middle and at most 35 ms while changing pages, moving over cards and scrolling. No other device was measured.
@@ -2593,6 +2593,66 @@ Found and corrected while looking at the pages: the menu scrolled away on a desk
 | By a person | **pending**, section G of [acceptance.md](acceptance.md) |
 
 Limits before many restaurants use it: one local model answers one request at a time; advice keys and request limits are kept in one process; advice was read for a handful of questions only and is as good as a small model. Public access needs a server, a domain and the open points in [security.md](security.md).
+
+## Phase 10B.1: everyday work, 2027-01-01
+
+Branch `phase-10b1-professional-experience`, from `5a3795c` (`main` with pull request #17). **Not merged, not released, and not on the live or demonstration site.** No migration, no new dependency, no model retrained, no earlier evaluation rerun for a better figure.
+
+| Area | What is new |
+|---|---|
+| Restaurant Data | An empty template and a filled example for every file, with everyday column names. Prices in rupees, dates as 30/11/2026 and "yes" or "no" are read, and the page says how. Each problem stands beside its row, and the problem rows can be downloaded. After saving: the next missing part |
+| Overview | Today against the same weekday last week, up to the same time of day. Each day of the week can be opened. The sales trend has a choice of period and compares the last two complete weeks |
+| Orders, Kitchen | "Just finished by the kitchen", one station at a time, and "Start next" on the oldest order that nothing holds back. Both pages update every 20 seconds |
+| Inventory | Shopping list by supplier to copy. "It arrived" opens the delivery form with ingredient and amount filled in |
+| Team | Mark someone as here or away with one button. The cover is compared with the minimum team |
+| Smart Planning | Steps under Do now, Today and When there is time, with who does them. Tick off, copy, print |
+| Restaurant Simulator | "How many orders can we handle?" tries six order rates. Up to four runs can be kept and compared |
+| Ask L'Atelier | Questions by area, copy an answer, and Hindi and Hinglish on trial |
+| Menu and finder | One line on what each page is for |
+
+New in the API: `POST /simulation/capacity` (reads only), `PATCH /staff/{id}` (available or not; owners and managers), `changed_at` on orders, `priority` and `who` on planned steps, `language` and `read_as` on answers.
+
+**Corrected on the way**
+- Problems in an imported file were not shown: the page read `error`, the API sends `message`. By the code the page would have failed at that point; this was not watched happening.
+- Answers sent people to "Data & Documents", a menu section that no longer exists. They now name Settings → Restaurant Data.
+- The new capacity check first simulated one portion per order, while the page's own run uses one to three. It was too optimistic: 20 orders an hour "kept up" in one and fell behind in the other. Both now use the same assumptions, and a test compares them.
+
+### Hindi and Hinglish: a trial, not a promise
+
+Fixed rules turn a Hindi question into the English question it means. Records, checks and sources are then the same as in English. The page shows how the question was understood, so a wrong reading can be seen. Wording that no rule knows is asked about; no model guesses. The short reply is in Hindi, the details stay in English.
+
+| Question set | Without the Hindi rules | First run, before any adjustment to them | After corrections |
+|---|---:|---:|---:|
+| Development, 41 | 7 | 39 | 41 |
+| Held-out, 30 | 6 | **24** (4 wrong subject, 2 asked back) | 30 |
+| Second held-out, 25 | 7 | **16** (3 wrong subject, 6 asked back) | 24 |
+
+- Only the bold figures say something about new questions: **about seven in ten** were understood, and about one in eight was answered on another subject.
+- No figure in a Hindi reply was missing from its evidence, in any run.
+- The assistant that wrote the rules also wrote the questions. No Hindi speaker in a restaurant has tested it. This decides whether the trial label can go.
+- The one miss left is milk, which the demo restaurant does not stock: the question is read correctly and the answer says so.
+
+Files: `app/llm/hindi.py`, `evaluations/hindi.py`, `evaluations/hindi_10b1_*.json`.
+
+### Checks
+
+| Check | Result |
+|---|---|
+| Backend tests | 719 tests on the final code: 711 passed, 8 skipped |
+| Frontend tests, types, lint | 73 passed; clean |
+| Browser suite, four parts on throwaway data | all 79 passed: the earlier 64, and 15 new ones. Every owner page at 1920, 1440, 1024, 768, 414 and 360 px without sideways scrolling |
+| Permissions | Waiting staff are refused when they change who is available, and the same request works for the owner. Another restaurant's team member is out of reach |
+| Everyday questions in English (113) | 113 correct, every figure in the evidence. Not unseen questions: this shows only that nothing broke |
+| Hindi | see above |
+| By a person | **pending**, section H of [acceptance.md](acceptance.md) |
+
+Screenshots (invented data): [docs/screenshots/10b1](screenshots/10b1).
+
+**Limits**
+- The capacity check is a simulation with assumed orders, like the rest of the simulator. It has not been compared with timed service.
+- "Just finished" means finished by the kitchen. Whether an order was served is not recorded.
+- Marking someone away changes who counts as present now. Shifts still cannot be entered.
+- Ticks in a plan and kept simulation runs last until you sign out.
 
 ### Release `v0.14.0`, prepared 2026-12-31, not approved
 

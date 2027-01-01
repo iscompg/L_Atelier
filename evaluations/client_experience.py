@@ -10,7 +10,7 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from time import perf_counter
+from time import perf_counter, sleep
 
 from fastapi.testclient import TestClient
 
@@ -58,8 +58,12 @@ def main():
     with state(args.state) as (engine, token), TestClient(create_app(engine)) as client:
         client.headers["Authorization"] = "Bearer " + token
         for case in cases:
-            began = perf_counter()
-            got = {"assistant": assistant, "what_if": what_if}[case["surface"]](client, case["turns"])
+            for _ in range(15):  # the server allows 30 questions a minute; a refused one was never asked, so it waits and is asked again
+                began = perf_counter()
+                got = {"assistant": assistant, "what_if": what_if}[case["surface"]](client, case["turns"])
+                if not got["reply"].startswith("HTTP 429"):
+                    break
+                sleep(5)
             got["ms"] = round((perf_counter() - began) * 1000)
             plain = re.sub(r"(?<=\d),(?=\d{3})", "", got["reply"])
             got["understood"] = bool(set(got["topics"]) & set(case["topics"]))

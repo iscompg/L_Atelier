@@ -231,7 +231,7 @@ function Shell({ me, refresh, signedOut }: { me: Me; refresh: () => Promise<void
                   ? <button type="button" className="nav-head" aria-expanded={isOpen(group)} disabled={group === here?.group} onClick={() => setFolded({ ...folded, [group]: isOpen(group) })}>{group}<Icon name="expand" /></button>
                   : <span className="nav-head">{group}</span>)}
                 {(isOpen(group) || collapsed) && pages.map((i) => (
-                  <a key={i.id} className="nav-link" href={"#/" + i.id} title={collapsed ? i.label : undefined} aria-current={i.id === page ? "page" : undefined}
+                  <a key={i.id} className="nav-link" href={"#/" + i.id} title={collapsed ? `${i.label}: ${i.why}` : i.why} aria-current={i.id === page ? "page" : undefined}
                     onClick={() => { go(i.id); setDrawer(false); }}><Icon name={i.id} /><span className="nav-label">{i.label}</span></a>
                 ))}
               </div>

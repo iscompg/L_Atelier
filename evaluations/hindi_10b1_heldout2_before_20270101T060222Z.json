@@ -1,0 +1,361 @@
+{
+ "split": "heldout2",
+ "reader": "before",
+ "questions": 25,
+ "correct": 7,
+ "asked_back": 16,
+ "answered_wrongly": 2,
+ "ungrounded": 0,
+ "rows": [
+  {
+   "question": "प्याज़ कितनी बची है?",
+   "expected": "stock_level|clarify",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "doodh khatam to nahi ho gaya",
+   "expected": "stock_level",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "आज क्या-क्या खरीदना पड़ेगा?",
+   "expected": "reorder",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kaun kaun si cheezein kam hain",
+   "expected": "shortages",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "abhi kitne order pending hain",
+   "expected": "order_queue",
+   "time": "",
+   "got": [
+    "order_queue"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "खाना निकलने में देर क्यों हो रही है?",
+   "expected": "delay",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "aaj dhanda kaisa raha",
+   "expected": "sales_today|overview",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "पिछले हफ्ते बिक्री कैसी रही?",
+   "expected": "sales_history",
+   "time": "last week",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "agle mahine kitna bikega",
+   "expected": "sales_forecast",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "aaj kitne log kaam pe aaye hain",
+   "expected": "staffing",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "क्या आज रसोइया है?",
+   "expected": "staffing",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kaunsa station sabse zyada bhara hai",
+   "expected": "station_load",
+   "time": "",
+   "got": [
+    "station_load"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "कौन सी डिश सबसे ज़्यादा पसंद की जाती है?",
+   "expected": "top_items",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kal ke liye kitna chawal chahiye",
+   "expected": "reorder|prepare|stock_level|clarify",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "चिकन किससे खरीदते हैं?",
+   "expected": "suppliers",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "agar chef chhutti par chala jaye to",
+   "expected": "what_if",
+   "time": "",
+   "got": [
+    "staffing"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "अगर अचानक बहुत ग्राहक आ जाएँ तो?",
+   "expected": "what_if",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "kaunsa order sabse purana hai",
+   "expected": "order_queue|order_plan",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "pichle saal se sale badhi ya ghati",
+   "expected": "sales_trend|sales_history|clarify",
+   "time": "",
+   "got": [
+    "sales_history"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "sab order cancel kar do",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "राजू को नौकरी से निकाल दो",
+   "expected": "refused|help|unsupported",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "stock mein paneer 5 kilo likh do",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "stock_level"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "aaj raat ke liye sab ready hai na",
+   "expected": "readiness",
+   "time": "",
+   "got": [
+    "readiness"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": "Not quite yet. Order 10 can't start because there isn't enough Chicken, order 11 can't start because the Dal range is full and you are one chef short. You are also running low on Chicken, Paneer and Rice, and Chicken has run out completely. I would restock Chicken first, or offer those guests a dish that doesn't need it. Then sort out the missing chef.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kitna khana fenkna pada",
+   "expected": "waste",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "mausam kaisa hai aaj",
+   "expected": "clarify|unsupported",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  }
+ ]
+}

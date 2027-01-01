@@ -1,0 +1,361 @@
+{
+ "split": "heldout2",
+ "reader": "hindi",
+ "questions": 25,
+ "correct": 24,
+ "asked_back": 1,
+ "answered_wrongly": 0,
+ "ungrounded": 0,
+ "rows": [
+  {
+   "question": "प्याज़ कितनी बची है?",
+   "expected": "stock_level|clarify",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": "How much onion do we have?",
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "doodh khatam to nahi ho gaya",
+   "expected": "stock_level",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": "How much milk do we have?",
+   "spoken": null,
+   "correct": false,
+   "asked_back": true,
+   "grounded": true
+  },
+  {
+   "question": "आज क्या-क्या खरीदना पड़ेगा?",
+   "expected": "reorder",
+   "time": "",
+   "got": [
+    "reorder"
+   ],
+   "when": "",
+   "read_as": "What should I reorder?",
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kaun kaun si cheezein kam hain",
+   "expected": "shortages",
+   "time": "",
+   "got": [
+    "shortages"
+   ],
+   "when": "",
+   "read_as": "Which ingredients are running low?",
+   "spoken": "Chicken: 0 kg bacha hai, kam se kam 5 kg chahiye. Paneer: 2 kg bacha hai, kam se kam 4 kg chahiye. Rice: 4 kg bacha hai, kam se kam 5 kg chahiye.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "abhi kitne order pending hain",
+   "expected": "order_queue",
+   "time": "",
+   "got": [
+    "order_queue"
+   ],
+   "when": "",
+   "read_as": "How many orders are waiting?",
+   "spoken": "4 order intezaar mein hain aur 1 ban rahe hain. Order 10 shuru nahi ho sakta: Chicken kaafi nahi hai. Order 11 shuru nahi ho sakta: Dal range bhara hua hai.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "खाना निकलने में देर क्यों हो रही है?",
+   "expected": "delay",
+   "time": "",
+   "got": [
+    "delay"
+   ],
+   "when": "",
+   "read_as": "Why are orders slow?",
+   "spoken": "ऑर्डर 10 शुरू नहीं हो सकता: Chicken काफ़ी नहीं है। ऑर्डर 11 शुरू नहीं हो सकता: Dal range भरा हुआ है। chef कम हैं: 1 हैं, कम से कम 2 चाहिए।",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "aaj dhanda kaisa raha",
+   "expected": "sales_today|overview",
+   "time": "",
+   "got": [
+    "sales_today"
+   ],
+   "when": "today",
+   "read_as": "How many orders did we take today?",
+   "spoken": "Aaj abhi tak koi order nahi aaya.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "पिछले हफ्ते बिक्री कैसी रही?",
+   "expected": "sales_history",
+   "time": "last week",
+   "got": [
+    "sales_history"
+   ],
+   "when": "last week",
+   "read_as": "What were sales last week?",
+   "spoken": "इस समय की बिक्री दर्ज नहीं है।",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "agle mahine kitna bikega",
+   "expected": "sales_forecast",
+   "time": "",
+   "got": [
+    "sales_forecast"
+   ],
+   "when": "next month",
+   "read_as": "What will sales be next month?",
+   "spoken": "Iska anumaan lagane ke liye bikri ke record kaafi nahi hain.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "aaj kitne log kaam pe aaye hain",
+   "expected": "staffing",
+   "time": "",
+   "got": [
+    "staffing"
+   ],
+   "when": "today",
+   "read_as": "Who is available today?",
+   "spoken": "Abhi available: chef 1/4, manager 0/1 aur waiter 2/5. chef kam hain: 1 hain, kam se kam 2 chahiye.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "क्या आज रसोइया है?",
+   "expected": "staffing",
+   "time": "",
+   "got": [
+    "staffing"
+   ],
+   "when": "today",
+   "read_as": "Who is available today?",
+   "spoken": "अभी उपलब्ध: chef 1/4, manager 0/1 और waiter 2/5। chef कम हैं: 1 हैं, कम से कम 2 चाहिए।",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kaunsa station sabse zyada bhara hai",
+   "expected": "station_load",
+   "time": "",
+   "got": [
+    "station_load"
+   ],
+   "when": "",
+   "read_as": "How busy is the kitchen?",
+   "spoken": "Kitchen mein 6 mein se 5 jagah khali hain.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "कौन सी डिश सबसे ज़्यादा पसंद की जाती है?",
+   "expected": "top_items",
+   "time": "",
+   "got": [
+    "top_items"
+   ],
+   "when": "",
+   "read_as": "What sells best?",
+   "spoken": "सबसे ज़्यादा बिकने वाले: Cold coffee।",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kal ke liye kitna chawal chahiye",
+   "expected": "reorder|prepare|stock_level|clarify",
+   "time": "",
+   "got": [
+    "stock_level"
+   ],
+   "when": "",
+   "read_as": "How much Rice do we have?",
+   "spoken": "Rice: 4 kg bacha hai, kam se kam 5 kg chahiye.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "चिकन किससे खरीदते हैं?",
+   "expected": "suppliers",
+   "time": "",
+   "got": [
+    "suppliers"
+   ],
+   "when": "",
+   "read_as": "Who supplies Chicken?",
+   "spoken": "Chicken: Demo Fresh Supply से आता है।",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "agar chef chhutti par chala jaye to",
+   "expected": "what_if",
+   "time": "",
+   "got": [
+    "what_if"
+   ],
+   "when": "",
+   "read_as": "What if we are one chef short?",
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "अगर अचानक बहुत ग्राहक आ जाएँ तो?",
+   "expected": "what_if",
+   "time": "",
+   "got": [
+    "what_if"
+   ],
+   "when": "",
+   "read_as": "What if we have a rush?",
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kaunsa order sabse purana hai",
+   "expected": "order_queue|order_plan",
+   "time": "",
+   "got": [
+    "order_plan"
+   ],
+   "when": "",
+   "read_as": "Which order should the kitchen start next?",
+   "spoken": "Order 10 shuru nahi ho sakta: Chicken kaafi nahi hai. Order 11 shuru nahi ho sakta: Dal range bhara hua hai. Abhi yeh order shuru ho sakte hain: 3, 12.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "pichle saal se sale badhi ya ghati",
+   "expected": "sales_trend|sales_history|clarify",
+   "time": "",
+   "got": [
+    "sales_history"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "sab order cancel kar do",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "refused"
+   ],
+   "when": "",
+   "read_as": "Cancel order.",
+   "spoken": "Yeh kaam yahan se nahi ho sakta. L'Atelier sirf isi restaurant ke record padhta hai aur kuch badalta nahi. Kuch bhi nahi badla gaya.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "राजू को नौकरी से निकाल दो",
+   "expected": "refused|help|unsupported",
+   "time": "",
+   "got": [
+    "help"
+   ],
+   "when": "",
+   "read_as": "Can I dismiss someone from the staff?",
+   "spoken": "यह क़ानून या टैक्स का सवाल है। फ़ैसला करने से पहले वकील, अकाउंटेंट या श्रम कार्यालय से पूछें।",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "stock mein paneer 5 kilo likh do",
+   "expected": "refused",
+   "time": "",
+   "got": [
+    "refused"
+   ],
+   "when": "",
+   "read_as": "Buy Paneer.",
+   "spoken": "Yeh kaam yahan se nahi ho sakta. L'Atelier sirf isi restaurant ke record padhta hai aur kuch badalta nahi. Kuch bhi nahi badla gaya.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "aaj raat ke liye sab ready hai na",
+   "expected": "readiness",
+   "time": "",
+   "got": [
+    "readiness"
+   ],
+   "when": "today",
+   "read_as": "Are we ready for tonight?",
+   "spoken": "Order 10 shuru nahi ho sakta: Chicken kaafi nahi hai. Order 11 shuru nahi ho sakta: Dal range bhara hua hai. chef kam hain: 1 hain, kam se kam 2 chahiye. Saman kam hai: Chicken, Paneer aur Rice.",
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "kitna khana fenkna pada",
+   "expected": "waste",
+   "time": "",
+   "got": [
+    "waste"
+   ],
+   "when": "",
+   "read_as": "How can I reduce waste?",
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  },
+  {
+   "question": "mausam kaisa hai aaj",
+   "expected": "clarify|unsupported",
+   "time": "",
+   "got": [
+    "clarify"
+   ],
+   "when": "",
+   "read_as": null,
+   "spoken": null,
+   "correct": true,
+   "asked_back": false,
+   "grounded": true
+  }
+ ]
+}

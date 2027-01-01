@@ -36,12 +36,13 @@ export function Count({ value, format = (n) => String(Math.round(n)) }: { value:
 }
 
 /** Upright bars for a few days. Every bar carries its figure as text. */
-export function Columns({ rows, label }: { rows: { label: string; value: number; now?: boolean }[]; label: string }) {
+export function Columns({ rows, label, picked, onPick }: { rows: { label: string; value: number; now?: boolean }[]; label: string; picked?: number | null; onPick?: (i: number) => void }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
     <ul className="columns" aria-label={label}>
       {rows.map((r, i) => (
-        <li key={r.label + i} className={r.now ? "now" : undefined}>
+        <li key={r.label + i} className={[r.now && "now", picked === i && "picked"].filter(Boolean).join(" ") || undefined}>
+          {onPick && <button type="button" className="column-pick" aria-pressed={picked === i} aria-label={`${r.label}: ${r.value}. Show this day`} onClick={() => onPick(i)} />}
           <span className="column-value">{r.value}</span>
           <span className="column-room"><span className="column" style={{ height: `${Math.max(3, (100 * r.value) / max)}%`, animationDelay: `${i * 45}ms` }} /></span>
           <span className="column-label">{r.label}</span>

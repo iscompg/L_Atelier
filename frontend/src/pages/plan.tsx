@@ -5,6 +5,7 @@ import { Advanced, AnswerText, Badge, Button, Card, Choice, Grid, Kind, List, No
 import { num, tidy, words } from "../lib/format";
 import { routeParam, showResult, useAction, useResource } from "../lib/hooks";
 import { useKept } from "../lib/memo";
+import { copyText } from "../lib/share";
 import { NAV } from "../nav";
 import { Trace } from "./assistant";
 
@@ -20,10 +21,11 @@ export default function Planning() {
   const goals = useResource("goals", () => api<S["GoalCard"][]>("/agents/goals"));
   const [plan, setPlan] = useKept<Plan | null>("plan.result", null);
   const [work, setWork] = useKept<Work | null>("plan.work", null);
+  const [ticked, setTicked] = useKept<number[]>("plan.ticked", []);
   const [text, setText] = useState("");
   const [asked, setAsked] = useState<Key | null>(null);
   const make = useAction(async (body: { goal?: Key; message?: string }) => {
-    setPlan(null); setWork(null); setAsked(body.goal ?? null);
+    setPlan(null); setWork(null); setTicked([]); setAsked(body.goal ?? null);
     const made = await api<Plan>("/agents/goals", { method: "POST", body, timeoutMs: 90_000 });
     setPlan(made);
     showResult();
@@ -57,7 +59,7 @@ export default function Planning() {
           {plan.choices.length > 0 && <div className="chips">{plan.choices.map((c) => <button type="button" key={c.key} className="chip" onClick={() => void make.go({ goal: c.key })}>{c.title}</button>)}</div>}
         </Card>
       )}
-      {plan?.status === "planned" && <Result plan={plan} work={work} waiting={make.busy} />}
+      {plan?.status === "planned" && <Result plan={plan} work={work} waiting={make.busy} ticked={ticked} setTicked={setTicked} />}
       <Related links={[
         { to: "what-if", label: "Try a Scenario", why: "What would a busy evening or a late supplier mean?" }, { to: "twin", label: "Restaurant Simulator", why: "Can the kitchen handle the expected orders?" },
         { to: "operations", label: "Alerts & Approvals", why: "Suggestions waiting for a decision" },
@@ -66,8 +68,16 @@ export default function Planning() {
   );
 }
 
-function Result({ plan, work, waiting }: { plan: Plan; work: Work | null; waiting: boolean }) {
+const WHEN: [S["Step"]["priority"], string, string][] = [["now", "Do now", "Service depends on it"], ["today", "Today", "Before it becomes urgent"], ["later", "When there is time", "Worth doing, not pressing"]];
+
+function Result({ plan, work, waiting, ticked, setTicked }: { plan: Plan; work: Work | null; waiting: boolean; ticked: number[]; setTicked: (v: number[]) => void }) {
   const urgent = plan.concerns.filter((c) => c.urgent);
+  const [copied, setCopied] = useState<string | null>(null);
+  const groups = WHEN.map(([key, title, why]) => ({ key, title, why, steps: plan.steps.map((s, i) => ({ s, i })).filter(({ s }) => s.priority === key) })).filter((g) => g.steps.length);
+  const copy = async () => {
+    const text = [plan.title, tidy(plan.reply).replace(/\*\*/g, ""), ...groups.map((g) => `${g.title}\n${g.steps.map(({ s, i }) => `${ticked.includes(i) ? "[x]" : "[ ]"} ${tidy(s.action)} (${s.who})`).join("\n")}`)].join("\n\n");
+    setCopied((await copyText(text)) ? "Plan copied." : "Your browser does not allow copying here.");
+  };
   return (
     <>
       <Card title={plan.title} actions={<Kind kind="recommendation" />}>
@@ -78,15 +88,15 @@ function Result({ plan, work, waiting }: { plan: Plan; work: Work | null; waitin
             <ul className="feed">{[...urgent, ...plan.concerns.filter((c) => !c.urgent)].map((c) => <li key={c.text}><Badge tone={c.urgent ? "bad" : "warn"}>{c.urgent ? "Fix first" : "Watch"}</Badge><AnswerText text={c.text} style={{ margin: 0 }} /><span className="when" /></li>)}</ul></section>}
         </div>
       </Card>
-      <Card title={plan.steps.length ? "What to do" : "Nothing to do right now"}>
+      <Card className="todo" title={plan.steps.length ? "What to do" : "Nothing to do right now"} actions={plan.steps.length > 0 && <div className="row"><span className="muted" role="status">{copied ?? `${ticked.length} of ${plan.steps.length} done`}</span><Button onClick={() => void copy()}>Copy</Button><Button onClick={() => window.print()}>Print</Button></div>}>
         {plan.steps.length === 0 ? <p className="muted" style={{ margin: 0 }}>The records show nothing that needs a step for this goal.</p> : (
-          <ol className="plan-steps">{plan.steps.map((s, i) => (
-            <li key={i}><div>
-              <strong>{tidy(s.action)}</strong>
+          <>{groups.map((g) => <section key={g.key} className={"when-group " + g.key} aria-label={g.title}><h3>{g.title} <span className="muted">{g.why}</span></h3><ol className="plan-steps ticks">{g.steps.map(({ s, i }) => (
+            <li key={i} className={ticked.includes(i) ? "ticked" : undefined}><input type="checkbox" aria-label={`Done: ${tidy(s.action)}`} checked={ticked.includes(i)} onChange={(e) => setTicked(e.target.checked ? [...ticked, i] : ticked.filter((x) => x !== i))} /><div>
+              <strong>{tidy(s.action)}</strong> <Badge>{s.who}</Badge>
               <p>{tidy(s.why)}{s.benefit && <> <span className="muted">{tidy(s.benefit)}</span></>}</p>
               <p className="muted" style={{ fontSize: ".87rem" }}>{s.approval}{s.page && <> <a href={"#/" + s.page}>Open {pageName(s.page)}</a></>}</p>
             </div></li>
-          ))}</ol>
+          ))}</ol></section>)}<p className="muted" style={{ margin: "12px 0 0" }}>Ticks are your own reminder while you are signed in. They change no record.</p></>
         )}
       </Card>
       {plan.orders && (waiting && !work ? <p className="muted" role="status">Working out the order of work for the open orders…</p> : work && work.status === "planned" && work.plans.length > 0 && <OrderOfWork work={work} />)}

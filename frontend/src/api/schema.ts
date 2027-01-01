@@ -1581,6 +1581,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/simulation/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Capacity */
+        post: operations["capacity_simulation_capacity_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/simulation/run": {
         parameters: {
             query?: never;
@@ -1630,6 +1647,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/staff/{staff_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set Availability
+         * @description Who can work now. Owners and managers only, by the path rules in app/auth.py. Shifts and roles are not changed here.
+         */
+        patch: operations["set_availability_staff__staff_id__patch"];
         trace?: never;
     };
     "/what-if/analyse": {
@@ -1908,6 +1945,12 @@ export interface components {
             /** Facts */
             facts: components["schemas"]["app__llm__answers__Fact"][];
             intent: components["schemas"]["Intent"] | null;
+            /**
+             * Language
+             * @default en
+             * @enum {string}
+             */
+            language: "en" | "hi" | "hinglish";
             /** Limitations */
             limitations: string[];
             /**
@@ -1924,6 +1967,8 @@ export interface components {
              * @default 3A.1-reliability
              */
             prompt_version: string;
+            /** Read As */
+            read_as: string | null;
             /** Recommendations */
             recommendations: components["schemas"]["app__llm__answers__Recommendation"][];
             /** Reply */
@@ -2057,6 +2102,11 @@ export interface components {
             /** Weekday Variance Percent */
             weekday_variance_percent: number | null;
         };
+        /** Availability */
+        Availability: {
+            /** Available */
+            available: boolean;
+        };
         /** Batch */
         Batch: {
             /** Headers */
@@ -2160,6 +2210,54 @@ export interface components {
             start: components["schemas"]["Start-Output"][];
             /** Unknowns */
             unknowns: string[];
+        };
+        /**
+         * Capacity
+         * @description How many orders an hour the kitchen keeps up with, from the same simulator as /run, one run set per rate.
+         */
+        Capacity: {
+            /** Assumed Team */
+            assumed_team: string[];
+            /** Assumptions */
+            assumptions: string[];
+            /** Falls Behind At */
+            falls_behind_at: number | null;
+            /** Held By */
+            held_by: string[];
+            /** Keeps Up To */
+            keeps_up_to: number | null;
+            /** Loads */
+            loads: components["schemas"]["Load"][];
+            /** Minutes */
+            minutes: number;
+            /**
+             * Policy
+             * @enum {string}
+             */
+            policy: "fifo" | "feasible_first" | "collaborative" | "collaborative_protect_stock" | "replanning";
+            /** Runs */
+            runs: number;
+            /** Snapshot Fingerprint */
+            snapshot_fingerprint: string;
+        };
+        /** CapacityRequest */
+        CapacityRequest: {
+            /**
+             * Full Team
+             * @default true
+             */
+            full_team: boolean;
+            /**
+             * Minutes
+             * @default 120
+             */
+            minutes: number;
+            /**
+             * Policy
+             * @default fifo
+             * @enum {string}
+             */
+            policy: "fifo" | "feasible_first" | "collaborative" | "collaborative_protect_stock" | "replanning";
         };
         /** Category */
         Category: {
@@ -2763,6 +2861,19 @@ export interface components {
             transactions: number;
             /** Units */
             units: number;
+        };
+        /** Load */
+        Load: {
+            /** Completed */
+            completed: number;
+            /** Copes */
+            copes: boolean;
+            /** Mean Wait */
+            mean_wait: number | null;
+            /** Orders */
+            orders: number;
+            /** Rate */
+            rate: number;
         };
         /** ManagerAnswer */
         ManagerAnswer: {
@@ -3863,6 +3974,18 @@ export interface components {
             benefit: string | null;
             /** Page */
             page: string | null;
+            /**
+             * Priority
+             * @default today
+             * @enum {string}
+             */
+            priority: "now" | "today" | "later";
+            /**
+             * Who
+             * @default Manager
+             * @enum {string}
+             */
+            who: "Manager" | "Kitchen";
             /** Why */
             why: string;
         };
@@ -7111,6 +7234,39 @@ export interface operations {
             };
         };
     };
+    capacity_simulation_capacity_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapacityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     run_simulation_run_post: {
         parameters: {
             query?: never;
@@ -7180,6 +7336,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    set_availability_staff__staff_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                staff_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Availability"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

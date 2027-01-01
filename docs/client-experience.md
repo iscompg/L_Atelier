@@ -11,16 +11,16 @@ L'Atelier never orders stock, starts a dish, changes a shift or accepts a sugges
 | Overview | Owner, manager | What needs my attention, and how is today going? | You start the day, or come back to the screen | What to deal with first. Each point links to the page where you deal with it |
 | Alerts & Approvals | Owner, manager | What did L'Atelier notice, and do I agree? | A number is waiting on the Overview | Approve or reject. Set the smallest team you can work with |
 | Ask L'Atelier | Owner, manager | Anything, in your own words | You want an answer without looking for the page | Whatever you asked about |
-| Orders | Everyone | What was ordered, and what is still open? | A guest orders, or asks where the food is | Take or cancel an order |
-| Kitchen | Owner, manager, kitchen | What do we cook next, and what is stuck? | During service | Start or complete an order |
-| Inventory | Owner, manager, kitchen | What is running out? | Before ordering, and when a delivery arrives | Reorder; record a delivery or waste |
+| Orders | Everyone | What was ordered, and what is still open? | A guest orders, or asks where the food is | Take or cancel an order. See what the kitchen has just finished |
+| Kitchen | Owner, manager, kitchen | What do we cook next, and what is stuck? | During service | Start or complete an order, for the whole kitchen or one station |
+| Inventory | Owner, manager, kitchen | What is running out? | Before ordering, and when a delivery arrives | Reorder with a shopping list by supplier; record a delivery or waste |
 | Menu | Owner, manager | What do we sell, and what goes into it? | A dish, recipe or supplier is unclear | What to correct in the records |
-| Team | Owner, manager | Who can work now, and is it enough? | Before service, or when someone is missing | Whom to call in |
+| Team | Owner, manager | Who can work now, and is it enough? | Before service, or when someone is missing | Whom to call in. Mark who is here or away |
 | Sales | Owner, manager | What sold, and is it going up or down? | Weekly or monthly review | Menu, prices, opening times |
 | Expected Sales | Owner, manager | How much will we probably sell? | Before buying and preparing | How much to buy and prepare |
 | Smart Planning | Owner, manager | What should I do to reach this goal? | Before a service or a weekend, or when something goes wrong | Which steps to take, and in what order |
 | Try a Scenario | Owner, manager | What if one thing changes? | A quiet or busy evening, a late supplier, a missing person | Whether to prepare for it |
-| Restaurant Simulator | Owner, manager | Can we handle the orders we expect? | Before a larger service | More room, stock or people, and where |
+| Restaurant Simulator | Owner, manager | Can we handle the orders we expect? | Before a larger service | How many orders an hour are possible; more room, stock or people, and where |
 | Kitchen Order Planning | Owner, manager | In which order should the kitchen cook? | Orders wait although stations are free | Keep the current way or try another |
 | Restaurant Data | Owner, manager | What is still missing before we can start? | Setting up, or adding past sales | Which file to add next |
 | Restaurant Documents | Everyone | Where is that written down? | A checklist or house rule is needed | How to do the task |
@@ -81,6 +81,13 @@ The last one is a planner, not a trained model. The learned policies of Phase 7 
 5. "Explain that simply", "how are you?" and "I don't understand" get a fitting reply. It never claims to be a person.
 
 Tried and dropped: letting the local 3B model reword the answers. It passed the checks only about a third of the time, and some versions were wrong ("order 2 kg of paneer" when 2 kg was left).
+
+## Hindi and Hinglish (trial)
+
+Ask in Devanagari ("पनीर कितना बचा है?") or in Latin letters ("paneer kitna bacha hai"). The reply starts in the same script. Above it stands how the question was understood, in English: **check that line first**. The details below are in English.
+
+- "Kal" means both yesterday and tomorrow. If the sentence does not settle it, L'Atelier asks.
+- Common questions about stock, orders, team, sales and the kitchen work. In the last test with new questions, 16 of 25 were understood, 6 were asked back and 3 were answered on another subject ([details](phases.md#hindi-and-hinglish-a-trial-not-a-promise)).
 
 ## Everyday questions: results
 

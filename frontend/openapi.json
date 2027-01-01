@@ -740,6 +740,16 @@
        }
       ]
      },
+     "language": {
+      "default": "en",
+      "enum": [
+       "en",
+       "hi",
+       "hinglish"
+      ],
+      "title": "Language",
+      "type": "string"
+     },
      "limitations": {
       "items": {
        "type": "string"
@@ -770,6 +780,17 @@
       "default": "3A.1-reliability",
       "title": "Prompt Version",
       "type": "string"
+     },
+     "read_as": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Read As"
      },
      "recommendations": {
       "items": {
@@ -850,11 +871,13 @@
      "evidence",
      "facts",
      "intent",
+     "language",
      "limitations",
      "model_calls",
      "participants",
      "parts",
      "prompt_version",
+     "read_as",
      "recommendations",
      "reply",
      "revisions",
@@ -1154,6 +1177,19 @@
      "weekday_variance_percent"
     ],
     "title": "Audit",
+    "type": "object"
+   },
+   "Availability": {
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "available"
+    ],
+    "title": "Availability",
     "type": "object"
    },
    "Batch": {
@@ -1465,6 +1501,129 @@
      "unknowns"
     ],
     "title": "CandidatePlan",
+    "type": "object"
+   },
+   "Capacity": {
+    "description": "How many orders an hour the kitchen keeps up with, from the same simulator as /run, one run set per rate.",
+    "properties": {
+     "assumed_team": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Assumed Team",
+      "type": "array"
+     },
+     "assumptions": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Assumptions",
+      "type": "array"
+     },
+     "falls_behind_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Falls Behind At"
+     },
+     "held_by": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Held By",
+      "type": "array"
+     },
+     "keeps_up_to": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keeps Up To"
+     },
+     "loads": {
+      "items": {
+       "$ref": "#/components/schemas/Load"
+      },
+      "title": "Loads",
+      "type": "array"
+     },
+     "minutes": {
+      "title": "Minutes",
+      "type": "integer"
+     },
+     "policy": {
+      "enum": [
+       "fifo",
+       "feasible_first",
+       "collaborative",
+       "collaborative_protect_stock",
+       "replanning"
+      ],
+      "title": "Policy",
+      "type": "string"
+     },
+     "runs": {
+      "title": "Runs",
+      "type": "integer"
+     },
+     "snapshot_fingerprint": {
+      "title": "Snapshot Fingerprint",
+      "type": "string"
+     }
+    },
+    "required": [
+     "assumed_team",
+     "assumptions",
+     "falls_behind_at",
+     "held_by",
+     "keeps_up_to",
+     "loads",
+     "minutes",
+     "policy",
+     "runs",
+     "snapshot_fingerprint"
+    ],
+    "title": "Capacity",
+    "type": "object"
+   },
+   "CapacityRequest": {
+    "additionalProperties": false,
+    "properties": {
+     "full_team": {
+      "default": true,
+      "title": "Full Team",
+      "type": "boolean"
+     },
+     "minutes": {
+      "default": 120,
+      "maximum": 480.0,
+      "minimum": 30.0,
+      "title": "Minutes",
+      "type": "integer"
+     },
+     "policy": {
+      "default": "fifo",
+      "enum": [
+       "fifo",
+       "feasible_first",
+       "collaborative",
+       "collaborative_protect_stock",
+       "replanning"
+      ],
+      "title": "Policy",
+      "type": "string"
+     }
+    },
+    "title": "CapacityRequest",
     "type": "object"
    },
    "Category": {
@@ -3187,6 +3346,46 @@
      "units"
     ],
     "title": "ItemCoverage",
+    "type": "object"
+   },
+   "Load": {
+    "properties": {
+     "completed": {
+      "title": "Completed",
+      "type": "number"
+     },
+     "copes": {
+      "title": "Copes",
+      "type": "boolean"
+     },
+     "mean_wait": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mean Wait"
+     },
+     "orders": {
+      "title": "Orders",
+      "type": "number"
+     },
+     "rate": {
+      "title": "Rate",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "completed",
+     "copes",
+     "mean_wait",
+     "orders",
+     "rate"
+    ],
+    "title": "Load",
     "type": "object"
    },
    "ManagerAnswer": {
@@ -6106,6 +6305,25 @@
       ],
       "title": "Page"
      },
+     "priority": {
+      "default": "today",
+      "enum": [
+       "now",
+       "today",
+       "later"
+      ],
+      "title": "Priority",
+      "type": "string"
+     },
+     "who": {
+      "default": "Manager",
+      "enum": [
+       "Manager",
+       "Kitchen"
+      ],
+      "title": "Who",
+      "type": "string"
+     },
      "why": {
       "title": "Why",
       "type": "string"
@@ -6116,6 +6334,8 @@
      "approval",
      "benefit",
      "page",
+     "priority",
+     "who",
      "why"
     ],
     "title": "Step",
@@ -10835,6 +11055,47 @@
     "summary": "Readiness"
    }
   },
+  "/simulation/capacity": {
+   "post": {
+    "operationId": "capacity_simulation_capacity_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CapacityRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Capacity"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Capacity",
+    "tags": [
+     "Digital twin"
+    ]
+   }
+  },
   "/simulation/run": {
    "post": {
     "operationId": "run_simulation_run_post",
@@ -10911,6 +11172,54 @@
      }
     },
     "summary": "Staff"
+   }
+  },
+  "/staff/{staff_id}": {
+   "patch": {
+    "description": "Who can work now. Owners and managers only, by the path rules in app/auth.py. Shifts and roles are not changed here.",
+    "operationId": "set_availability_staff__staff_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "staff_id",
+      "required": true,
+      "schema": {
+       "title": "Staff Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Availability"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Availability"
    }
   },
   "/what-if/analyse": {

@@ -65,6 +65,8 @@ class Step(BaseModel):
     benefit: str | None = None  # only what the records or a simulation support
     approval: str = OWN
     page: str | None = None  # route of the page where a person does it
+    priority: Literal["now", "today", "later"] = "today"  # now: it stops an order or breaks a minimum; later: it improves the records
+    who: Literal["Manager", "Kitchen"] = "Manager"  # whose work it usually is; L'Atelier assigns nothing
 
 
 class GoalPlan(BaseModel):
@@ -177,30 +179,31 @@ def steps(key, v):
     if key != "business":
         if old := forgotten(key, v):
             out.append(Step(action=f"Check whether order {old.subject} is still needed, and cancel it if it is not.", why=f"It has been open for {old.values['long']}, since {old.values['since']}.",
-                            benefit="An order nobody closed keeps its place in every plan and in the amounts to buy.", page="orders"))
+                            benefit="An order nobody closed keeps its place in every plan and in the amounts to buy.", page="orders", priority="now"))
         if key in ("staff", "tonight", "delays", "tomorrow", "weekend"):
             for f in v.all("minimum"):
                 if not f.values["met"]:
                     need = f.values["minimum"] - f.values["available"]
                     out.append(Step(action=f"Find cover for {count(need, f.subject)}.", why=f"{num(f.values['available'])} available, and the minimum you set is {num(f.values['minimum'])}.",
-                                    benefit="Meets the staffing minimum you set.", page="staff"))
+                                    benefit="Meets the staffing minimum you set.", page="staff", priority="now"))
         for f in v.buy() if key not in ("waste", "staff") else []:
             s = supplier(f.subject)
             out.append(Step(action=f"Order {compose.amount(f)} of {f.subject}" + (f" from {s.values['supplier']}." if s else "."),
                             why=compose.after_orders(f, v) + ".",
                             benefit=f"{'Covers open orders and keeps' if v.one('stock_need', [f.subject]) else 'Brings'} {f.subject} {'at' if v.one('stock_need', [f.subject]) else 'back to'} its reorder level." + (f" {s.values['supplier']} usually delivers in {s.values['lead']}." if s else ""),
-                            approval="You place the order with the supplier, then record the delivery on the Inventory page.", page="inventory"))
+                            approval="You place the order with the supplier, then record the delivery on the Inventory page.", page="inventory",
+                            priority="now" if not f.values["quantity"] or v.lacking(f.subject) else "today"))
         for text, order in zip(compose.fixes(v) if key in WORK else [], dict.fromkeys(f.subject for f in [*sorted(v.all("blocked"), key=lambda f: f.values["reason"] != "insufficient_stock"), *v.all("deferred")])):
             what = text.split("**: ", 1)[1]
             reason = next((x.split("**: ", 1)[1] for x in compose.waiting(v) if x.startswith(f"**Order {order}**")), "it cannot start yet.")
-            out.append(Step(action=f"For order {order}: {what}", why=compose.upper(reason), page="kitchen"))
+            out.append(Step(action=f"For order {order}: {what}", why=compose.upper(reason), page="kitchen", priority="now", who="Kitchen"))
         if key in ("tonight", "delays") and (s := v.one("startable")) and s.values["count"]:
             short = any(not f.values["met"] for f in v.all("minimum"))  # below the minimum team, starting is a person's decision
             which = f"order{'' if s.values['count'] == 1 else 's'} {s.values['orders']}, oldest first."
             out.append(Step(action=("Once cover is settled, start " if short else "Start ") + which, why="Recorded stock and free kitchen slots cover them now" + (", but the team is below the minimum you set." if short else "."),
-                            benefit=f"{count(s.values['count'], 'waiting order')} can move into preparation.", approval="Kitchen staff start each order on the Kitchen page.", page="kitchen"))
+                            benefit=f"{count(s.values['count'], 'waiting order')} can move into preparation.", approval="Kitchen staff start each order on the Kitchen page.", page="kitchen", priority="now", who="Kitchen"))
         if v.one("no_minimum") and key in ("staff", "tonight"):
-            out.append(Step(action="Set how many staff each role needs.", why="No minimum is set, so L'Atelier cannot tell whether cover is enough.", page="operations"))
+            out.append(Step(action="Set how many staff each role needs.", why="No minimum is set, so L'Atelier cannot tell whether cover is enough.", page="operations", priority="later"))
     if (low := v.one("simulation_low")) and low.values["names"]:
         out.append(Step(action=f"For a busy weekend, buy extra {low.values['names']} on top of the reorder level.", why="In the simulated rush, stock would end below the reorder level.",
                         benefit="Lowers the risk of running out in a rush.", page="inventory"))
@@ -210,13 +213,13 @@ def steps(key, v):
                                why="You hold at least twice the reorder level: " + join(f"{have(f)} of {f.subject}" for f in plenty) + ".", page="inventory"))
         if v.one("no_waste"):
             out.append(Step(action="Record what is thrown away for a week or two.", why="No waste has been recorded in the last 30 days, so its causes are not visible.",
-                            benefit="Shows which ingredients are lost and why.", page="inventory"))
+                            benefit="Shows which ingredients are lost and why.", page="inventory", priority="later", who="Kitchen"))
     if key == "business":
         if top := v.one("product"):
-            out.append(Step(action=f"Keep {top.subject} always available.", why=f"It is your best seller on record, with {num(top.values['share'])}% of units sold.", page="sales"))
+            out.append(Step(action=f"Keep {top.subject} always available.", why=f"It is your best seller on record, with {num(top.values['share'])}% of units sold.", page="sales", priority="later"))
         # Only when the records have really fallen behind.
         if v.one("no_sales") or (v.all("trend") and (forecasting.local_today() - date.fromisoformat(v.all("trend")[-1].values["until"])).days > 3):
-            out.append(Step(action="Import your most recent sales.", why="Sales reviews and Expected Sales only see the records that were imported.", benefit="Makes trends and the forecast current.", page="setup"))
+            out.append(Step(action="Import your most recent sales.", why="Sales reviews and Expected Sales only see the records that were imported.", benefit="Makes trends and the forecast current.", page="setup", priority="later"))
     return out
 
 

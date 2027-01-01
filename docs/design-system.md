@@ -27,6 +27,8 @@ For anyone changing the web app. Everything lives in [`styles.css`](../frontend/
 | `DataTable` | Search, sorting, pages. Becomes cards on phones; the first column is the card's title |
 | `Bars`, `Versus`, `Lines` | Amounts, two situations, a course over time |
 | `Dial`, `Arc`, `Columns`, `Count` (`gauge.tsx`) | A share of a whole, places in use, seven days, a figure that counts to its value |
+| `.drop` | A field for a file: choose it or drop it there |
+| `.chip` with `aria-pressed` | One choice out of a few that changes what the page shows: station, period, area |
 | `CommandBar` | Ctrl K or the button in the header: any page the role may open, or a question for Ask L'Atelier |
 
 ## Movement

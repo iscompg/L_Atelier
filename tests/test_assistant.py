@@ -626,14 +626,14 @@ def test_missing_records_come_with_where_to_add_them(db_engine, ask):
     shift = ask("Who's working tomorrow?")
     assert "Shifts cannot be entered in L'Atelier yet" in shift["reply"]
     saffron = ask("Do we have any saffron left?")
-    assert "add it to your stock list under Data & Documents" in saffron["reply"]
+    assert "add it to your stock list under Settings → Restaurant Data" in saffron["reply"]
     assert "no place to enter them yet" in ask("Do we have any bookings tonight?")["reply"]
     complete = ask("How much paneer do we have?")
-    assert "Data & Documents" not in complete["reply"]
+    assert "Settings → Restaurant" not in complete["reply"]
     with db_engine.begin() as conn:
         conn.exec_driver_sql("DELETE FROM balaji_sales")
     sales = ask("What sells best?")["reply"]
-    assert sales.count("Data & Documents") == 1
+    assert sales.count("Settings → Restaurant") == 1
 
 
 # Phase 10B.0.1: answers that were wrong, contradictory or beside the question
